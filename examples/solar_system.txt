@@ -1,0 +1,13 @@
+Create a three-slide English presentation explaining how sunlight reaches Earth.
+
+Use a dark background, legible typography, and browser-native Canvas or SVG
+illustrations. Do not request generated images or remote assets.
+
+Slide 1: Introduce the Sun and Earth with a continuously rotating solar surface.
+Slide 2: Animate a pulse of light traveling from the Sun to Earth. Add a distance
+slider that visibly updates the travel time and the animation.
+Slide 3: Summarize the idea with a play/pause button for a simple orbital diagram.
+
+Use approximate real-world values, label any illustrative scale, and keep the
+controls independent of slide navigation. Support arrow-key navigation and direct
+links to each slide. Render and inspect every slide before finishing.

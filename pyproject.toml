@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "code2livedeck"
+version = "0.1.0"
+description = "LiveDeck: an agent for dynamic HTML presentations with browser feedback"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+dependencies = [
+  "httpx>=0.27,<1",
+  "Pillow>=10,<14",
+  "playwright>=1.51,<2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "build>=1,<2"]
+
+[project.scripts]
+code2livedeck = "code2livedeck.cli:main"
+
+[project.urls]
+Homepage = "https://ruize-ma.github.io/Code2LiveDeck/"
+Repository = "https://github.com/Ruize-Ma/Code2LiveDeck"
+Model = "https://huggingface.co/NJURuizeMa/LiveDeck-27B-SFT"
+
+[tool.setuptools.packages.find]
+include = ["code2livedeck*"]
+
+[tool.setuptools.package-data]
+code2livedeck = ["prompts/*.txt", "prompts/*.json", "runtime/*.py", "py_guard/*.py"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

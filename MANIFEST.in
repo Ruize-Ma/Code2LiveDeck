@@ -1,0 +1,4 @@
+include .env.example
+recursive-include examples *.txt
+recursive-include scripts *.sh
+recursive-include assets *.webp

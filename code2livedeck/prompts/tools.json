@@ -1,0 +1,168 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "read_file",
+      "description": "Reads a text file and returns its contents as `LINE_NUM|CONTENT` rows, one row per line. Line numbers are absolute positions in the file, so a paged read starts numbering at `offset` rather than at 1.\n\n- `offset` and `limit` page through the file; they default to line 1 and 500 lines.\n- A single result is additionally capped at about 7800 characters and cut at a line boundary. When that happens the result ends with a one-line notice giving the file's total line count and the `offset` to continue from. Read the same file again from that offset; the file has been read in full only once a result comes back without that notice. How many reads that takes is not fixed.\n- Paths resolve relative to the working directory. An absolute path is accepted only if it lies inside the working directory. Paths beginning with `runtime/` resolve to read-only execution scripts; files in the working directory resolve relative to its root.\n- Reading a directory returns its entries instead of file contents, one per line, with a trailing `/` on subdirectories.\n- An empty file, or an `offset` past the end of the file, returns a short notice rather than content.\n- Text only: this tool cannot decode image files. Use `vision_analyze` to inspect an image.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path to the file or directory to read, relative to the working directory"
+          },
+          "offset": {
+            "type": "number",
+            "minimum": 1,
+            "description": "The line number to start reading from, 1-based (default 1)",
+            "default": 1
+          },
+          "limit": {
+            "type": "number",
+            "minimum": 1,
+            "description": "The maximum number of lines to return (default 500)",
+            "default": 500
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "write_file",
+      "description": "Writes text to a file as UTF-8, creating it if it does not exist and replacing it in full if it does. Parent directories are created automatically. Returns the number of bytes written.\n\n- `path` is relative to the working directory; an absolute path is accepted only if it normalizes to a location inside it. Paths outside are rejected.\n- The write is not a diff and cannot be undone: after the call the file contains exactly the `content` you passed.\n- For partial changes to an existing file, use `edit` instead.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "path",
+          "content"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path to the file to write, relative to the working directory"
+          },
+          "content": {
+            "type": "string",
+            "description": "The full content to write to the file"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "edit",
+      "description": "Performs exact string replacement in a file.\n\n- `old_string` must match the file exactly, including indentation and line breaks. If it is not found, the call fails and the file is left unchanged.\n- `old_string` must also be unique in the file. If it occurs more than once the call fails and the file is left unchanged: add surrounding context to make it unique, or pass `replace_all: true` to replace every occurrence.\n- The file must already exist; use `write_file` to create a new one.\n- Paths are relative to the working directory.\n- On success only a short confirmation is returned, not the edited content.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "path",
+          "old_string",
+          "new_string"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path to the file to modify"
+          },
+          "old_string": {
+            "type": "string",
+            "description": "The exact text to replace"
+          },
+          "new_string": {
+            "type": "string",
+            "description": "The text to replace it with"
+          },
+          "replace_all": {
+            "type": "boolean",
+            "description": "Replace all occurrences of old_string (default false)",
+            "default": false
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "bash",
+      "description": "Executes a shell command and returns its output.\n\n- Any program available in the environment may be run. There is no allowed-command list; ordinary shell syntax works, including pipes, redirection, `&&`, subshells, loops and wrappers such as `timeout` or `env`.\n- All file changes must stay inside the working directory. A command that writes, moves, deletes or truncates a path outside it - including through `..`, an absolute path, a symlink, or a `>` redirection - is refused before it runs, and so is `cd` to such a path. Reading outside the working directory is not restricted.\n- A small set of programs is refused: network clients and package managers, privilege escalation and remote-transfer tools, and commands that control host processes or the system. The refusal names the program it matched.\n- Each call runs in a fresh shell, so shell state (variables, `cd`) does not persist between calls. The working directory is always the workspace root and relative paths resolve against it.\n- A command is terminated if it runs longer than 400 seconds.\n- stdout and stderr are returned together, stderr after a `[stderr]` marker, truncated at 7800 characters with a notice. A command with no output returns its exit code.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "command"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "The command to execute"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "vision_analyze",
+      "description": "Returns a local image so that you can look at it directly. The image itself comes back in the result\n\n- Use it on rendered page screenshots and on a `contact_sheet`: check for overflow, occlusion, leftover placeholders, broken images, missing-glyph boxes, weak contrast, and whether entrance animations have reached their final state.\n- Render first, then look. Reading the source code is not a substitute for looking at the rendered result.\n- `prompt` does not change what is returned; the same pixels come back either way. Use it to state what you are checking on this pass so the intent is on the record.\n- The image is downscaled to at most 1280px on its longest edge, so fine detail in a large image may not be resolvable. Render a single page rather than a contact sheet when you need to judge small text.\n- Raster images only (PNG, JPEG, WebP, GIF and similar). A directory, a vector file such as SVG, or a file that cannot be decoded as an image is rejected.\n- Paths resolve relative to the working directory, so a freshly rendered screenshot is at the path the render command printed.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path to the image file to view, e.g. shots/page_03.png or shots/contact_sheet.png"
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Optional note of what you intend to check in this image; it does not change the image that is returned"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "image_generate",
+      "description": "Generates a photographic or illustrative image from a text prompt and saves it into the workspace. Use it only for real-world subject matter that code cannot draw: objects, places, landscapes, food, artefacts, people in a scene.\n\n- Never use it for charts, data visualisation, abstract concepts, geometric decoration, icons or UI. Draw all of those with SVG, Canvas or CSS instead.\n- The `prompt` must carry this deck's palette words and the intended material or texture, and should ask for no text in the image.\n- Each call produces one image file, written under `assets/` in the working directory with a `.png` name. The result reports the workspace-relative path and the canvas size that was requested from the backend.\n- The image itself is not returned, only its path. Use `vision_analyze` on that path when you need to know what was actually produced.\n- Text-to-image only: it accepts no image input and cannot edit an existing image.\n- `aspect_ratio` is approximate. There are only three output canvases and the request is snapped to the nearest one: `16:9` and `4:3` both give 1536x1024, `9:16` and `3:4` both give 1024x1536, `1:1` gives 1024x1024. Any other value falls back to 1536x1024.\n- `out_path` is reduced to a base name under `assets/` and forced to a `.png` extension; any directory part is ignored, so `img/photo.jpg` is saved as `assets/photo.jpg.png`. With no usable name the file is auto-named `assets/img_NN.png`. An existing file of the same name is overwritten.\n- One call can take several minutes; the generation request times out after 360s. Upstream errors are returned as text and the tool does not retry.\n- The pixels are invented by a generative model: it cannot produce dependable text, exact numbers, charts, diagrams, icons or UI.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Text description of the image to generate; include the palette and texture words and ask for no text"
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "enum": [
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16"
+            ],
+            "description": "Requested aspect ratio; snapped to the nearest supported canvas (default \"16:9\")",
+            "default": "16:9"
+          },
+          "out_path": {
+            "type": "string",
+            "description": "Optional file name for the saved image; only the base name is kept and `.png` is enforced"
+          }
+        }
+      }
+    }
+  }
+]
