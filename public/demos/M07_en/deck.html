@@ -1,0 +1,1527 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>A Sliver of Light Between Darkness — The Polarization Lab</title>
+<meta name="viewport" content="width=1280, initial-scale=1"/>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@500;700;900&family=Manrope:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<script>window.slideInits = window.slideInits || {};</script>
+<script src="../../vendor/three-r128.min.js"></script>
+<style>
+:root{
+  --bg:#070B13;
+  --bg-2:#0B1220;
+  --ink:#F2F5FA;
+  --muted:#98A6B8;
+  --accent:#72E4FF;      /* ice-cyan polarized beam */
+  --accent-2:#F7BD5A;    /* warm gold 45deg plate / peak */
+  --beam-core:#FFFFFF;
+  --warm:#F0D7A0;
+
+  --font-display:"Zilla Slab", "Times New Roman", serif;
+  --font-body:"Manrope", system-ui, sans-serif;
+  --font-mono:"JetBrains Mono", ui-monospace, monospace;
+
+  --safe-x:5%;
+  --safe-y:8%;
+  --gap-s:12px;
+  --gap-m:24px;
+  --gap-l:48px;
+  --fs-min:20px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#000;overflow:hidden;color:var(--ink);font-family:var(--font-body)}
+body{font-feature-settings:"ss01","cv11";-webkit-font-smoothing:antialiased}
+
+/* ===== stage & deck ===== */
+#bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(120% 90% at 65% 55%, #0d1830 0%, #070B13 55%, #04070d 100%)}
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+.deck{position:relative;width:1280px;height:720px;overflow:hidden;transform-origin:center center;background:transparent}
+
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .55s ease, filter .55s ease, transform .55s ease, visibility 0s linear .55s;
+  filter:blur(6px);
+  transform:translateX(24px);
+}
+.slide.active{opacity:1;visibility:visible;pointer-events:auto;filter:none;transform:none;
+  transition:opacity .55s ease, filter .55s ease, transform .55s ease, visibility 0s linear 0s}
+.slide.prev{transform:translateX(-24px)}
+
+/* reading-zone scrim — same-hue directional gradient, transparent to the right (visual subject) */
+.reading-scrim{
+  position:absolute;
+  left:0; top:0; bottom:0;
+  width:44%;
+  background:linear-gradient(90deg,
+    rgba(7,11,19,.96) 0%,
+    rgba(7,11,19,.94) 42%,
+    rgba(7,11,19,.72) 62%,
+    rgba(7,11,19,.35) 82%,
+    rgba(7,11,19,0) 100%);
+  pointer-events:none;
+  z-index:1;
+}
+
+/* content zone (left column) */
+.slide-content{
+  position:absolute;
+  z-index:5;
+  color:var(--ink);
+}
+.eyebrow{
+  font-family:var(--font-mono);
+  font-size:12px;
+  letter-spacing:.28em;
+  text-transform:uppercase;
+  color:var(--accent);
+  margin-bottom:14px;
+  opacity:.85;
+}
+.title{
+  font-family:var(--font-display);
+  font-weight:900;
+  color:var(--ink);
+  line-height:1.02;
+  letter-spacing:-.01em;
+  text-wrap:balance;
+}
+.title.cover{font-size:56px}
+.title.inner{font-size:34px}
+.subtitle{
+  font-family:var(--font-body);
+  font-weight:400;
+  color:var(--muted);
+  font-size:20px;
+  line-height:1.5;
+  margin-top:22px;
+  max-width:34ch;
+  text-wrap:balance;
+}
+.reading{
+  font-family:var(--font-body);
+  font-size:20px;
+  line-height:1.55;
+  color:var(--ink);
+  max-width:34ch;
+  text-wrap:balance;
+  margin-top:18px;
+}
+.reading em{color:var(--accent);font-style:normal;font-weight:600}
+.reading strong{color:var(--accent-2);font-weight:700}
+
+/* controls */
+.control-panel{
+  margin-top:28px;
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+  max-width:360px;
+}
+.control-row{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  font-family:var(--font-mono);
+  font-size:13px;
+  color:var(--muted);
+}
+.control-row label{min-width:52px;color:var(--muted);letter-spacing:.06em}
+.control-row .val{
+  min-width:64px;
+  text-align:right;
+  color:var(--ink);
+  font-variant-numeric:tabular-nums;
+  font-weight:700;
+}
+input[type=range]{
+  -webkit-appearance:none;
+  appearance:none;
+  width:180px;
+  height:4px;
+  background:linear-gradient(90deg,var(--accent),rgba(114,228,255,.15));
+  border-radius:2px;
+  outline:none;
+  cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;
+  width:16px;height:16px;border-radius:50%;
+  background:var(--accent);
+  box-shadow:0 0 12px rgba(114,228,255,.9), 0 0 2px #fff inset;
+  cursor:pointer;
+}
+input[type=range]::-moz-range-thumb{
+  width:16px;height:16px;border-radius:50%;border:none;
+  background:var(--accent);
+  box-shadow:0 0 12px rgba(114,228,255,.9);
+  cursor:pointer;
+}
+.btn{
+  font-family:var(--font-mono);
+  font-size:12px;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  color:var(--ink);
+  background:rgba(114,228,255,.08);
+  border:1px solid rgba(114,228,255,.4);
+  border-radius:4px;
+  padding:9px 14px;
+  cursor:pointer;
+  transition:all .25s ease;
+}
+.btn:hover{background:rgba(114,228,255,.18);box-shadow:0 0 20px rgba(114,228,255,.25)}
+.btn.gold{
+  color:#1B1206;
+  background:linear-gradient(180deg,#F7BD5A,#E39A2E);
+  border-color:#F7BD5A;
+  box-shadow:0 0 24px rgba(247,189,90,.45);
+}
+.btn.gold:hover{box-shadow:0 0 32px rgba(247,189,90,.75)}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+
+/* readout (large intensity display) */
+.readout{
+  margin-top:22px;
+  display:flex;flex-direction:column;gap:6px;
+  padding:14px 18px;
+  border-left:2px solid var(--accent);
+  background:linear-gradient(90deg, rgba(114,228,255,.06), transparent);
+  max-width:340px;
+}
+.readout .k{font-family:var(--font-mono);font-size:11px;letter-spacing:.22em;color:var(--muted);text-transform:uppercase}
+.readout .v{font-family:var(--font-mono);font-weight:700;font-size:28px;color:var(--ink);font-variant-numeric:tabular-nums}
+.readout .v.cyan{color:var(--accent)}
+.readout .v.gold{color:var(--accent-2)}
+
+/* HUD footer */
+.hud{
+  position:absolute;
+  left:0;right:0;bottom:0;
+  height:44px;
+  z-index:50;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 24px;
+  font-family:var(--font-mono);font-size:11px;letter-spacing:.18em;color:var(--muted);
+  pointer-events:none;
+}
+.hud .progress{
+  position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(255,255,255,.06);
+}
+.hud .progress-fill{
+  position:absolute;left:0;top:0;bottom:0;
+  background:linear-gradient(90deg,var(--accent),var(--accent-2));
+  box-shadow:0 0 12px rgba(114,228,255,.6);
+  transition:width .5s cubic-bezier(.2,.7,.2,1);
+}
+.hud .pager{display:flex;gap:6px;pointer-events:auto}
+.hud .pager button{
+  width:22px;height:22px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.2);
+  background:transparent;color:var(--muted);
+  font-family:var(--font-mono);font-size:10px;
+  cursor:pointer;transition:all .25s ease;
+}
+.hud .pager button.active{border-color:var(--accent);color:var(--accent);box-shadow:0 0 12px rgba(114,228,255,.5)}
+.hud .pager button:hover{color:var(--ink);border-color:var(--ink)}
+.hud .brand{opacity:.7}
+
+/* canvas for 3D — occupies right hero area (also full for bg feel) */
+#optics-canvas{
+  position:absolute;
+  inset:0;
+  width:100%;height:100%;
+  z-index:2;
+  pointer-events:none;
+}
+
+/* SVG overlay for curves etc */
+.svg-overlay{
+  position:absolute;
+  z-index:6;
+  pointer-events:none;
+}
+.svg-overlay text{font-family:var(--font-mono);font-size:11px;fill:var(--muted);letter-spacing:.1em}
+
+/* HUD curve container */
+.curve-panel{
+  position:absolute;
+  z-index:6;
+  pointer-events:none;
+  filter:drop-shadow(0 0 24px rgba(0,0,0,.5));
+}
+.curve-scrim{
+  position:absolute;
+  z-index:5;
+  background:radial-gradient(70% 70% at 50% 50%, rgba(7,11,19,.88), rgba(7,11,19,.55) 60%, rgba(7,11,19,0));
+  pointer-events:none;
+}
+
+/* subtle corner vignette */
+.deck::after{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:3;
+  background:radial-gradient(140% 100% at 50% 50%, transparent 55%, rgba(0,0,0,.45) 100%);
+}
+
+/* utility */
+.mono{font-family:var(--font-mono)}
+.tabular{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+
+<div id="bg-layer"></div>
+<canvas id="optics-canvas"></canvas>
+
+<div class="stage">
+  <div class="deck" id="deck">
+
+    <!-- SLIDE 1: Cover — Light Has Direction -->
+    <section class="slide active" data-slide="1" id="s1">
+      <div class="reading-scrim"></div>
+      <div class="slide-content" style="left:5%;top:8%;width:360px">
+        <div class="eyebrow">The Polarization Lab · 01</div>
+        <h1 class="title cover">Light Has<br/>Direction</h1>
+        <p class="subtitle">The first polarizer picks an axis — and cuts average intensity in half.</p>
+        <div class="control-panel" id="s1-controls">
+          <div class="control-row">
+            <label>θ<sub>1</sub></label>
+            <input type="range" id="s1-angle" min="0" max="180" value="0" step="1">
+            <div class="val" id="s1-angle-val">0°</div>
+          </div>
+          <div class="readout">
+            <div class="k">Transmitted I<sub>1</sub> / I<sub>0</sub></div>
+            <div class="v cyan"><span id="s1-I1">50.0</span>%</div>
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="s1-reset">Reset</button>
+            <button class="btn" id="s1-pause">Pause</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <script>
+    window.slideInits[1] = function(){
+      if(window.__s1Init) { return; }
+      window.__s1Init = true;
+      document.getElementById('optics-canvas').style.opacity = '1';
+      // Scene state for slide 1: only plate 1 visible
+      OpticsScene.state.plates = {p1:true, p2:false, p3:false};
+      OpticsScene.state.angles = {p1:0, p2:0, p3:0};
+      OpticsScene.state.cameraTargetZ = 55;
+      OpticsScene.state.paused = false;
+      OpticsScene.state.beamColor = 'cyan';
+
+      const slider = document.getElementById('s1-angle');
+      const val = document.getElementById('s1-angle-val');
+      const I1 = document.getElementById('s1-I1');
+      function apply(){
+        const a = +slider.value;
+        val.textContent = a + '°';
+        OpticsScene.state.angles.p1 = a;
+        // I1 = 50% always for ideal first polarizer
+        I1.textContent = '50.0';
+      }
+      slider.addEventListener('input', apply);
+      apply();
+
+      document.getElementById('s1-reset').addEventListener('click', ()=>{
+        slider.value = 0; apply();
+        OpticsScene.state.paused = false;
+        document.getElementById('s1-pause').textContent = 'Pause';
+      });
+      document.getElementById('s1-pause').addEventListener('click', (e)=>{
+        OpticsScene.state.paused = !OpticsScene.state.paused;
+        e.target.textContent = OpticsScene.state.paused ? 'Resume' : 'Pause';
+      });
+    };
+    </script>
+
+    <!-- SLIDE 2: Turning Projection into Numbers -->
+    <section class="slide" data-slide="2" id="s2">
+      <div class="reading-scrim"></div>
+      <div class="slide-content" style="left:5%;top:8%;width:340px">
+        <div class="eyebrow">Malus's Law · 02</div>
+        <h2 class="title inner">Turning Projection<br/>into Numbers</h2>
+        <p class="reading">A second polarizer transmits the projection of the field onto its own axis: <em>I<sub>2</sub> = I<sub>1</sub> · cos² θ</em>.</p>
+        <div class="control-panel" id="s2-controls">
+          <div class="control-row">
+            <label>θ</label>
+            <input type="range" id="s2-angle" min="0" max="90" value="60" step="1">
+            <div class="val" id="s2-angle-val">60°</div>
+          </div>
+          <div class="readout">
+            <div class="k">I<sub>2</sub> / I<sub>0</sub>  (of input)</div>
+            <div class="v cyan"><span id="s2-I0">12.5</span>%</div>
+          </div>
+          <div class="readout">
+            <div class="k">I<sub>2</sub> / I<sub>1</sub>  (after 1st plate)</div>
+            <div class="v"><span id="s2-I1">25.0</span>%</div>
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="s2-reset">Reset</button>
+            <button class="btn" id="s2-pause">Pause</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Malus curve panel bottom-right -->
+      <div class="curve-scrim" style="left:44%;right:3%;bottom:6%;height:200px"></div>
+      <svg class="curve-panel" id="s2-curve" style="left:45%;right:4%;bottom:7%;height:180px;width:auto" viewBox="0 0 560 180" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <linearGradient id="s2-grad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#72E4FF" stop-opacity="1"/>
+            <stop offset="1" stop-color="#72E4FF" stop-opacity=".2"/>
+          </linearGradient>
+        </defs>
+        <!-- axes -->
+        <line x1="40" y1="150" x2="540" y2="150" stroke="#98A6B8" stroke-opacity=".4" stroke-width="1"/>
+        <line x1="40" y1="20"  x2="40"  y2="150" stroke="#98A6B8" stroke-opacity=".4" stroke-width="1"/>
+        <!-- ticks -->
+        <g font-family="JetBrains Mono" font-size="10" fill="#98A6B8" letter-spacing=".08em">
+          <text x="40"  y="168" text-anchor="middle">0°</text>
+          <text x="165" y="168" text-anchor="middle">30°</text>
+          <text x="290" y="168" text-anchor="middle">60°</text>
+          <text x="415" y="168" text-anchor="middle">90°</text>
+          <text x="30"  y="153" text-anchor="end">0</text>
+          <text x="30"  y="25"  text-anchor="end">1</text>
+          <text x="540" y="176" text-anchor="end">θ</text>
+          <text x="14"  y="18"  text-anchor="start">cos²θ</text>
+        </g>
+        <!-- curve path cos^2 θ from 0 to 90 -->
+        <path id="s2-path" d="" fill="none" stroke="url(#s2-grad)" stroke-width="2.4" stroke-linecap="round" filter="drop-shadow(0 0 6px #72E4FF)"/>
+        <!-- cursor -->
+        <g id="s2-cursor">
+          <line id="s2-cursor-line" x1="0" y1="20" x2="0" y2="150" stroke="#F7BD5A" stroke-opacity=".5" stroke-width="1" stroke-dasharray="2 3"/>
+          <circle id="s2-cursor-dot" cx="0" cy="0" r="5" fill="#FFFFFF" stroke="#F7BD5A" stroke-width="2" filter="drop-shadow(0 0 6px #F7BD5A)"/>
+        </g>
+      </svg>
+    </section>
+    <script>
+    window.slideInits[2] = function(){
+      if(window.__s2Init) return; window.__s2Init = true;
+      OpticsScene.state.plates = {p1:true, p2:true, p3:false};
+      OpticsScene.state.angles = {p1:0, p2:60, p3:0};
+      OpticsScene.plates.p3.position.x = 14;
+      OpticsScene.plates.p3.position.y = 0;
+      OpticsScene.state.cameraTargetZ = 55;
+      OpticsScene.state.paused = false;
+      OpticsScene.state.beamColor = 'cyan';
+
+      // Build curve path
+      const path = document.getElementById('s2-path');
+      const pts = [];
+      for(let i=0;i<=100;i++){
+        const t = i/100;
+        const theta = t * Math.PI/2;
+        const y = Math.cos(theta)*Math.cos(theta);
+        const x = 40 + t*500;
+        const yy = 150 - y*130;
+        pts.push((i===0?'M':'L')+x.toFixed(1)+' '+yy.toFixed(1));
+      }
+      path.setAttribute('d', pts.join(' '));
+
+      const slider = document.getElementById('s2-angle');
+      const valEl = document.getElementById('s2-angle-val');
+      const I0El = document.getElementById('s2-I0');
+      const I1El = document.getElementById('s2-I1');
+      const dot = document.getElementById('s2-cursor-dot');
+      const line = document.getElementById('s2-cursor-line');
+      function apply(){
+        const deg = +slider.value;
+        valEl.textContent = deg + '°';
+        OpticsScene.state.angles.p2 = deg;
+        const rad = deg * Math.PI/180;
+        const c2 = Math.cos(rad)*Math.cos(rad);
+        const I2_of_I0 = 0.5 * c2;
+        const I2_of_I1 = c2;
+        I0El.textContent = (I2_of_I0*100).toFixed(1);
+        I1El.textContent = (I2_of_I1*100).toFixed(1);
+        // cursor position
+        const x = 40 + (deg/90)*500;
+        const y = 150 - c2*130;
+        dot.setAttribute('cx', x); dot.setAttribute('cy', y);
+        line.setAttribute('x1', x); line.setAttribute('x2', x);
+      }
+      slider.addEventListener('input', apply);
+      apply();
+
+      document.getElementById('s2-reset').addEventListener('click', ()=>{
+        slider.value = 60; apply();
+        OpticsScene.state.paused = false;
+        document.getElementById('s2-pause').textContent = 'Pause';
+      });
+      document.getElementById('s2-pause').addEventListener('click', (e)=>{
+        OpticsScene.state.paused = !OpticsScene.state.paused;
+        e.target.textContent = OpticsScene.state.paused ? 'Resume' : 'Pause';
+      });
+    };
+    </script>
+
+    <!-- SLIDE 3: Crossed Axes Mean Darkness -->
+    <section class="slide" data-slide="3" id="s3">
+      <div class="reading-scrim"></div>
+      <div class="slide-content" style="left:5%;top:8%;width:340px">
+        <div class="eyebrow">Crossed Polarizers · 03</div>
+        <h2 class="title inner">Crossed Axes Mean Darkness</h2>
+        <p class="reading">At exactly <em>90°</em>, the second axis accepts none of the first — the transmitted beam is <strong>strictly zero</strong>.</p>
+        <div class="control-panel" id="s3-controls">
+          <div class="control-row">
+            <label>Nudge</label>
+            <input type="range" id="s3-nudge" min="-5" max="5" value="0" step="0.5">
+            <div class="val" id="s3-nudge-val">0.0°</div>
+          </div>
+          <div class="readout">
+            <div class="k">Transmitted I<sub>2</sub> / I<sub>0</sub></div>
+            <div class="v cyan" id="s3-I-wrap"><span id="s3-I">0.00</span>%</div>
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="s3-reset">Reset</button>
+            <button class="btn" id="s3-pause">Pause</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <script>
+    window.slideInits[3] = function(){
+      if(window.__s3Init) return; window.__s3Init = true;
+      OpticsScene.state.plates = {p1:true, p2:true, p3:false};
+      OpticsScene.state.angles = {p1:0, p2:90, p3:0};
+      OpticsScene.state.cameraTargetZ = 55;
+      OpticsScene.state.paused = false;
+      OpticsScene.state.beamColor = 'cyan';
+
+      const slider = document.getElementById('s3-nudge');
+      const valEl = document.getElementById('s3-nudge-val');
+      const IEl = document.getElementById('s3-I');
+      const IWrap = document.getElementById('s3-I-wrap');
+      function apply(){
+        const n = +slider.value;
+        valEl.textContent = (n>=0?'+':'') + n.toFixed(1) + '°';
+        const p2 = 90 + n;
+        OpticsScene.state.angles.p2 = p2;
+        const rad = (p2) * Math.PI/180;
+        const c2 = Math.cos(rad)*Math.cos(rad);
+        const I = 0.5 * c2;
+        IEl.textContent = (I*100).toFixed(2);
+        // color change: pure zero → muted; small leak → cyan
+        if(I < 0.0001){ IWrap.classList.remove('cyan'); } else { IWrap.classList.add('cyan'); }
+      }
+      slider.addEventListener('input', apply);
+      apply();
+
+      document.getElementById('s3-reset').addEventListener('click', ()=>{
+        slider.value = 0; apply();
+        OpticsScene.state.paused = false;
+        document.getElementById('s3-pause').textContent = 'Pause';
+      });
+      document.getElementById('s3-pause').addEventListener('click', (e)=>{
+        OpticsScene.state.paused = !OpticsScene.state.paused;
+        e.target.textContent = OpticsScene.state.paused ? 'Resume' : 'Pause';
+      });
+    };
+    </script>
+
+    <!-- SLIDE 4: Slip a Third Plate Into Darkness (Climax) -->
+    <section class="slide" data-slide="4" id="s4">
+      <div class="reading-scrim"></div>
+      <div class="slide-content" style="left:5%;top:8%;width:340px">
+        <div class="eyebrow">The Climax · 04</div>
+        <h2 class="title inner">Slip a Third Plate Into Darkness</h2>
+        <p class="reading">Between two <em>crossed</em> polarizers, a single intermediate plate at <strong>45°</strong> unlocks a sliver of light — <em>I<sub>3</sub> = I<sub>0</sub> / 8</em>.</p>
+        <div class="control-panel" id="s4-controls">
+          <div class="readout">
+            <div class="k">Stage cascade  I<sub>0</sub> → I<sub>1</sub> → I<sub>2</sub> → I<sub>3</sub></div>
+            <div class="v" style="font-size:20px;line-height:1.4">
+              100% → 50% → <span id="s4-I2" style="color:var(--muted)">0%</span> → <span id="s4-I3" style="color:var(--muted)">0%</span>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn gold" id="s4-insert">Insert 45° Gold Plate</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="s4-reset">Reset</button>
+            <button class="btn" id="s4-pause">Pause</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Big dramatic readout bottom-right -->
+      <div class="curve-scrim" style="left:44%;right:3%;bottom:5%;height:130px"></div>
+      <div style="position:absolute;left:46%;right:4%;bottom:7%;z-index:6;pointer-events:none;display:flex;justify-content:space-between;align-items:flex-end;font-family:var(--font-mono);">
+        <div>
+          <div style="font-size:11px;letter-spacing:.22em;color:var(--muted);text-transform:uppercase;margin-bottom:6px">Final  I<sub>3</sub> / I<sub>0</sub></div>
+          <div id="s4-final" style="font-size:44px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;transition:color .5s ease, text-shadow .5s ease">0.0%</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:11px;letter-spacing:.22em;color:var(--muted);text-transform:uppercase;margin-bottom:6px">State</div>
+          <div id="s4-state-label" style="font-size:16px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase">Crossed · Dark</div>
+        </div>
+      </div>
+    </section>
+    <script>
+    window.slideInits[4] = function(){
+      if(window.__s4Init) return; window.__s4Init = true;
+      // Layout: p1 (0°) at x=-14, p3 gold (45°) at x=-7 (middle), p2 (90°) at x=0
+      OpticsScene.plates.p3.position.x = -7;
+      OpticsScene.state.plates = {p1:true, p2:true, p3:false};
+      OpticsScene.state.angles = {p1:0, p2:90, p3:45};
+      OpticsScene.state.cameraTargetZ = 55;
+      OpticsScene.state.paused = false;
+      OpticsScene.state.beamColor = 'cyan';
+
+      const I2El = document.getElementById('s4-I2');
+      const I3El = document.getElementById('s4-I3');
+      const finalEl = document.getElementById('s4-final');
+      const stateLbl = document.getElementById('s4-state-label');
+      const insertBtn = document.getElementById('s4-insert');
+      let inserted = false;
+
+      // Smooth slide-in animation for the gold plate
+      let plateAnim = 0; // 0 = far below (hidden), 1 = in position
+      let plateTarget = 0;
+      const plateStartY = -18;
+      const plateEndY = 0;
+      OpticsScene.plates.p3.position.y = plateStartY;
+      OpticsScene.plates.p3.visible = false;
+
+      function apply(){
+        if(!inserted){
+          I2El.textContent = '0%';
+          I2El.style.color = 'var(--muted)';
+          I3El.textContent = '0%';
+          I3El.style.color = 'var(--muted)';
+          finalEl.textContent = '0.0%';
+          finalEl.style.color = 'var(--muted)';
+          finalEl.style.textShadow = 'none';
+          stateLbl.textContent = 'Crossed · Dark';
+          stateLbl.style.color = 'var(--muted)';
+          OpticsScene.state.angles = {p1:0, p2:90, p3:45};
+          plateTarget = 0;
+          insertBtn.textContent = 'Insert 45° Gold Plate';
+        } else {
+          I2El.textContent = '25%';
+          I2El.style.color = 'var(--accent)';
+          I3El.textContent = '12.5%';
+          I3El.style.color = 'var(--accent-2)';
+          finalEl.textContent = '12.5%';
+          finalEl.style.color = 'var(--accent-2)';
+          finalEl.style.textShadow = '0 0 20px rgba(247,189,90,.6)';
+          stateLbl.textContent = 'Unlocked · Luminous';
+          stateLbl.style.color = 'var(--accent-2)';
+          OpticsScene.state.angles = {p1:0, p2:90, p3:45};
+          plateTarget = 1;
+          insertBtn.textContent = 'Remove Gold Plate';
+        }
+      }
+
+      // Custom rAF for plate slide-in animation (independent of scene loop)
+      function animLoop(){
+        requestAnimationFrame(animLoop);
+        // Only apply if slide 4 is still active
+        const s4 = document.querySelector('.slide[data-slide="4"]');
+        if(!s4 || !s4.classList.contains('active')) return;
+        // ease toward target
+        plateAnim += (plateTarget - plateAnim) * 0.08;
+        if(Math.abs(plateTarget - plateAnim) < 0.005) plateAnim = plateTarget;
+        const y = plateStartY + (plateEndY - plateStartY) * plateAnim;
+        OpticsScene.plates.p3.position.y = y;
+        OpticsScene.plates.p3.visible = plateAnim > 0.02;
+        OpticsScene.state.plates.p3 = plateAnim > 0.5;
+      }
+      animLoop();
+
+      insertBtn.addEventListener('click', ()=>{
+        inserted = !inserted;
+        apply();
+      });
+      document.getElementById('s4-reset').addEventListener('click', ()=>{
+        inserted = false; apply();
+        OpticsScene.state.paused = false;
+        document.getElementById('s4-pause').textContent = 'Pause';
+      });
+      document.getElementById('s4-pause').addEventListener('click', (e)=>{
+        OpticsScene.state.paused = !OpticsScene.state.paused;
+        e.target.textContent = OpticsScene.state.paused ? 'Resume' : 'Pause';
+      });
+      apply();
+    };
+    </script>
+
+    <!-- SLIDE 5: Find the Brightest Angle -->
+    <section class="slide" data-slide="5" id="s5">
+      <div class="reading-scrim"></div>
+      <div class="slide-content" style="left:5%;top:8%;width:340px">
+        <div class="eyebrow">Three Plates · 05</div>
+        <h2 class="title inner">Find the Brightest Angle</h2>
+        <p class="reading">With plates at <em>0° / φ / 90°</em>, output follows <em>I<sub>3</sub> = (I<sub>0</sub>/8)·sin²(2φ)</em> — peaking at <strong>φ = 45°</strong>.</p>
+        <div class="control-panel" id="s5-controls">
+          <div class="control-row">
+            <label>φ</label>
+            <input type="range" id="s5-phi" min="0" max="90" value="45" step="1">
+            <div class="val" id="s5-phi-val">45°</div>
+          </div>
+          <div class="readout">
+            <div class="k">I<sub>3</sub> / I<sub>0</sub></div>
+            <div class="v gold"><span id="s5-I3">12.5</span>%</div>
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="s5-sym">Symmetric  90° − φ</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="s5-reset">Reset</button>
+            <button class="btn" id="s5-pause">Pause</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- I3 curve bottom-right -->
+      <div class="curve-scrim" style="left:44%;right:3%;bottom:5%;height:210px"></div>
+      <svg class="curve-panel" id="s5-curve" style="left:45%;right:4%;bottom:6%;height:190px;width:auto" viewBox="-10 0 580 190" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <linearGradient id="s5-grad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#72E4FF" stop-opacity=".8"/>
+            <stop offset="0.5" stop-color="#F7BD5A" stop-opacity="1"/>
+            <stop offset="1" stop-color="#72E4FF" stop-opacity=".8"/>
+          </linearGradient>
+        </defs>
+        <line x1="40" y1="160" x2="540" y2="160" stroke="#98A6B8" stroke-opacity=".4" stroke-width="1"/>
+        <line x1="40" y1="20"  x2="40"  y2="160" stroke="#98A6B8" stroke-opacity=".4" stroke-width="1"/>
+        <g font-family="JetBrains Mono" font-size="10" fill="#98A6B8" letter-spacing=".08em">
+          <text x="40"  y="178" text-anchor="middle">0°</text>
+          <text x="165" y="178" text-anchor="middle">30°</text>
+          <text x="290" y="178" text-anchor="middle">45°</text>
+          <text x="415" y="178" text-anchor="middle">60°</text>
+          <text x="540" y="178" text-anchor="middle">90°</text>
+          <text x="36"  y="163" text-anchor="end">0</text>
+          <text x="36"  y="25"  text-anchor="end">12.5%</text>
+          <text x="540" y="188" text-anchor="end">φ</text>
+        </g>
+        <!-- 45° peak marker line -->
+        <line x1="290" y1="20" x2="290" y2="160" stroke="#F7BD5A" stroke-opacity=".25" stroke-width="1" stroke-dasharray="3 4"/>
+        <text x="290" y="15" text-anchor="middle" fill="#F7BD5A" font-family="JetBrains Mono" font-size="10" letter-spacing=".1em">PEAK 12.5%</text>
+        <!-- curve I3/I0 = 0.125 * sin^2(2φ) -->
+        <path id="s5-path" d="" fill="none" stroke="url(#s5-grad)" stroke-width="2.6" stroke-linecap="round" filter="drop-shadow(0 0 8px #72E4FF)"/>
+        <!-- peak dot -->
+        <circle cx="290" cy="20" r="4" fill="#F7BD5A" filter="drop-shadow(0 0 8px #F7BD5A)"/>
+        <!-- cursor -->
+        <g id="s5-cursor">
+          <line id="s5-cursor-line" x1="0" y1="20" x2="0" y2="160" stroke="#72E4FF" stroke-opacity=".5" stroke-width="1" stroke-dasharray="2 3"/>
+          <circle id="s5-cursor-dot" cx="0" cy="0" r="5" fill="#FFFFFF" stroke="#72E4FF" stroke-width="2" filter="drop-shadow(0 0 6px #72E4FF)"/>
+        </g>
+      </svg>
+    </section>
+    <script>
+    window.slideInits[5] = function(){
+      if(window.__s5Init) return; window.__s5Init = true;
+      // 3-plate layout: p1 (0°) at x=-14, p3 (φ) at x=-7 middle, p2 (90°) at x=0
+      // Then detector at x=22
+      OpticsScene.plates.p3.position.x = -7;
+      OpticsScene.plates.p3.position.y = 0;
+      OpticsScene.plates.p3.visible = true;
+      OpticsScene.state.plates = {p1:true, p2:true, p3:true};
+      OpticsScene.state.angles = {p1:0, p2:90, p3:45};
+      OpticsScene.state.cameraTargetZ = 55;
+      OpticsScene.state.paused = false;
+      OpticsScene.state.beamColor = 'cyan';
+
+      // Build curve
+      const path = document.getElementById('s5-path');
+      const pts = [];
+      for(let i=0;i<=100;i++){
+        const phi = (i/100) * Math.PI/2;
+        const y = 0.125 * Math.sin(2*phi)*Math.sin(2*phi);  // I3/I0 = (1/8) sin²(2φ)
+        const x = 40 + (i/100)*500;
+        const yy = 160 - (y/0.125)*140;
+        pts.push((i===0?'M':'L')+x.toFixed(1)+' '+yy.toFixed(1));
+      }
+      path.setAttribute('d', pts.join(' '));
+
+      const slider = document.getElementById('s5-phi');
+      const valEl = document.getElementById('s5-phi-val');
+      const I3El = document.getElementById('s5-I3');
+      const dot = document.getElementById('s5-cursor-dot');
+      const line = document.getElementById('s5-cursor-line');
+      function apply(){
+        const deg = +slider.value;
+        valEl.textContent = deg + '°';
+        OpticsScene.state.angles.p3 = deg;
+        const rad = deg * Math.PI/180;
+        const I3 = 0.125 * Math.sin(2*rad)*Math.sin(2*rad);
+        I3El.textContent = (I3*100).toFixed(1);
+        const x = 40 + (deg/90)*500;
+        const y = 160 - (I3/0.125)*140;
+        dot.setAttribute('cx', x); dot.setAttribute('cy', y);
+        line.setAttribute('x1', x); line.setAttribute('x2', x);
+      }
+      slider.addEventListener('input', apply);
+      apply();
+
+      document.getElementById('s5-sym').addEventListener('click', ()=>{
+        const cur = +slider.value;
+        slider.value = 90 - cur;
+        apply();
+      });
+      document.getElementById('s5-reset').addEventListener('click', ()=>{
+        slider.value = 45; apply();
+        OpticsScene.state.paused = false;
+        document.getElementById('s5-pause').textContent = 'Pause';
+      });
+      document.getElementById('s5-pause').addEventListener('click', (e)=>{
+        OpticsScene.state.paused = !OpticsScene.state.paused;
+        e.target.textContent = OpticsScene.state.paused ? 'Resume' : 'Pause';
+      });
+    };
+    </script>
+
+    <!-- SLIDE 6: Order Is Part of the Experiment -->
+    <section class="slide" data-slide="6" id="s6">
+      <div class="reading-scrim"></div>
+      <div class="slide-content" style="left:5%;top:8%;width:360px">
+        <div class="eyebrow">The Takeaway · 06</div>
+        <h2 class="title inner">Order Is Part of<br/>the Experiment</h2>
+        <p class="reading">Adding an obstacle can increase transmitted light — depending on where it sits. Same three plates, two orders, opposite fates.</p>
+        <div class="control-panel" id="s6-controls">
+          <div class="btn-row">
+            <button class="btn" id="s6-replay">Replay Comparison</button>
+          </div>
+          <div style="margin-top:20px;font-family:var(--font-mono);font-size:12px;color:var(--muted);letter-spacing:.14em;line-height:1.7">
+            <div><span style="color:var(--accent)">A</span> · 0° → 45° → 90°  <span style="color:var(--accent-2);float:right">12.5%</span></div>
+            <div><span style="color:var(--accent)">B</span> · 0° → 90° → 45°  <span style="color:var(--muted);float:right">0%</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Two sequence tracks on the right -->
+      <div class="curve-scrim" style="left:36%;right:3%;top:12%;bottom:8%"></div>
+      <div style="position:absolute;left:38%;right:4%;top:16%;bottom:14%;z-index:6;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;font-family:var(--font-body);">
+
+        <!-- Track A: 0° -> 45° -> 90° -->
+        <div style="display:flex;align-items:center;gap:18px">
+          <div style="width:24px;font-family:var(--font-mono);font-size:14px;color:var(--accent);letter-spacing:.14em">A</div>
+          <div style="flex:1;position:relative;height:120px">
+            <svg viewBox="0 0 700 120" preserveAspectRatio="none" style="width:100%;height:100%;overflow:visible">
+              <defs>
+                <linearGradient id="s6-beamA" x1="10" y1="60" x2="690" y2="60" gradientUnits="userSpaceOnUse">
+                  <stop offset="0" stop-color="#F0D7A0" stop-opacity="1"/>
+                  <stop offset="0.25" stop-color="#F0D7A0" stop-opacity="1"/>
+                  <stop offset="0.28" stop-color="#72E4FF" stop-opacity="1"/>
+                  <stop offset="0.5" stop-color="#72E4FF" stop-opacity=".9"/>
+                  <stop offset="0.53" stop-color="#F7BD5A" stop-opacity=".9"/>
+                  <stop offset="0.75" stop-color="#F7BD5A" stop-opacity=".8"/>
+                  <stop offset="0.78" stop-color="#72E4FF" stop-opacity=".7"/>
+                  <stop offset="1" stop-color="#72E4FF" stop-opacity=".55"/>
+                </linearGradient>
+              </defs>
+              <!-- beam glow halo -->
+              <line x1="10" y1="60" x2="690" y2="60" stroke="url(#s6-beamA)" stroke-width="12" stroke-linecap="round" opacity=".18" filter="blur(4px)"/>
+              <!-- beam core -->
+              <line x1="10" y1="60" x2="690" y2="60" stroke="url(#s6-beamA)" stroke-width="3.5" stroke-linecap="round" filter="drop-shadow(0 0 6px #72E4FF)"/>
+              <!-- plate icons at 25%, 50%, 75% -->
+              <g id="s6-A-plates">
+                <g transform="translate(175,60)">
+                  <rect x="-5" y="-42" width="10" height="84" rx="1.5" fill="rgba(114,228,255,.18)" stroke="#72E4FF" stroke-width="1.6"/>
+                  <line x1="0" y1="-38" x2="0" y2="38" stroke="#72E4FF" stroke-width="2.4" filter="drop-shadow(0 0 4px #72E4FF)"/>
+                </g>
+                <g transform="translate(350,60)">
+                  <rect x="-5" y="-42" width="10" height="84" rx="1.5" fill="rgba(247,189,90,.2)" stroke="#F7BD5A" stroke-width="1.6"/>
+                  <line x1="-27" y1="-27" x2="27" y2="27" stroke="#F7BD5A" stroke-width="2.4" filter="drop-shadow(0 0 4px #F7BD5A)"/>
+                </g>
+                <g transform="translate(525,60)">
+                  <rect x="-5" y="-42" width="10" height="84" rx="1.5" fill="rgba(114,228,255,.18)" stroke="#72E4FF" stroke-width="1.6"/>
+                  <line x1="-38" y1="0" x2="38" y2="0" stroke="#72E4FF" stroke-width="2.4" filter="drop-shadow(0 0 4px #72E4FF)"/>
+                </g>
+              </g>
+              <!-- angle labels -->
+              <g font-family="JetBrains Mono" font-size="12" fill="#F2F5FA" text-anchor="middle" letter-spacing=".08em">
+                <text x="175" y="108">0°</text>
+                <text x="350" y="108" fill="#F7BD5A">45°</text>
+                <text x="525" y="108">90°</text>
+              </g>
+              <!-- input label -->
+              <text x="10" y="24" font-family="JetBrains Mono" font-size="11" fill="#98A6B8" letter-spacing=".1em">I₀</text>
+              <!-- output detector disc -->
+              <g transform="translate(655,60)">
+                <circle r="18" fill="rgba(114,228,255,.2)" stroke="#72E4FF" stroke-width="1.6" filter="drop-shadow(0 0 12px #72E4FF)"/>
+                <circle r="8" fill="#FFFFFF" filter="drop-shadow(0 0 8px #FFFFFF)"/>
+              </g>
+            </svg>
+          </div>
+          <div style="width:78px;text-align:right;font-family:var(--font-mono);font-size:22px;font-weight:700;color:var(--accent-2);font-variant-numeric:tabular-nums;text-shadow:0 0 12px rgba(247,189,90,.5)">12.5%</div>
+        </div>
+
+        <!-- Track B: 0° -> 90° -> 45° -->
+        <div style="display:flex;align-items:center;gap:18px">
+          <div style="width:24px;font-family:var(--font-mono);font-size:14px;color:var(--accent);letter-spacing:.14em">B</div>
+          <div style="flex:1;position:relative;height:120px">
+            <svg viewBox="0 0 700 120" preserveAspectRatio="none" style="width:100%;height:100%;overflow:visible">
+              <defs>
+                <linearGradient id="s6-beamB" x1="10" y1="60" x2="690" y2="60" gradientUnits="userSpaceOnUse">
+                  <stop offset="0" stop-color="#F0D7A0" stop-opacity="1"/>
+                  <stop offset="0.25" stop-color="#F0D7A0" stop-opacity="1"/>
+                  <stop offset="0.28" stop-color="#72E4FF" stop-opacity="1"/>
+                  <stop offset="0.48" stop-color="#72E4FF" stop-opacity=".9"/>
+                  <stop offset="0.52" stop-color="#72E4FF" stop-opacity="0"/>
+                  <stop offset="1" stop-color="#72E4FF" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <!-- beam glow halo (only first half) -->
+              <line x1="10" y1="60" x2="350" y2="60" stroke="url(#s6-beamB)" stroke-width="12" stroke-linecap="round" opacity=".18" filter="blur(4px)"/>
+              <!-- beam core (only first half) -->
+              <line x1="10" y1="60" x2="350" y2="60" stroke="url(#s6-beamB)" stroke-width="3.5" stroke-linecap="round" filter="drop-shadow(0 0 6px #72E4FF)"/>
+              <!-- dashed "dead" line after 90° plate -->
+              <line x1="350" y1="60" x2="640" y2="60" stroke="#98A6B8" stroke-opacity=".25" stroke-width="1.2" stroke-dasharray="3 8"/>
+              <g id="s6-B-plates">
+                <g transform="translate(175,60)">
+                  <rect x="-5" y="-42" width="10" height="84" rx="1.5" fill="rgba(114,228,255,.18)" stroke="#72E4FF" stroke-width="1.6"/>
+                  <line x1="0" y1="-38" x2="0" y2="38" stroke="#72E4FF" stroke-width="2.4" filter="drop-shadow(0 0 4px #72E4FF)"/>
+                </g>
+                <g transform="translate(350,60)">
+                  <rect x="-5" y="-42" width="10" height="84" rx="1.5" fill="rgba(114,228,255,.18)" stroke="#72E4FF" stroke-width="1.6"/>
+                  <line x1="-38" y1="0" x2="38" y2="0" stroke="#72E4FF" stroke-width="2.4" filter="drop-shadow(0 0 4px #72E4FF)"/>
+                </g>
+                <g transform="translate(525,60)" opacity=".55">
+                  <rect x="-5" y="-42" width="10" height="84" rx="1.5" fill="rgba(247,189,90,.12)" stroke="#F7BD5A" stroke-width="1.6" stroke-opacity=".6"/>
+                  <line x1="-27" y1="-27" x2="27" y2="27" stroke="#F7BD5A" stroke-width="2.4" stroke-opacity=".55"/>
+                </g>
+              </g>
+              <g font-family="JetBrains Mono" font-size="12" fill="#F2F5FA" text-anchor="middle" letter-spacing=".08em">
+                <text x="175" y="108">0°</text>
+                <text x="350" y="108">90°</text>
+                <text x="525" y="108" fill="#F7BD5A" opacity=".6">45°</text>
+              </g>
+              <text x="10" y="24" font-family="JetBrains Mono" font-size="11" fill="#98A6B8" letter-spacing=".1em">I₀</text>
+              <g transform="translate(655,60)">
+                <circle r="18" fill="rgba(152,166,184,.05)" stroke="#98A6B8" stroke-opacity=".35" stroke-width="1.6"/>
+              </g>
+              <!-- "dark" annotation -->
+              <text x="490" y="46" font-family="JetBrains Mono" font-size="10" fill="#98A6B8" opacity=".6" letter-spacing=".14em">— DARK —</text>
+            </svg>
+          </div>
+          <div style="width:78px;text-align:right;font-family:var(--font-mono);font-size:22px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums">0.0%</div>
+        </div>
+
+      </div>
+    </section>
+    <script>
+    window.slideInits[6] = function(){
+      if(window.__s6Init) return; window.__s6Init = true;
+      // Hide the 3D optical bench on this slide — SVG sequence tracks are the visual
+      document.getElementById('optics-canvas').style.opacity = '0';
+      document.getElementById('optics-canvas').style.transition = 'opacity .6s ease';
+      OpticsScene.state.paused = true;
+
+      // Replay: subtle pulse animation on the two tracks (visual only)
+      document.getElementById('s6-replay').addEventListener('click', ()=>{
+        ['s6-A-plates','s6-B-plates'].forEach((id, i)=>{
+          const g = document.getElementById(id);
+          if(!g) return;
+          g.style.transition = 'none';
+          g.style.opacity = '0.2';
+          setTimeout(()=>{
+            g.style.transition = 'opacity .6s ease';
+            g.style.opacity = '1';
+          }, 200 + i*300);
+        });
+      });
+    };
+    </script>
+
+    <div class="hud">
+      <div class="brand">POLARIZATION LAB · A SLIVER OF LIGHT</div>
+      <div class="pager" id="pager"></div>
+      <div class="progress"><div class="progress-fill" id="progress-fill"></div></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ============================
+// Fit deck to viewport
+// ============================
+function fitDeck(){
+  const s = Math.min(window.innerWidth/1280, window.innerHeight/720);
+  document.getElementById('deck').style.transform = `scale(${s})`;
+}
+window.addEventListener('resize', fitDeck);
+window.addEventListener('load', ()=>{ fitDeck(); window.focus(); });
+
+// ============================
+// Slide navigation
+// ============================
+const TOTAL = 6;
+let current = 1;
+const slides = () => document.querySelectorAll('.slide');
+const pager = document.getElementById('pager');
+for(let i=1;i<=TOTAL;i++){
+  const b = document.createElement('button');
+  b.textContent = i;
+  b.addEventListener('click', (e)=>{ e.stopPropagation(); goto(i); });
+  pager.appendChild(b);
+}
+function updateHUD(){
+  [...pager.children].forEach((b,idx)=>b.classList.toggle('active', idx+1===current));
+  document.getElementById('progress-fill').style.width = (current/TOTAL*100)+'%';
+}
+function goto(n){
+  n = Math.max(1, Math.min(TOTAL, n));
+  if(n===current) return;
+  const cur = document.querySelector(`.slide[data-slide="${current}"]`);
+  const nxt = document.querySelector(`.slide[data-slide="${n}"]`);
+  if(cur){ cur.classList.remove('active'); cur.classList.add('prev'); }
+  if(nxt){ nxt.classList.remove('prev'); nxt.classList.add('active'); }
+  current = n;
+  updateHUD();
+  // canvas visibility per slide (slide 6 hides 3D scene)
+  const canvas = document.getElementById('optics-canvas');
+  if(canvas){
+    canvas.style.transition = 'opacity .55s ease';
+    canvas.style.opacity = (n === 6) ? '0' : '1';
+  }
+  // notify slide change
+  if(typeof window.slideInits[n] === 'function') window.slideInits[n]();
+  window.dispatchEvent(new CustomEvent('slidechange',{detail:{slide:n}}));
+}
+window.addEventListener('keydown', (e)=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+  if(e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { goto(current+1); e.preventDefault(); }
+  else if(e.key === 'ArrowLeft' || e.key === 'PageUp') { goto(current-1); e.preventDefault(); }
+});
+// click on deck (outside controls) → next
+document.getElementById('deck').addEventListener('click', (e)=>{
+  if(e.target.closest('input, button, .control-panel, .btn, .btn-row, .no-nav')) return;
+  // Only advance on empty-area clicks — but we said NEVER auto-advance; skip.
+});
+// prevent any interaction inside controls from bubbling to slide-level click handlers
+document.addEventListener('pointerdown', (e)=>{
+  if(e.target.closest('input, button, .control-panel, .btn')) e.stopPropagation();
+}, true);
+
+// ============================
+// Three.js: Persistent Optical Bench Scene
+// ============================
+const OpticsScene = (function(){
+  const canvas = document.getElementById('optics-canvas');
+  const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setSize(1280, 720, true);
+  renderer.setClearColor(0x000000, 0);
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0x070B13, 40, 120);
+
+  const camera = new THREE.PerspectiveCamera(38, 1280/720, 0.1, 300);
+  camera.position.set(14, 6, 55);
+  camera.lookAt(0, 0, 0);
+  // Shift the visible frame so scene content sits on the RIGHT of the canvas.
+  camera.setViewOffset(1280, 720, -200, 0, 1280, 720);
+  camera.updateProjectionMatrix();
+
+  // subtle ambient
+  scene.add(new THREE.AmbientLight(0x223344, 0.6));
+  const key = new THREE.DirectionalLight(0xB0D0FF, 0.4);
+  key.position.set(10, 20, 15);
+  scene.add(key);
+
+  // -------- Optical axis rail (a very subtle glowing line) --------
+  const railGeom = new THREE.CylinderGeometry(0.03, 0.03, 60, 8, 1);
+  const railMat = new THREE.MeshBasicMaterial({color:0x1c2a44, transparent:true, opacity:0.6});
+  const rail = new THREE.Mesh(railGeom, railMat);
+  rail.rotation.z = Math.PI/2;
+  rail.position.y = 0;
+  scene.add(rail);
+
+  // -------- Circular soft-glow sprite texture (procedural) --------
+  function makeGlowTex(size=128, inner='rgba(255,255,255,1)', mid='rgba(255,255,255,.35)'){
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(size/2, size/2, 0, size/2, size/2, size/2);
+    g.addColorStop(0, inner);
+    g.addColorStop(0.25, mid);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(0,0,size,size);
+    const t = new THREE.CanvasTexture(c);
+    t.needsUpdate = true;
+    return t;
+  }
+  const texCyan = makeGlowTex(128, 'rgba(255,255,255,1)', 'rgba(114,228,255,.5)');
+  const texWarm = makeGlowTex(128, 'rgba(255,255,255,1)', 'rgba(240,215,160,.55)');
+  const texGold = makeGlowTex(128, 'rgba(255,255,255,1)', 'rgba(247,189,90,.55)');
+
+  // -------- Photons: streaming points along +x --------
+  // Photons live in a group; we control count/density via draw range and per-particle color/alpha
+  const PHOTON_MAX = 1600;
+  const photonGeom = new THREE.BufferGeometry();
+  const pPos = new Float32Array(PHOTON_MAX * 3);
+  const pCol = new Float32Array(PHOTON_MAX * 3);
+  const pSize = new Float32Array(PHOTON_MAX);
+  const pSeed = new Float32Array(PHOTON_MAX);
+  const pPhase = new Float32Array(PHOTON_MAX);
+  const pSpeed = new Float32Array(PHOTON_MAX);
+  const pStage = new Int8Array(PHOTON_MAX);   // which segment (before P1 / between P1&P2 / after P2 / ...)
+  for(let i=0;i<PHOTON_MAX;i++){
+    pPos[i*3+0] = -30 + Math.random()*60;
+    pPos[i*3+1] = (Math.random()-0.5)*1.4;
+    pPos[i*3+2] = (Math.random()-0.5)*1.4;
+    pCol[i*3+0] = 1; pCol[i*3+1] = 1; pCol[i*3+2] = 1;
+    pSize[i] = 0.6 + Math.random()*0.9;
+    pSeed[i] = Math.random();
+    pPhase[i] = Math.random()*Math.PI*2;
+    pSpeed[i] = 8 + Math.random()*4;
+    pStage[i] = 0;
+  }
+  photonGeom.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  photonGeom.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+  photonGeom.setAttribute('psize', new THREE.BufferAttribute(pSize, 1));
+
+  // Shader material for photons: per-particle size + soft glow texture + additive blend
+  const photonMat = new THREE.ShaderMaterial({
+    uniforms:{
+      uTex: {value: texCyan},
+      uPixelRatio: {value: Math.min(devicePixelRatio, 1.5)},
+      uGlobalAlpha: {value: 1.0},
+    },
+    vertexShader:`
+      attribute float psize;
+      varying vec3 vColor;
+      uniform float uPixelRatio;
+      void main(){
+        vColor = color;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = psize * uPixelRatio * (260.0 / -mv.z);
+      }
+    `,
+    fragmentShader:`
+      uniform sampler2D uTex;
+      uniform float uGlobalAlpha;
+      varying vec3 vColor;
+      void main(){
+        vec4 t = texture2D(uTex, gl_PointCoord);
+        gl_FragColor = vec4(vColor, 1.0) * t * uGlobalAlpha;
+        if(gl_FragColor.a < 0.01) discard;
+      }
+    `,
+    transparent:true,
+    depthWrite:false,
+    blending:THREE.AdditiveBlending,
+    vertexColors:true,
+  });
+  const photons = new THREE.Points(photonGeom, photonMat);
+  scene.add(photons);
+
+  // -------- E-field wave packet (undulating line strip, only visible in beam segment) --------
+  // Represented by a THREE.Line with per-vertex position updated each frame
+  const WAVE_PTS = 240;
+  const waveGeom = new THREE.BufferGeometry();
+  const wavePos = new Float32Array(WAVE_PTS*3);
+  const waveCol = new Float32Array(WAVE_PTS*3);
+  waveGeom.setAttribute('position', new THREE.BufferAttribute(wavePos,3));
+  waveGeom.setAttribute('color', new THREE.BufferAttribute(waveCol,3));
+  const waveMat = new THREE.LineBasicMaterial({vertexColors:true, transparent:true, opacity:0.9, blending:THREE.AdditiveBlending, depthWrite:false});
+  const wave = new THREE.Line(waveGeom, waveMat);
+  scene.add(wave);
+
+  // -------- Crystal polarizer plate factory --------
+  function makePlateTexture(angleDeg, tint='#72E4FF'){
+    // 512x512 canvas: subtle glass + parallel rulings along transmission axis
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const ctx = c.getContext('2d');
+    // base glass
+    const g = ctx.createLinearGradient(0,0,512,512);
+    g.addColorStop(0, 'rgba(20,40,60,.75)');
+    g.addColorStop(0.5, 'rgba(40,70,100,.65)');
+    g.addColorStop(1, 'rgba(20,40,60,.75)');
+    ctx.fillStyle = g; ctx.fillRect(0,0,512,512);
+    // rulings (thin bright lines along the transmission axis)
+    ctx.save();
+    ctx.translate(256,256);
+    ctx.rotate(-angleDeg * Math.PI/180);
+    ctx.strokeStyle = tint;
+    ctx.globalAlpha = 0.55;
+    for(let y=-256;y<=256;y+=6){
+      ctx.lineWidth = (y%30===0)?1.4:0.6;
+      ctx.beginPath();
+      ctx.moveTo(-300, y);
+      ctx.lineTo(300, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // subtle inner vignette
+    const vg = ctx.createRadialGradient(256,256,80, 256,256,360);
+    vg.addColorStop(0,'rgba(0,0,0,0)');
+    vg.addColorStop(1,'rgba(0,0,0,.55)');
+    ctx.fillStyle = vg; ctx.fillRect(0,0,512,512);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    t.anisotropy = 4;
+    return t;
+  }
+
+  function makePlate(angleDeg, tint='#72E4FF', rimColor=0x72E4FF){
+    const group = new THREE.Group();
+    // main glass plane (12x12 units in world; the beam passes through center)
+    const tex = makePlateTexture(angleDeg, tint);
+    const glassMat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent:true,
+      opacity:0.55,
+      side:THREE.DoubleSide,
+      depthWrite:false,
+    });
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), glassMat);
+    plane.rotation.y = Math.PI/2; // plate perpendicular to x-axis (beam direction)
+    group.add(plane);
+
+    // frame — thin glowing box outline
+    const frameMat = new THREE.LineBasicMaterial({color: rimColor, transparent:true, opacity:0.9});
+    const frameGeom = new THREE.EdgesGeometry(new THREE.PlaneGeometry(9,9));
+    const frame = new THREE.LineSegments(frameGeom, frameMat);
+    frame.rotation.y = Math.PI/2;
+    group.add(frame);
+
+    // corner tick markers — transmission-axis indicator (short bright line across center)
+    const tickGeom = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, -4.2, 0.01),
+      new THREE.Vector3(0,  4.2, 0.01),
+    ]);
+    const tickMat = new THREE.LineBasicMaterial({color: rimColor, transparent:true, opacity:1.0, blending:THREE.AdditiveBlending});
+    const tick = new THREE.Line(tickGeom, tickMat);
+    tick.rotation.y = Math.PI/2;
+    tick.rotateOnAxis(new THREE.Vector3(1,0,0), 0); // will be rotated by angle below
+    // rotate tick around x-axis (which is beam direction) to represent transmission angle
+    // After plane rotation.y=PI/2, the plane's local axes are swapped. We want the tick to rotate within the plane around the beam axis (world X).
+    // Simplest: put tick in a sub-group, rotate that group around world X.
+    const tickHolder = new THREE.Group();
+    tickHolder.add(tick);
+    // rotate tickHolder around X axis by angleDeg so the transmission axis orientation is shown
+    tickHolder.rotation.x = angleDeg * Math.PI/180;
+    group.add(tickHolder);
+
+    // glow halo behind plate
+    const haloTex = makeGlowTex(256, 'rgba(255,255,255,.6)', tint==='#F7BD5A'?'rgba(247,189,90,.35)':'rgba(114,228,255,.28)');
+    const haloMat = new THREE.SpriteMaterial({map:haloTex, transparent:true, opacity:0.35, depthWrite:false, blending:THREE.AdditiveBlending});
+    const halo = new THREE.Sprite(haloMat);
+    halo.scale.set(14,14,1);
+    group.add(halo);
+
+    group.userData = {plane, frame, tick, tickHolder, halo, angle: angleDeg, tint, tex};
+    return group;
+  }
+
+  // Create three plates at x = -14, 0, +14
+  const plate1 = makePlate(0, '#72E4FF', 0x72E4FF); plate1.position.x = -14; scene.add(plate1);
+  const plate2 = makePlate(60, '#72E4FF', 0x72E4FF); plate2.position.x = 0; scene.add(plate2);
+  const plate3 = makePlate(90, '#F7BD5A', 0xF7BD5A); plate3.position.x = 14; scene.add(plate3);
+
+  function setPlateAngle(plate, deg){
+    plate.userData.angle = deg;
+    // rotate tick around beam axis (world X)
+    plate.userData.tickHolder.rotation.x = deg * Math.PI/180;
+    // regenerate rulings texture with new angle
+    const tint = plate.userData.tint;
+    const newTex = makePlateTexture(deg, tint);
+    if(plate.userData.tex) plate.userData.tex.dispose();
+    plate.userData.plane.material.map = newTex;
+    plate.userData.plane.material.needsUpdate = true;
+    plate.userData.tex = newTex;
+  }
+  setPlateAngle(plate1, 0);
+  setPlateAngle(plate2, 60);
+  setPlateAngle(plate3, 90);
+
+  // -------- Detector screen (right end) --------
+  const detectorGroup = new THREE.Group();
+  detectorGroup.position.x = 22;
+  // backing disc
+  const discGeom = new THREE.CircleGeometry(5.5, 64);
+  const discMat = new THREE.MeshBasicMaterial({color:0x0d1728, transparent:true, opacity:0.9, side:THREE.DoubleSide});
+  const disc = new THREE.Mesh(discGeom, discMat);
+  disc.rotation.y = Math.PI/2;
+  detectorGroup.add(disc);
+  // rim
+  const rimGeom = new THREE.RingGeometry(5.5, 5.7, 64);
+  const rimMat = new THREE.MeshBasicMaterial({color:0x72E4FF, transparent:true, opacity:0.6, side:THREE.DoubleSide});
+  const rim = new THREE.Mesh(rimGeom, rimMat);
+  rim.rotation.y = Math.PI/2;
+  detectorGroup.add(rim);
+  // lit spot — additive sprite, sized/alpha driven by intensity
+  const spotMat = new THREE.SpriteMaterial({map: texCyan, transparent:true, opacity:0.9, depthWrite:false, blending:THREE.AdditiveBlending});
+  const spot = new THREE.Sprite(spotMat);
+  spot.scale.set(1,1,1);
+  spot.position.x = -0.05;
+  detectorGroup.add(spot);
+  scene.add(detectorGroup);
+
+  // -------- Scene state (controlled per slide) --------
+  const state = {
+    // visible plates: subset of [1,2,3]
+    plates: { p1:true, p2:true, p3:false },
+    // plate angles in degrees
+    angles: { p1:0, p2:60, p3:45 },
+    // input intensity = 1
+    I0: 1.0,
+    // wave & photon style per segment — auto-derived from angles
+    showWave: true,
+    showPhotons: true,
+    paused: false,
+    time: 0,
+    cameraTargetZ: 55,
+    // override: force final intensity (e.g., slide 6 sequences)
+    forceIntensity: null,
+    // color of transmitted beam after all plates (cyan default)
+    beamColor: 'cyan', // 'cyan' | 'gold'
+  };
+
+  // Compute per-segment physical intensity based on state
+  function computeSegments(){
+    // Segment layout along x: use actual plate positions
+    const activePlates = [];
+    if(state.plates.p1) activePlates.push({x: plate1.position.x, a: state.angles.p1});
+    if(state.plates.p2) activePlates.push({x: plate2.position.x, a: state.angles.p2});
+    if(state.plates.p3) activePlates.push({x: plate3.position.x, a: state.angles.p3});
+    activePlates.sort((a,b)=>a.x-b.x);
+
+    const segs = [];
+    let prevA = null;
+    let I = state.I0;
+    const xMin = -30;
+    const xMax = 22;
+    const boundaries = [xMin, ...activePlates.map(p=>p.x), xMax];
+    for(let i=0;i<boundaries.length-1;i++){
+      const seg = {x0: boundaries[i], x1: boundaries[i+1], I: I, angle: prevA};
+      segs.push(seg);
+      // advance through plate at end of this segment
+      if(i < activePlates.length){
+        const p = activePlates[i];
+        if(prevA === null){
+          I = I * 0.5;
+        } else {
+          const d = (p.a - prevA) * Math.PI/180;
+          const c2 = Math.cos(d)*Math.cos(d);
+          I = I * c2;
+        }
+        prevA = p.a;
+      }
+    }
+    return {segs, finalI: I, finalAngle: prevA};
+  }
+
+  // -------- Update photons & wave each frame --------
+  const DT_MAX = 0.05;
+  let lastT = performance.now();
+  function loop(){
+    requestAnimationFrame(loop);
+    const now = performance.now();
+    let dt = (now - lastT)/1000;
+    lastT = now;
+    if(dt > DT_MAX) dt = DT_MAX;
+    if(!state.paused){
+      state.time += dt;
+      const {segs, finalI} = computeSegments();
+
+      // ---- Update photons: advance along +x, respawn at left, apply segment intensity/color ----
+      // Map photon index range to "allowed density" — photons beyond current density get alpha 0
+      // We use all PHOTON_MAX but modulate color intensity (multiplicative) per-segment.
+      // Each photon has a "birth intensity scale" pSeed used to gate visibility by segment density.
+      const pos = photonGeom.attributes.position.array;
+      const col = photonGeom.attributes.color.array;
+
+      // Beam color: cyan after first polarizer, gold if state.beamColor==='gold'
+      const cBeam = state.beamColor==='gold'
+        ? {r:1.0, g:0.75, b:0.35}
+        : {r:0.45, g:0.89, b:1.0};
+      // Unpolarized: mix of warm gold, emerald, ice-cyan
+      const unpolarColors = [
+        {r:1.0, g:0.85, b:0.6},   // warm gold-white
+        {r:0.55, g:1.0, b:0.75},  // emerald
+        {r:0.55, g:0.85, b:1.0},  // ice-cyan
+        {r:1.0, g:1.0, b:1.0},    // white
+      ];
+
+      for(let i=0;i<PHOTON_MAX;i++){
+        // move
+        pos[i*3+0] += pSpeed[i] * dt;
+        // slight sinusoidal wiggle in y,z for "living" feel — amplitude shrinks after polarization
+        // determine which segment this photon is in
+        let seg = segs[0];
+        for(const s of segs){ if(pos[i*3+0] >= s.x0) seg = s; }
+        const amp = seg.angle === null ? 0.55 : 0.10;
+        pos[i*3+1] += Math.sin(state.time*4 + pPhase[i]) * amp * dt * 0.4;
+        pos[i*3+2] += Math.cos(state.time*4 + pPhase[i]*1.3) * amp * dt * 0.4;
+        // clamp y,z to beam tube
+        if(pos[i*3+1] > 0.8) pos[i*3+1] = 0.8;
+        if(pos[i*3+1] < -0.8) pos[i*3+1] = -0.8;
+        if(pos[i*3+2] > 0.8) pos[i*3+2] = 0.8;
+        if(pos[i*3+2] < -0.8) pos[i*3+2] = -0.8;
+
+        // respawn when past detector
+        if(pos[i*3+0] > 22){
+          pos[i*3+0] = -30 + Math.random()*4;
+          pos[i*3+1] = (Math.random()-0.5)*1.4;
+          pos[i*3+2] = (Math.random()-0.5)*1.4;
+          pPhase[i] = Math.random()*Math.PI*2;
+        }
+
+        // density gating: within segment of intensity I (0..1), only photons with pSeed < I are visible.
+        // For unpolarized seg (angle===null), use I0 (1) → all visible.
+        const visibleThreshold = seg.I; // 0..1
+        const visible = pSeed[i] < visibleThreshold;
+
+        if(!visible){
+          col[i*3+0] = 0; col[i*3+1] = 0; col[i*3+2] = 0;
+        } else {
+          let c;
+          if(seg.angle === null){
+            c = unpolarColors[(i & 3)];
+          } else {
+            c = cBeam;
+          }
+          // brightness modulation: extra sparkle
+          const sparkle = 0.7 + 0.5*Math.sin(state.time*6 + pPhase[i]*3);
+          col[i*3+0] = c.r * sparkle;
+          col[i*3+1] = c.g * sparkle;
+          col[i*3+2] = c.b * sparkle;
+        }
+      }
+      photonGeom.attributes.position.needsUpdate = true;
+      photonGeom.attributes.color.needsUpdate = true;
+
+      // Switch photon texture: gold for gold beam, cyan otherwise
+      photonMat.uniforms.uTex.value = state.beamColor==='gold' ? texGold : texCyan;
+
+      // ---- Update wave (E-field line) ----
+      if(state.showWave){
+        const wpos = waveGeom.attributes.position.array;
+        const wcol = waveGeom.attributes.color.array;
+        // Distribute WAVE_PTS along x from -30 to 22
+        for(let i=0;i<WAVE_PTS;i++){
+          const x = -30 + (i/(WAVE_PTS-1))*52;
+          let seg = segs[0];
+          for(const s of segs){ if(x >= s.x0) seg = s; }
+          const amp = seg.angle === null ? 0.9 : 0.9 * Math.max(0.02, Math.sqrt(seg.I));
+          const angle = seg.angle === null ? 0 : seg.angle;
+          // E-field oscillates perpendicular to propagation, in the direction of `angle`
+          // Wave "phase" propagates along x
+          const phase = state.time*8 - x*0.7;
+          const yBase = amp * Math.sin(phase);
+          // rotate y into (y,z) plane by angle (0° = horizontal = along y visually we use y for polarized vertical? keep simple: angle 0 = along world Y)
+          const rad = angle * Math.PI/180;
+          const y = yBase * Math.cos(rad);
+          const z = yBase * Math.sin(rad);
+          wpos[i*3+0] = x;
+          wpos[i*3+1] = y;
+          wpos[i*3+2] = z;
+          // color
+          let c;
+          if(seg.angle === null){
+            // multi-color unpolarized — use a warm white
+            c = {r:1.0, g:0.9, b:0.75};
+          } else {
+            c = state.beamColor==='gold' ? {r:1.0,g:0.75,b:0.35} : {r:0.55,g:0.9,b:1.0};
+          }
+          const alpha = seg.I < 0.001 ? 0 : 1;
+          wcol[i*3+0] = c.r * alpha;
+          wcol[i*3+1] = c.g * alpha;
+          wcol[i*3+2] = c.b * alpha;
+        }
+        waveGeom.attributes.position.needsUpdate = true;
+        waveGeom.attributes.color.needsUpdate = true;
+      }
+
+      // ---- Update detector spot ----
+      // scale & alpha by finalI
+      const spotScale = 1 + finalI * 9;
+      spot.scale.set(spotScale, spotScale, 1);
+      spotMat.opacity = Math.min(1, finalI * 1.4);
+      // tint spot by beam color
+      spotMat.map = state.beamColor==='gold' ? texGold : texCyan;
+
+      // ---- Update plate halos & visibility ----
+      const pVisibility = {
+        p1: state.plates.p1,
+        p2: state.plates.p2,
+        p3: state.plates.p3,
+      };
+      plate1.visible = pVisibility.p1;
+      plate2.visible = pVisibility.p2;
+      plate3.visible = pVisibility.p3;
+      // ensure angles applied
+      setPlateAngle(plate1, state.angles.p1);
+      setPlateAngle(plate2, state.angles.p2);
+      setPlateAngle(plate3, state.angles.p3);
+      // tints
+      // (plate3 stays gold, plates 1&2 cyan)
+
+      // ---- Camera dolly toward target ----
+      camera.position.z += (state.cameraTargetZ - camera.position.z) * 0.05;
+      // subtle parallax breath
+      camera.position.x = 14 + Math.sin(state.time*0.15) * 0.3;
+      camera.position.y = 6 + Math.cos(state.time*0.12) * 0.25;
+      camera.lookAt(0, 0, 0);
+    }
+    renderer.render(scene, camera);
+  }
+  loop();
+
+  // -------- Public API --------
+  return {
+    set state(v){ Object.assign(state, v); },
+    get state(){ return state; },
+    plates: {p1: plate1, p2: plate2, p3: plate3},
+    resetState(){
+      Object.assign(state, {
+        plates: { p1:true, p2:true, p3:false },
+        angles: { p1:0, p2:60, p3:45 },
+        I0: 1.0,
+        showWave: true,
+        showPhotons: true,
+        paused: false,
+        cameraTargetZ: 55,
+        forceIntensity: null,
+        beamColor: 'cyan',
+      });
+      // reset positions to defaults
+      plate1.position.x = -14;
+      plate2.position.x = 0;
+      plate3.position.x = 14;
+    },
+    computeSegments,
+    setPlateVisible,
+    canvas,
+  };
+  function setPlateVisible(which, vis){
+    if(which==='p1') state.plates.p1 = vis;
+    if(which==='p2') state.plates.p2 = vis;
+    if(which==='p3') state.plates.p3 = vis;
+  }
+})();
+
+// Prevent any pointer events on canvas from causing nav issues
+document.getElementById('optics-canvas').style.pointerEvents = 'none';
+
+// ============================
+// Initial slide activation (explicit initial state)
+// ============================
+window.addEventListener('load', ()=>{
+  OpticsScene.resetState();
+  updateHUD();
+  // URL ?slide=N
+  const p = new URLSearchParams(location.search).get('slide');
+  const n = p ? parseInt(p,10) : 1;
+  if(n && n>=1 && n<=TOTAL && n!==1){
+    // jump
+    document.querySelectorAll('.slide').forEach(s=>s.classList.remove('active','prev'));
+    document.querySelector(`.slide[data-slide="${n}"]`).classList.add('active');
+    current = n;
+    updateHUD();
+    if(typeof window.slideInits[n] === 'function') window.slideInits[n]();
+  } else {
+    if(typeof window.slideInits[1] === 'function') window.slideInits[1]();
+  }
+});
+</script>
+</body>
+</html>

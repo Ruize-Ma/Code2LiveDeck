@@ -1,0 +1,1090 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="../../preview-runtime.js?v=e2d35401ec41"></script>
+<meta charset="utf-8">
+<title>Borrowing a Distant Mountain</title>
+
+
+
+<script>window.slideInits = window.slideInits || {};</script>
+<style>
+:root{
+  --bg:#131B16;
+  --ink:#E3E4D7;
+  --moss:#7E9578;
+  --timber:#9B8F74;
+  --scrim:#131B16;
+  --ink-dim:rgba(227,228,215,.62);
+  --ink-faint:rgba(227,228,215,.32);
+  --safe-x:5%; --safe-y:8%;
+  --gap-s:12px; --gap-m:24px; --gap-l:48px;
+  --fs-min:20px;
+  --font-display:"Cormorant Garamond", "Times New Roman", serif;
+  --font-body:"Inter", system-ui, sans-serif;
+  --font-mono:"JetBrains Mono", ui-monospace, monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--ink);font-family:var(--font-body);overflow:hidden}
+body{font-size:20px;line-height:1.5}
+
+#bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none;background:var(--bg)}
+#bg-canvas{width:100%;height:100%;display:block}
+
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+.deck{position:relative;width:1280px;height:720px;overflow:hidden;background:var(--bg);transform-origin:center center}
+
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .55s ease}
+.slide.active{opacity:1;visibility:visible;pointer-events:auto}
+
+/* --- Typography --- */
+.h-hero{font-family:var(--font-display);font-weight:500;font-size:56px;line-height:1.06;letter-spacing:-.01em;color:var(--ink)}
+.h-inner{font-family:var(--font-display);font-weight:500;font-size:34px;line-height:1.15;color:var(--ink)}
+.body-copy{font-family:var(--font-body);font-weight:300;font-size:21px;line-height:1.55;color:var(--ink-dim)}
+.kicker{font-family:var(--font-mono);font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--moss)}
+.caption{font-family:var(--font-mono);font-size:13px;letter-spacing:.06em;color:var(--ink-faint)}
+.hair{height:1px;background:linear-gradient(90deg, var(--timber) 0%, transparent 100%);opacity:.6}
+
+/* --- Layout helpers --- */
+.read-zone{position:absolute;top:var(--safe-y);bottom:var(--safe-y);display:flex;flex-direction:column;justify-content:space-between}
+.scrim{position:absolute;top:0;bottom:0;pointer-events:none}
+.photo-wrap{position:absolute;overflow:hidden}
+.photo-wrap img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
+
+/* Buttons */
+.btn{font-family:var(--font-mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink);
+  background:transparent;border:1px solid rgba(227,228,215,.35);padding:9px 16px;border-radius:2px;cursor:pointer;
+  transition:border-color .25s ease, background .25s ease, color .25s ease}
+.btn:hover{border-color:var(--ink);background:rgba(227,228,215,.06)}
+.btn.on{border-color:var(--moss);color:var(--moss);background:rgba(126,149,120,.08)}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap}
+
+/* HUD */
+.hud{position:absolute;left:0;right:0;bottom:16px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;z-index:50;pointer-events:none}
+.hud .pager{display:flex;gap:6px;pointer-events:auto}
+.hud .pager button{width:22px;height:22px;border:1px solid rgba(227,228,215,.25);background:transparent;color:var(--ink-faint);font-family:var(--font-mono);font-size:11px;cursor:pointer;border-radius:2px;line-height:1;padding:0}
+.hud .pager button.active{color:var(--ink);border-color:var(--moss)}
+.hud .brand{font-family:var(--font-mono);font-size:11px;letter-spacing:.24em;color:var(--ink-faint);text-transform:uppercase}
+.hud .prog{position:absolute;left:0;right:0;top:-4px;height:1px;background:rgba(227,228,215,.08)}
+.hud .prog::after{content:"";position:absolute;left:0;top:0;height:100%;width:var(--p,0%);background:var(--moss);transition:width .5s ease}
+
+/* Entrance */
+.reveal{opacity:0;transform:translateY(14px)}
+.slide.active .reveal{animation:rev .8s cubic-bezier(.2,.7,.2,1) both}
+.slide.active .reveal.d1{animation-delay:.15s}
+.slide.active .reveal.d2{animation-delay:.32s}
+.slide.active .reveal.d3{animation-delay:.5s}
+.slide.active .reveal.d4{animation-delay:.68s}
+@keyframes rev{to{opacity:1;transform:translateY(0)}}
+
+/* Common scrim (left reading zone) */
+.scrim-left{left:33%;width:14%;background:linear-gradient(90deg, rgba(19,27,22,.94) 0%, rgba(19,27,22,.85) 40%, rgba(19,27,22,0) 100%)}
+
+/* Photo gentle push-in */
+.photo-wrap.gentle img{animation:push 22s ease-in-out infinite alternate}
+@keyframes push{from{transform:scale(1.0)}to{transform:scale(1.02)}}
+
+/* Callout lines */
+.callout-line{stroke:var(--moss);stroke-width:1;fill:none;opacity:.75}
+.callout-dot{fill:var(--moss)}
+.callout-txt{font-family:var(--font-mono);font-size:11px;letter-spacing:.18em;fill:var(--ink);text-transform:uppercase}
+
+</style>
+</head>
+<body>
+<div id="bg-layer"><canvas id="bg-canvas"></canvas></div>
+
+<div class="stage">
+  <div class="deck" id="deck">
+
+    <section class="slide active" data-slide="1" id="s1">
+      <!-- SLIDE 1: Cover — Borrowing a Distant Mountain -->
+      <div class="photo-wrap gentle" style="left:38%;top:0;width:62%;height:100%">
+        <img loading="lazy" decoding="async" src="assets/garden.webp" alt="">
+      </div>
+      <div class="scrim scrim-left"></div>
+
+      <div class="read-zone" style="left:5%;width:30%">
+        <div>
+          <div class="kicker reveal d1">A Framing Experiment · 01 / 06</div>
+          <div class="hair reveal d1" style="margin:14px 0 22px;width:64px;background:var(--moss)"></div>
+          <h1 class="h-hero reveal d2" style="font-size:50px;max-width:520px;white-space:nowrap">Borrowing a Distant<br>Mountain</h1>
+        </div>
+        <div>
+          <p class="body-copy reveal d3" style="max-width:340px">Inside a frame, space can feel wider than its footprint.</p>
+          <div class="reveal d4" style="margin-top:26px">
+            <button class="btn" id="s1-toggle">Reveal Depth Planes</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Depth-plane callouts, positioned on the photo; hidden until toggle -->
+      <svg id="s1-callouts" viewBox="0 0 1280 720" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .5s ease">
+        <!-- Foreground: timber pillar around (660, 380) in the image mapped into photo-wrap (left:38% = 486, width:62% = 794) -->
+        <!-- Photo spans x:486..1280, y:0..720. Pillar approx x=180/1536 of photo → 486 + 180/1536*794 ≈ 578; but use image coords directly. -->
+        <!-- Foreground (pillar) -->
+        <g>
+          <circle class="callout-dot" cx="600" cy="380" r="3.2"/>
+          <path class="callout-line" d="M600 380 L700 300 L760 300"/>
+          <text class="callout-txt" x="770" y="298">Foreground · Timber</text>
+        </g>
+        <!-- Midground (moss stones) -->
+        <g>
+          <circle class="callout-dot" cx="960" cy="560" r="3.2"/>
+          <path class="callout-line" d="M960 560 L1040 620 L1140 620"/>
+          <text class="callout-txt" x="1150" y="622">Midground · Stones</text>
+        </g>
+        <!-- Far ridge -->
+        <g>
+          <circle class="callout-dot" cx="1120" cy="220" r="3.2"/>
+          <path class="callout-line" d="M1120 220 L1180 160 L1240 160"/>
+          <text class="callout-txt" x="1250" y="158" text-anchor="end">Far · Misty Ridge</text>
+        </g>
+      </svg>
+
+      <!-- No bottom caption on cover; the button in read-zone closes the composition -->
+    </section>
+
+    <section class="slide" data-slide="2" id="s2">
+      <!-- SLIDE 2: Framing and Hiding — draggable shutter edges -->
+      <div class="photo-wrap" id="s2-photo" style="left:38%;top:0;width:57%;height:100%">
+        <img loading="lazy" decoding="async" src="assets/garden.webp" alt="" id="s2-img">
+        <!-- Matte overlays: two dark rectangles over the photo, controlled by slider handles -->
+        <div id="s2-matte-l" style="position:absolute;left:0;top:0;bottom:0;width:0%;background:#131B16;pointer-events:none"></div>
+        <div id="s2-matte-r" style="position:absolute;right:0;top:0;bottom:0;width:0%;background:#131B16;pointer-events:none"></div>
+        <!-- Frame outlines -->
+        <div id="s2-frame" style="position:absolute;left:0;top:0;right:0;bottom:0;border:0 solid rgba(227,228,215,.35);pointer-events:none;transition:border-width .2s ease"></div>
+        <!-- Draggable handles -->
+        <div class="s2-handle" id="s2-h-l" data-edge="l" style="position:absolute;left:0%;top:0;bottom:0;width:22px;margin-left:-11px;cursor:ew-resize;display:flex;align-items:center;justify-content:center">
+          <div style="width:2px;height:56px;background:var(--moss);box-shadow:0 0 12px rgba(126,149,120,.6)"></div>
+        </div>
+        <div class="s2-handle" id="s2-h-r" data-edge="r" style="position:absolute;right:0%;top:0;bottom:0;width:22px;margin-right:-11px;cursor:ew-resize;display:flex;align-items:center;justify-content:center">
+          <div style="width:2px;height:56px;background:var(--moss);box-shadow:0 0 12px rgba(126,149,120,.6)"></div>
+        </div>
+      </div>
+      <div class="scrim" style="left:30%;width:10%;background:linear-gradient(90deg, rgba(19,27,22,.94) 0%, rgba(19,27,22,.85) 40%, rgba(19,27,22,0) 100%)"></div>
+
+      <div class="read-zone" style="left:5%;width:25%">
+        <div>
+          <div class="kicker reveal d1">Framing & Hiding · 02 / 06</div>
+          <div class="hair reveal d1" style="margin:14px 0 22px;width:64px;background:var(--moss)"></div>
+          <h2 class="h-inner reveal d2">Framing<br>and Hiding</h2>
+          <p class="body-copy reveal d3" style="margin-top:22px;max-width:300px">Framing redirects attention without moving the mountain.</p>
+        </div>
+        <div class="reveal d4">
+          <div style="font-family:var(--font-mono);font-size:12px;letter-spacing:.16em;color:var(--ink-faint);text-transform:uppercase;margin-bottom:8px">Aperture</div>
+          <div style="font-family:var(--font-display);font-size:52px;line-height:1;color:var(--ink)"><span id="s2-apert">100</span><span style="font-size:22px;color:var(--moss);margin-left:6px">%</span></div>
+          <div style="font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;color:var(--ink-faint);margin-top:6px">of source image shown</div>
+          <div style="margin-top:22px;display:flex;gap:14px;font-family:var(--font-mono);font-size:11px;color:var(--ink-faint)">
+            <div>L <span id="s2-l" style="color:var(--ink)">00</span>%</div>
+            <div>R <span id="s2-r" style="color:var(--ink)">100</span>%</div>
+          </div>
+          <div style="margin-top:22px">
+            <button class="btn" id="s2-reset">Reset Frame</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom caption removed to avoid overlap with read-zone footer -->
+    </section>
+
+    <section class="slide" data-slide="3" id="s3">
+      <!-- SLIDE 3: Pulling Out the Geometry — top-down sightlines -->
+      <div style="position:absolute;left:38%;top:6%;width:57%;height:88%;display:flex;align-items:center;justify-content:center">
+        <svg id="s3-svg" viewBox="0 0 720 560" style="width:100%;height:100%;overflow:hidden">
+          <!-- background plate: subtle cedar-moss panel to anchor the diagram (soft, not black card) -->
+          <defs>
+            <linearGradient id="s3bg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="rgba(19,27,22,0.0)"/>
+              <stop offset="1" stop-color="rgba(19,27,22,0.0)"/>
+            </linearGradient>
+            <radialGradient id="s3glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0" stop-color="rgba(126,149,120,0.18)"/>
+              <stop offset="1" stop-color="rgba(126,149,120,0)"/>
+            </radialGradient>
+          </defs>
+          <rect x="0" y="0" width="720" height="560" fill="url(#s3bg)"/>
+          <ellipse cx="360" cy="300" rx="360" ry="240" fill="url(#s3glow)"/>
+
+          <!-- Distant landscape line (a subtle irregular ridge silhouette in top-down space = the far plane boundary) -->
+          <path id="s3-ridge" d="M 40 120 Q 140 90 220 110 T 380 100 T 540 115 T 700 105"
+                stroke="#7E9578" stroke-width="1.5" fill="none" stroke-linecap="round" opacity=".9"/>
+          <path d="M 40 120 Q 140 90 220 110 T 380 100 T 540 115 T 700 105 L 700 0 L 40 0 Z"
+                fill="rgba(126,149,120,0.10)"/>
+          <text x="40" y="80" class="s3-label">Distant landscape line</text>
+
+          <!-- Visible (occluded-vs-visible) wedge -->
+          <path id="s3-visible" fill="rgba(126,149,120,0.14)" stroke="rgba(126,149,120,0.55)" stroke-width="1" stroke-dasharray="4 3"/>
+          <!-- Occluded wedge (between the two post rays) -->
+          <path id="s3-occluded" fill="rgba(155,143,116,0.10)" stroke="rgba(155,143,116,0.45)" stroke-width="1" stroke-dasharray="2 3"/>
+
+          <!-- Rays from O through posts -->
+          <line id="s3-ray-l" stroke="#E3E4D7" stroke-width="1" opacity=".55"/>
+          <line id="s3-ray-r" stroke="#E3E4D7" stroke-width="1" opacity=".55"/>
+
+          <!-- Foreground posts -->
+          <g id="s3-post-l">
+            <circle cx="220" cy="360" r="7" fill="#9B8F74" stroke="#E3E4D7" stroke-width="1"/>
+            <text x="220" y="392" class="s3-label" text-anchor="middle">Post A</text>
+          </g>
+          <g id="s3-post-r">
+            <circle cx="500" cy="360" r="7" fill="#9B8F74" stroke="#E3E4D7" stroke-width="1"/>
+            <text x="500" y="392" class="s3-label" text-anchor="middle">Post B</text>
+          </g>
+
+          <!-- Viewpoint O (draggable) -->
+          <g id="s3-O" style="cursor:grab;pointer-events:all">
+            <circle id="s3-O-hit" cx="360" cy="480" r="24" fill="rgba(0,0,0,0.001)" pointer-events="all"/>
+            <circle id="s3-O-halo" cx="360" cy="480" r="18" fill="none" stroke="rgba(126,149,120,0.5)" stroke-width="1"/>
+            <circle id="s3-O-dot" cx="360" cy="480" r="6" fill="#E3E4D7" stroke="#7E9578" stroke-width="2"/>
+            <text x="360" y="520" class="s3-label" text-anchor="middle" id="s3-O-label">Viewpoint O · drag</text>
+          </g>
+
+          <!-- Ridge intersection markers -->
+          <circle id="s3-hit-l" r="3.5" fill="#7E9578" opacity="0"/>
+          <circle id="s3-hit-r" r="3.5" fill="#7E9578" opacity="0"/>
+        </svg>
+      </div>
+      <div class="scrim" style="left:30%;width:10%;background:linear-gradient(90deg, rgba(19,27,22,.94) 0%, rgba(19,27,22,.85) 40%, rgba(19,27,22,0) 100%)"></div>
+
+      <div class="read-zone" style="left:5%;width:25%">
+        <div>
+          <div class="kicker reveal d1" style="white-space:nowrap">Sightline Diagram · 03 / 06</div>
+          <div class="hair reveal d1" style="margin:14px 0 22px;width:64px;background:var(--moss)"></div>
+          <h2 class="h-inner reveal d2">Pulling Out<br>the Geometry</h2>
+          <p class="body-copy reveal d3" style="margin-top:22px;max-width:300px">Move the viewpoint inside a geometric model to see perspective shift.</p>
+        </div>
+        <div class="reveal d4" style="font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;color:var(--ink-faint)">
+          <div style="margin-bottom:6px">VISIBLE SPAN ON RIDGE</div>
+          <div style="font-family:var(--font-display);font-size:34px;letter-spacing:0;color:var(--ink);line-height:1"><span id="s3-vis">—</span><span style="color:var(--moss);font-size:16px;margin-left:4px">%</span></div>
+          <div style="margin-top:14px;margin-bottom:6px">OCCLUDED</div>
+          <div style="font-family:var(--font-display);font-size:22px;letter-spacing:0;color:var(--timber);line-height:1"><span id="s3-occ">—</span><span style="font-size:13px;margin-left:3px">%</span></div>
+          <div style="margin-top:20px">
+            <button class="btn" id="s3-reset">Reset Viewpoint</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom caption removed -->
+    </section>
+
+      <style>
+        #s3-svg .s3-label{font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;fill:rgba(227,228,215,.55);text-transform:uppercase}
+        #s3-O:active{cursor:grabbing}
+      </style>
+    </section>
+
+    <section class="slide" data-slide="4" id="s4">
+      <!-- SLIDE 4: Rain on Stone — canvas ripples in basin -->
+      <div class="photo-wrap" style="left:38%;top:0;width:58%;height:100%">
+        <img loading="lazy" decoding="async" src="assets/basin.webp" alt="">
+        <canvas id="s4-canvas" style="position:absolute;inset:0;width:100%;height:100%;cursor:crosshair"></canvas>
+      </div>
+      <div class="scrim" style="left:30%;width:12%;background:linear-gradient(90deg, rgba(19,27,22,.94) 0%, rgba(19,27,22,.85) 40%, rgba(19,27,22,0) 100%)"></div>
+
+      <div class="read-zone" style="left:5%;width:25%">
+        <div>
+          <div class="kicker reveal d1" style="white-space:nowrap">Rain on Stone · 04 / 06</div>
+          <div class="hair reveal d1" style="margin:14px 0 22px;width:64px;background:var(--moss)"></div>
+          <h2 class="h-inner reveal d2">Rain on Stone,<br>Reply on Water</h2>
+          <p class="body-copy reveal d3" style="margin-top:22px;max-width:300px">A drop arrives; the water answers in concentric rings, then returns to stillness.</p>
+        </div>
+        <div class="reveal d4">
+          <div style="font-family:var(--font-mono);font-size:12px;letter-spacing:.16em;color:var(--ink-faint);text-transform:uppercase;margin-bottom:10px">Rain Controls</div>
+          <div class="btn-row">
+            <button class="btn" id="s4-light">Light Rain</button>
+            <button class="btn" id="s4-pause">Pause Rain</button>
+            <button class="btn" id="s4-clear">Clear Water</button>
+          </div>
+          <div style="margin-top:22px;font-family:var(--font-mono);font-size:11px;color:var(--ink-faint);letter-spacing:.06em;line-height:1.7">
+            <div>DROPS <span id="s4-count" style="color:var(--ink)">0</span></div>
+            <div>Click inside the water to drop.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom caption removed -->
+    </section>
+
+    <section class="slide" data-slide="5" id="s5">
+      <!-- SLIDE 5: One Photograph, Three Choices — crop presets -->
+      <div class="photo-wrap" id="s5-photo" style="left:38%;top:0;width:57%;height:100%;position:absolute;overflow:hidden">
+        <!-- Inner container holds the image; crop is applied via CSS transform + clip-path on inner -->
+        <div id="s5-inner" style="position:absolute;inset:0;transition:transform .8s cubic-bezier(.4,.1,.3,1), clip-path .8s cubic-bezier(.4,.1,.3,1)">
+          <img loading="lazy" decoding="async" src="assets/garden.webp" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
+        </div>
+        <!-- Matte overlay outside the active crop -->
+        <div id="s5-matte" style="position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center, transparent 0%, transparent 60%, rgba(19,27,22,.35) 100%)"></div>
+        <!-- Crop frame outline -->
+        <div id="s5-frame" style="position:absolute;border:1px solid rgba(227,228,215,.4);pointer-events:none;transition:all .8s cubic-bezier(.4,.1,.3,1)"></div>
+      </div>
+      <div class="scrim" style="left:30%;width:10%;background:linear-gradient(90deg, rgba(19,27,22,.94) 0%, rgba(19,27,22,.85) 40%, rgba(19,27,22,0) 100%)"></div>
+
+      <div class="read-zone" style="left:5%;width:25%">
+        <div>
+          <div class="kicker reveal d1" style="white-space:nowrap">One Photograph · 05 / 06</div>
+          <div class="hair reveal d1" style="margin:14px 0 22px;width:64px;background:var(--moss)"></div>
+          <h2 class="h-inner reveal d2">One Photograph,<br>Three Choices</h2>
+          <p class="body-copy reveal d3" style="margin-top:22px;max-width:300px">Composition is a chain of explainable trade-offs.</p>
+        </div>
+        <div class="reveal d4">
+          <div style="font-family:var(--font-mono);font-size:12px;letter-spacing:.16em;color:var(--ink-faint);text-transform:uppercase;margin-bottom:12px">Presets</div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <button class="btn s5-preset on" data-p="0" style="text-align:left">Study the Stone</button>
+            <button class="btn s5-preset" data-p="1" style="text-align:left">Read the Courtyard</button>
+            <button class="btn s5-preset" data-p="2" style="text-align:left">Borrow the Ridge</button>
+          </div>
+          <div style="margin-top:22px;font-family:var(--font-mono);font-size:11px;color:var(--ink-faint);letter-spacing:.06em;line-height:1.7">
+            <div>SOURCE USED <span id="s5-pct" style="color:var(--ink)">100</span>%</div>
+            <div id="s5-note" style="color:var(--ink-dim);margin-top:4px;font-family:var(--font-body);letter-spacing:0;font-size:13px">Full frame · the whole composition</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom caption removed -->
+    </section>
+
+    <section class="slide" data-slide="6" id="s6">
+      <!-- SLIDE 6: Silence Is Also an Action — closing -->
+      <div class="photo-wrap gentle" style="left:44%;top:0;width:56%;height:100%">
+        <img loading="lazy" decoding="async" src="assets/garden.webp" alt="">
+      </div>
+      <div class="scrim" style="left:36%;width:10%;background:linear-gradient(90deg, rgba(19,27,22,.94) 0%, rgba(19,27,22,.85) 40%, rgba(19,27,22,0) 100%)"></div>
+
+      <div class="read-zone" style="left:5%;width:31%">
+        <div>
+          <div class="kicker reveal d1" style="white-space:nowrap">Silence · 06 / 06</div>
+          <div class="hair reveal d1" style="margin:14px 0 22px;width:64px;background:var(--moss)"></div>
+          <h2 class="h-inner reveal d2" style="font-size:38px;line-height:1.12">Silence Is<br>Also an Action</h2>
+        </div>
+        <div>
+          <p class="body-copy reveal d3" style="max-width:380px;font-size:22px;line-height:1.5">Let the frame guide the eye, and let empty space hold the rest.</p>
+          <div class="reveal d4" style="margin-top:28px;display:flex;flex-direction:column;gap:10px">
+            <button class="btn" id="s6-toggle">Hide All Annotations</button>
+            <button class="btn" id="s6-jump">Drop One Raindrop</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Optional overlay annotation lines for "Show Annotations" state (hidden by default → "Hide All Annotations" reveals them) -->
+      <svg id="s6-annot" viewBox="0 0 1280 720" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .6s ease">
+        <g>
+          <circle cx="720" cy="380" r="3.2" fill="#7E9578"/>
+          <path d="M720 380 L820 300 L900 300" stroke="#7E9578" stroke-width="1" fill="none" opacity=".8"/>
+          <text x="910" y="298" font-family="JetBrains Mono, monospace" font-size="11" letter-spacing="1.4" fill="#E3E4D7">FRAME · TIMBER</text>
+        </g>
+        <g>
+          <circle cx="1020" cy="560" r="3.2" fill="#7E9578"/>
+          <path d="M1020 560 L1120 620 L1200 620" stroke="#7E9578" stroke-width="1" fill="none" opacity=".8"/>
+          <text x="1210" y="622" font-family="JetBrains Mono, monospace" font-size="11" letter-spacing="1.4" fill="#E3E4D7">GROUND · GRAVEL</text>
+        </g>
+        <g>
+          <circle cx="1120" cy="200" r="3.2" fill="#7E9578"/>
+          <path d="M1120 200 L1190 140 L1260 140" stroke="#7E9578" stroke-width="1" fill="none" opacity=".8"/>
+          <text x="1270" y="138" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" letter-spacing="1.4" fill="#E3E4D7">VIEW · MOUNTAIN</text>
+        </g>
+      </svg>
+
+      <!-- Bottom caption removed -->
+    </section>
+
+    <div class="hud">
+      <div class="prog" id="prog"></div>
+      <div class="brand">Borrowing a Distant Mountain — A Framing Experiment</div>
+      <div class="pager" id="pager"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- Deck controller ---------- */
+(function(){
+  const deck = document.getElementById('deck');
+  const slides = [...document.querySelectorAll('.slide')];
+  const N = slides.length;
+  const pager = document.getElementById('pager');
+  const prog = document.getElementById('prog');
+  let cur = 0;
+
+  slides.forEach((_,i)=>{
+    const b = document.createElement('button');
+    b.textContent = (i+1);
+    b.addEventListener('click', e => { e.stopPropagation(); goto(i); });
+    pager.appendChild(b);
+  });
+  const pagers = [...pager.querySelectorAll('button')];
+
+  function goto(i){
+    i = Math.max(0, Math.min(N-1, i));
+    if (i === cur) return;
+    slides[cur].classList.remove('active');
+    slides[i].classList.add('active');
+    cur = i;
+    pagers.forEach((b,k)=> b.classList.toggle('active', k===i));
+    prog.style.setProperty('--p', ((i+1)/N*100)+'%');
+    const fn = window.slideInits[i+1];
+    if (typeof fn === 'function') { try { fn(); } catch(err){ console.error(err); } }
+    window.dispatchEvent(new CustomEvent('slidechange', {detail:{index:i}}));
+  }
+  window.__goto = goto;
+
+  window.addEventListener('keydown', e => {
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); goto(cur+1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); goto(cur-1); }
+  });
+
+  // URL param
+  const initSlide = parseInt(new URLSearchParams(location.search).get('slide')||'1',10);
+
+  function fitDeck(){
+    const s = Math.min(innerWidth/1280, innerHeight/720);
+    deck.style.transform = 'scale('+s+')';
+  }
+  window.addEventListener('resize', fitDeck);
+  fitDeck();
+
+  window.addEventListener('load', () => {
+    window.focus();
+    // Init first slide explicitly
+    pagers[0].classList.add('active');
+    prog.style.setProperty('--p', (1/N*100)+'%');
+    if (initSlide >= 1 && initSlide <= N){
+      if (initSlide !== 1){
+        slides[0].classList.remove('active');
+        slides[initSlide-1].classList.add('active');
+        cur = initSlide-1;
+        pagers.forEach((b,k)=> b.classList.toggle('active', k===initSlide-1));
+        prog.style.setProperty('--p', (initSlide/N*100)+'%');
+      }
+      const fn = window.slideInits[initSlide];
+      if (typeof fn === 'function') { try { fn(); } catch(err){ console.error(err); } }
+    } else {
+      const fn = window.slideInits[1];
+      if (typeof fn === 'function') { try { fn(); } catch(err){ console.error(err); } }
+    }
+  });
+})();
+
+/* ---------- Slide 1: reveal depth planes ---------- */
+window.slideInits[1] = (function(){
+  let inited = false;
+  return function(){
+    if (inited) return; inited = true;
+    const btn = document.getElementById('s1-toggle');
+    const svg = document.getElementById('s1-callouts');
+    if (!btn || !svg) return;
+    btn.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      const on = svg.style.opacity === '1';
+      svg.style.opacity = on ? '0' : '1';
+      btn.classList.toggle('on', !on);
+      btn.textContent = on ? 'Reveal Depth Planes' : 'Hide Depth Planes';
+    });
+  };
+})();
+
+/* ---------- Slide 2: draggable shutter framing ---------- */
+window.slideInits[2] = (function(){
+  let inited = false;
+  return function(){
+    if (inited) return; inited = true;
+    const wrap = document.getElementById('s2-photo');
+    const mL = document.getElementById('s2-matte-l');
+    const mR = document.getElementById('s2-matte-r');
+    const hL = document.getElementById('s2-h-l');
+    const hR = document.getElementById('s2-h-r');
+    const frame = document.getElementById('s2-frame');
+    const apert = document.getElementById('s2-apert');
+    const lOut = document.getElementById('s2-l');
+    const rOut = document.getElementById('s2-r');
+    const resetBtn = document.getElementById('s2-reset');
+    if (!wrap) return;
+
+    // State in % of photo width
+    let l = 0, r = 100;
+
+    function apply(){
+      l = Math.max(0, Math.min(l, r-8));
+      r = Math.min(100, Math.max(r, l+8));
+      mL.style.width = l + '%';
+      mR.style.width = (100-r) + '%';
+      hL.style.left = l + '%';
+      hR.style.right = (100-r) + '%';
+      frame.style.left = l + '%';
+      frame.style.right = (100-r) + '%';
+      frame.style.top = '6%';
+      frame.style.bottom = '6%';
+      frame.style.borderWidth = '1px';
+      frame.style.borderColor = 'rgba(227,228,215,.35)';
+      const w = r - l;
+      apert.textContent = Math.round(w);
+      lOut.textContent = String(Math.round(l)).padStart(2,'0');
+      rOut.textContent = String(Math.round(r)).padStart(2,'0');
+    }
+    apply();
+
+    function drag(handle, which){
+      handle.addEventListener('pointerdown', (e) => {
+        e.stopPropagation(); e.preventDefault();
+        const rect = wrap.getBoundingClientRect();
+        const scale = rect.width; // px per 100%
+        const startX = e.clientX;
+        const startL = l, startR = r;
+        try { handle.setPointerCapture(e.pointerId); } catch(_){}
+        function move(ev){
+          const dx = (ev.clientX - startX) / scale * 100;
+          if (which === 'l') l = startL + dx;
+          else r = startR + dx;
+          apply();
+        }
+        function up(ev){
+          try { handle.releasePointerCapture(ev.pointerId); } catch(_){}
+          window.removeEventListener('pointermove', move);
+          window.removeEventListener('pointerup', up);
+        }
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+      });
+    }
+    drag(hL, 'l');
+    drag(hR, 'r');
+
+    resetBtn.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      l = 0; r = 100; apply();
+    });
+  };
+})();
+
+/* ---------- Slide 3: geometric sightlines ---------- */
+window.slideInits[3] = (function(){
+  let inited = false;
+  return function(){
+    if (inited) return; inited = true;
+    const svg = document.getElementById('s3-svg');
+    if (!svg) return;
+    const O_dot = document.getElementById('s3-O-dot');
+    const O_halo = document.getElementById('s3-O-halo');
+    const O_hit = document.getElementById('s3-O-hit');
+    const O_label = document.getElementById('s3-O-label');
+    const O_g = document.getElementById('s3-O');
+    const rayL = document.getElementById('s3-ray-l');
+    const rayR = document.getElementById('s3-ray-r');
+    const vis = document.getElementById('s3-visible');
+    const occ = document.getElementById('s3-occluded');
+    const visOut = document.getElementById('s3-vis');
+    const occOut = document.getElementById('s3-occ');
+    const hitL = document.getElementById('s3-hit-l');
+    const hitR = document.getElementById('s3-hit-r');
+    const resetBtn = document.getElementById('s3-reset');
+
+    // Fixed post positions
+    const A = {x:220, y:360};
+    const B = {x:500, y:360};
+    // Ridge line: sample the same path used in SVG by evaluating the quadratic chain.
+    // Path: M 40 120 Q 140 90 220 110 T 380 100 T 540 115 T 700 105
+    // T reflects the previous control; we approximate with a dense polyline.
+    const ridgePts = [];
+    (function buildRidge(){
+      // Segment 1: M(40,120) Q(140,90) (220,110)
+      function qbez(p0,p1,p2,t){
+        const u=1-t;
+        return {x:u*u*p0.x+2*u*t*p1.x+t*t*p2.x, y:u*u*p0.y+2*u*t*p1.y+t*t*p2.y};
+      }
+      // M
+      let p0={x:40,y:120};
+      let p1={x:140,y:90};
+      let p2={x:220,y:110};
+      for (let i=0;i<=40;i++) ridgePts.push(qbez(p0,p1,p2,i/40));
+      // T 380 100 → reflected control = 2*p2 - p1
+      let prevCtrl = p1; let prevEnd = p2;
+      let target = {x:380,y:100};
+      let ctrl = {x:2*prevEnd.x - prevCtrl.x, y:2*prevEnd.y - prevCtrl.y};
+      p0 = prevEnd; p1 = ctrl; p2 = target;
+      for (let i=1;i<=40;i++) ridgePts.push(qbez(p0,p1,p2,i/40));
+      prevCtrl = ctrl; prevEnd = target;
+      target = {x:540,y:115};
+      ctrl = {x:2*prevEnd.x - prevCtrl.x, y:2*prevEnd.y - prevCtrl.y};
+      p0 = prevEnd; p1 = ctrl; p2 = target;
+      for (let i=1;i<=40;i++) ridgePts.push(qbez(p0,p1,p2,i/40));
+      prevCtrl = ctrl; prevEnd = target;
+      target = {x:700,y:105};
+      ctrl = {x:2*prevEnd.x - prevCtrl.x, y:2*prevEnd.y - prevCtrl.y};
+      p0 = prevEnd; p1 = ctrl; p2 = target;
+      for (let i=1;i<=40;i++) ridgePts.push(qbez(p0,p1,p2,i/40));
+    })();
+
+    // Raycast: given origin O and direction, find first intersection parameter t with each ridge segment.
+    function rayRidge(O, D){
+      let best = Infinity;
+      for (let i=0;i<ridgePts.length-1;i++){
+        const p = ridgePts[i], q = ridgePts[i+1];
+        const ex = q.x - p.x, ey = q.y - p.y;
+        const denom = D.x*ey - D.y*ex;
+        if (Math.abs(denom) < 1e-9) continue;
+        const px = p.x - O.x, py = p.y - O.y;
+        const t = (px*ey - py*ex) / denom;
+        const u = (px*D.y - py*D.x) / denom;
+        if (t > 0 && u >= 0 && u <= 1 && t < best){ best = t; }
+      }
+      return best;
+    }
+
+    let O = {x:360, y:480};
+    const O_DEFAULT = {x:360, y:480};
+
+    function normalize(v){
+      const m = Math.hypot(v.x, v.y);
+      return {x:v.x/m, y:v.y/m};
+    }
+
+    function update(){
+      // Draw rays from O through A and B extended to ridge
+      const dA = normalize({x:A.x-O.x, y:A.y-O.y});
+      const dB = normalize({x:B.x-O.x, y:B.y-O.y});
+      const tA = rayRidge(O, dA);
+      const tB = rayRidge(O, dB);
+      const PA = (isFinite(tA)) ? {x:O.x + dA.x*tA, y:O.y + dA.y*tA} : null;
+      const PB = (isFinite(tB)) ? {x:O.x + dB.x*tB, y:O.y + dB.y*tB} : null;
+
+      // rays: draw from O to ridge point (or a bounded fallback)
+      const far = 320;
+      rayL.setAttribute('x1', O.x); rayL.setAttribute('y1', O.y);
+      rayL.setAttribute('x2', PA ? PA.x : O.x + dA.x*far);
+      rayL.setAttribute('y2', PA ? PA.y : O.y + dA.y*far);
+      rayR.setAttribute('x1', O.x); rayR.setAttribute('y1', O.y);
+      rayR.setAttribute('x2', PB ? PB.x : O.x + dB.x*far);
+      rayR.setAttribute('y2', PB ? PB.y : O.y + dB.y*far);
+
+      // Classify ridge points by angle from O: visible if the direction to the point
+      // falls between the directions to A and B (the two posts form the aperture).
+      function angle(v){ return Math.atan2(v.y, v.x); }
+      const angA = angle({x:A.x-O.x, y:A.y-O.y});
+      const angB = angle({x:B.x-O.x, y:B.y-O.y});
+      // Normalize the "short arc" from angA to angB
+      let a0 = angA, a1 = angB;
+      while (a1 < a0) a1 += Math.PI*2;
+      while (a1 - a0 > Math.PI) { a0 += Math.PI*2; }
+      // Now a1 - a0 in [0, PI]
+      const visibleIdx = [];
+      const occludedIdx = [];
+      for (let i=0;i<ridgePts.length;i++){
+        const P = ridgePts[i];
+        let ap = angle({x:P.x-O.x, y:P.y-O.y});
+        while (ap < a0) ap += Math.PI*2;
+        if (ap >= a0 && ap <= a1) visibleIdx.push(i);
+        else occludedIdx.push(i);
+      }
+
+      // Build visible polygon: O + ridge points in visible arc
+      function poly(indices){
+        if (indices.length < 1) return '';
+        if (indices.length === 1){
+          const p = ridgePts[indices[0]];
+          return 'M ' + O.x + ' ' + O.y + ' L ' + p.x + ' ' + p.y + ' Z';
+        }
+        let d = 'M ' + O.x + ' ' + O.y + ' L ';
+        for (const i of indices){
+          d += ridgePts[i].x + ' ' + ridgePts[i].y + ' L ';
+        }
+        return d.slice(0, -2) + ' Z';
+      }
+      vis.setAttribute('d', poly(visibleIdx));
+      occ.setAttribute('d', poly(occludedIdx));
+
+      // Hit markers
+      if (PA){ hitL.setAttribute('cx', PA.x); hitL.setAttribute('cy', PA.y); hitL.setAttribute('opacity','1'); }
+      else hitL.setAttribute('opacity','0');
+      if (PB){ hitR.setAttribute('cx', PB.x); hitR.setAttribute('cy', PB.y); hitR.setAttribute('opacity','1'); }
+      else hitR.setAttribute('opacity','0');
+
+      // % readouts
+      const total = ridgePts.length;
+      visOut.textContent = Math.round(visibleIdx.length / total * 100);
+      occOut.textContent = Math.round(occludedIdx.length / total * 100);
+    }
+
+    function placeO(){
+      O_dot.setAttribute('cx', O.x); O_dot.setAttribute('cy', O.y);
+      O_halo.setAttribute('cx', O.x); O_halo.setAttribute('cy', O.y);
+      O_hit.setAttribute('cx', O.x); O_hit.setAttribute('cy', O.y);
+      O_label.setAttribute('x', O.x);
+      update();
+    }
+    placeO();
+
+    // Drag O
+    O_g.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      try { O_g.setPointerCapture(e.pointerId); } catch(_){}
+      function move(ev){
+        const point = svg.createSVGPoint();
+        point.x = ev.clientX;
+        point.y = ev.clientY;
+        const {x, y} = point.matrixTransform(svg.getScreenCTM().inverse());
+        O.x = Math.max(60, Math.min(660, x));
+        O.y = Math.max(420, Math.min(540, y)); // keep O below the posts
+        placeO();
+      }
+      function up(ev){
+        try { O_g.releasePointerCapture(ev.pointerId); } catch(_){}
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+      }
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    });
+
+    resetBtn.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      O.x = O_DEFAULT.x; O.y = O_DEFAULT.y;
+      placeO();
+    });
+  };
+})();
+
+/* ---------- Slide 4: raindrop ripples in basin ---------- */
+window.slideInits[4] = (function(){
+  let inited = false;
+  return function(){
+    if (inited) return; inited = true;
+    const canvas = document.getElementById('s4-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const DPR = Math.min(devicePixelRatio||1, 1.5);
+
+    // Water oval in normalized [0..1] coordinates of the canvas (which covers the photo-wrap).
+    // The basin image has water roughly at center-x 0.68, center-y 0.52 with rx 0.16, ry 0.10.
+    // Since the canvas fills the photo-wrap (which is 58% wide × 100% tall of 1280×720 = 742×720),
+    // and the image is object-fit:cover, we need to account for cover-cropping.
+    // Simpler: use ellipse in canvas CSS-pixel space directly, calibrated to the visible water.
+    // Canvas displayed size = 742 x 720 (approx, in deck coords). But canvas internal will match.
+    const water = {
+      cx: 0.72,  // fraction of canvas width
+      cy: 0.52,  // fraction of canvas height
+      rx: 0.16,  // fraction of canvas width
+      ry: 0.13   // fraction of canvas height
+    };
+
+    function resize(){
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * DPR;
+      canvas.height = rect.height * DPR;
+      ctx.setTransform(DPR,0,0,DPR,0,0);
+    }
+    resize();
+    // Also resize on next frame (in case layout not ready)
+    requestAnimationFrame(resize);
+
+    const ripples = [];
+    let dropCount = 0;
+    let autoRain = false;
+    let paused = false;
+    let lastAuto = 0;
+    const countEl = document.getElementById('s4-count');
+
+    function canvasSize(){
+      return { w: canvas.width / DPR, h: canvas.height / DPR };
+    }
+
+    function inWater(x, y){
+      const { w, h } = canvasSize();
+      const cx = water.cx * w, cy = water.cy * h;
+      const rx = water.rx * w, ry = water.ry * h;
+      const nx = (x - cx) / rx;
+      const ny = (y - cy) / ry;
+      return nx*nx + ny*ny <= 1;
+    }
+
+    function addRipple(x, y){
+      if (!inWater(x, y)) return;
+      const { w, h } = canvasSize();
+      const rx = water.rx * w, ry = water.ry * h;
+      // Aspect-corrected ripple so it looks like an ellipse on the tilted water plane
+      ripples.push({
+        x, y,
+        rx, ry,
+        born: performance.now(),
+        life: 2600, // ms
+        seed: Math.random()*Math.PI*2
+      });
+      dropCount++;
+      if (countEl) countEl.textContent = dropCount;
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) * (canvas.width/DPR) / rect.width;
+      const y = (e.clientY - rect.top) * (canvas.height/DPR) / rect.height;
+      addRipple(x, y);
+    });
+
+    const btnLight = document.getElementById('s4-light');
+    const btnPause = document.getElementById('s4-pause');
+    const btnClear = document.getElementById('s4-clear');
+    btnLight.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      autoRain = !autoRain;
+      btnLight.classList.toggle('on', autoRain);
+      btnLight.textContent = autoRain ? 'Rain: On' : 'Light Rain';
+    });
+    btnPause.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      paused = !paused;
+      btnPause.classList.toggle('on', paused);
+      btnPause.textContent = paused ? 'Resume' : 'Pause Rain';
+    });
+    btnClear.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      ripples.length = 0;
+      dropCount = 0;
+      if (countEl) countEl.textContent = '0';
+    });
+
+    // Clip path for the water oval
+    function waterClip(){
+      const { w, h } = canvasSize();
+      ctx.beginPath();
+      ctx.ellipse(water.cx*w, water.cy*h, water.rx*w, water.ry*h, 0, 0, Math.PI*2);
+    }
+
+    let lastT = performance.now();
+    function draw(now){
+      if (!document.querySelector('#s4').classList.contains('active')){
+        lastT = now;
+        requestAnimationFrame(draw);
+        return;
+      }
+      const dt = now - lastT;
+      lastT = now;
+
+      // Auto rain
+      if (autoRain && !paused && now - lastAuto > 550){
+        lastAuto = now;
+        const { w, h } = canvasSize();
+        // random point inside the ellipse
+        const u = Math.random(), v = Math.random();
+        const r = Math.sqrt(u) * (0.85 + Math.random()*0.13);
+        const theta = v * Math.PI * 2;
+        const x = water.cx*w + Math.cos(theta) * r * water.rx*w;
+        const y = water.cy*h + Math.sin(theta) * r * water.ry*h;
+        addRipple(x, y);
+      }
+
+      // Clear
+      ctx.clearRect(0,0,canvas.width/DPR, canvas.height/DPR);
+
+      if (ripples.length === 0){
+        requestAnimationFrame(draw);
+        return;
+      }
+
+      // Draw ripples, clipped to water
+      ctx.save();
+      waterClip();
+      ctx.clip();
+
+      for (let i=ripples.length-1; i>=0; i--){
+        const r = ripples[i];
+        const t = paused ? 0 : (now - r.born) / r.life;
+        if (t >= 1){ ripples.splice(i,1); continue; }
+        // Multiple concentric rings per drop
+        const rings = 3;
+        for (let k=0;k<rings;k++){
+          const kt = t - k*0.18;
+          if (kt < 0 || kt > 1) continue;
+          const radius = kt;
+          const alpha = (1 - kt) * 0.55 * (1 - k*0.22);
+          ctx.beginPath();
+          // ellipse ring: scale rx larger than ry for perspective
+          ctx.ellipse(r.x, r.y, radius * r.rx * 1.1, radius * r.ry * 1.1, 0, 0, Math.PI*2);
+          ctx.strokeStyle = 'rgba(227,228,215,'+alpha.toFixed(3)+')';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+        // Initial bright point
+        if (t < 0.15){
+          const pAlpha = (0.15 - t) / 0.15;
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, 2.2, 0, Math.PI*2);
+          ctx.fillStyle = 'rgba(227,228,215,'+ (pAlpha*0.9).toFixed(3) +')';
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  };
+})();
+
+/* ---------- Slide 5: crop presets ---------- */
+window.slideInits[5] = (function(){
+  let inited = false;
+  return function(){
+    if (inited) return; inited = true;
+    const photo = document.getElementById('s5-photo');
+    const inner = document.getElementById('s5-inner');
+    const frame = document.getElementById('s5-frame');
+    const pctEl = document.getElementById('s5-pct');
+    const noteEl = document.getElementById('s5-note');
+    if (!photo) return;
+
+    // Each preset: crop rect in % of the photo-wrap, and scale to zoom in on that region.
+    // We keep the source image fixed; we adjust clip-path on the inner container plus
+    // translate+scale to bring the crop region into the full photo-wrap.
+    // Presets chosen so all three use the SAME image with different crops.
+    const presets = [
+      { // Study the Stone — zoom into a moss-covered stone in the midground
+        rect: { x: 40, y: 45, w: 32, h: 32 },
+        note: 'Midground moss stones · close study'
+      },
+      { // Read the Courtyard — wider midground with raked gravel & stones
+        rect: { x: 20, y: 30, w: 62, h: 55 },
+        note: 'The raked gravel and its stones'
+      },
+      { // Borrow the Ridge — upper portion focused on the misty mountain
+        rect: { x: 35, y: 5, w: 55, h: 45 },
+        note: 'The borrowed mountain, unframed'
+      }
+    ];
+
+    function applyPreset(idx){
+      const p = presets[idx];
+      // Compute % of source used = w*h (rough area)
+      const pct = Math.round(p.rect.w * p.rect.h / 100);
+      // Set clip-path on inner so only the crop region shows... but then we also want to scale up
+      // Actually simpler: use CSS transform to translate+scale the inner so that the crop region
+      // fills the whole photo-wrap. And clip-path to prevent bleed.
+      const { x, y, w, h } = p.rect;
+      // To make rect (x,y,w,h) fill (0,0,100,100): scale by 100/w horizontally, 100/h vertically.
+      // Use uniform scale = max(100/w, 100/h) to preserve aspect (avoid distortion).
+      const sx = 100 / w;
+      const sy = 100 / h;
+      const s = Math.max(sx, sy);
+      // Translate so that rect center goes to wrap center.
+      // In transform-origin center: translate = -(rectCenter - wrapCenter) * s
+      const rcx = x + w/2, rcy = y + h/2;
+      const tx = -(rcx - 50) * s;  // in %
+      const ty = -(rcy - 50) * s;
+      inner.style.transformOrigin = '50% 50%';
+      inner.style.transform = 'translate('+tx+'%, '+ty+'%) scale('+s+')';
+      inner.style.clipPath = 'inset(0)';
+
+      // Draw frame indicator — a subtle rectangle showing the crop relative to source
+      // Actually since we scaled to fill, show a subtle inset frame at edges to imply "cropped"
+      frame.style.left = '2%';
+      frame.style.top = '2%';
+      frame.style.right = '2%';
+      frame.style.bottom = '2%';
+      frame.style.borderWidth = '1px';
+      frame.style.borderColor = 'rgba(227,228,215,.28)';
+
+      pctEl.textContent = pct;
+      noteEl.textContent = p.note;
+    }
+    applyPreset(0);
+
+    document.querySelectorAll('#s5 .s5-preset').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        document.querySelectorAll('#s5 .s5-preset').forEach(b => b.classList.remove('on'));
+        btn.classList.add('on');
+        applyPreset(parseInt(btn.dataset.p, 10));
+      });
+    });
+  };
+})();
+
+/* ---------- Slide 6: annotations + jump ---------- */
+window.slideInits[6] = (function(){
+  let inited = false;
+  return function(){
+    if (inited) return; inited = true;
+    const btn = document.getElementById('s6-toggle');
+    const svg = document.getElementById('s6-annot');
+    const jump = document.getElementById('s6-jump');
+    if (!btn || !svg) return;
+    btn.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      const on = svg.style.opacity === '1';
+      svg.style.opacity = on ? '0' : '1';
+      btn.classList.toggle('on', !on);
+      btn.textContent = on ? 'Hide All Annotations' : 'Show Annotations';
+    });
+    if (jump){
+      jump.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        if (window.__goto) window.__goto(3); // slide 4 = index 3
+      });
+    }
+  };
+})();
+
+/* ---------- Global background: slow drifting mist ---------- */
+(function(){
+  const cvs = document.getElementById('bg-canvas');
+  const ctx = cvs.getContext('2d');
+  const DPR = Math.min(devicePixelRatio||1, 1.5);
+  let W=0, H=0, t0 = performance.now();
+  function resize(){
+    W = innerWidth; H = innerHeight;
+    cvs.width = W*DPR; cvs.height = H*DPR;
+    cvs.style.width = W+'px'; cvs.style.height = H+'px';
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // A handful of slow moving mist wisps (radial gradients) — extremely subtle.
+  const wisps = [];
+  for (let i=0;i<6;i++){
+    wisps.push({
+      x: Math.random(),
+      y: Math.random()*0.9+0.05,
+      r: 0.25 + Math.random()*0.35,
+      dx: (Math.random()-0.5)*0.000018,
+      dy: (Math.random()-0.5)*0.000010,
+      hue: i%2===0 ? 'rgba(126,149,120,' : 'rgba(155,143,116,',
+      a: 0.03 + Math.random()*0.04
+    });
+  }
+
+  function draw(now){
+    const t = (now - t0);
+    // Deep ground wash
+    ctx.fillStyle = '#131B16';
+    ctx.fillRect(0,0,W,H);
+
+    // Vignette
+    const grd = ctx.createRadialGradient(W/2, H/2, Math.min(W,H)*0.2, W/2, H/2, Math.max(W,H)*0.75);
+    grd.addColorStop(0,'rgba(30,42,34,0.35)');
+    grd.addColorStop(1,'rgba(8,12,10,0.75)');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0,0,W,H);
+
+    // Mist wisps
+    for (const w of wisps){
+      w.x += w.dx * 16; w.y += w.dy * 16;
+      if (w.x < -0.3) w.x = 1.3;
+      if (w.x >  1.3) w.x = -0.3;
+      if (w.y < -0.2) w.y = 1.1;
+      if (w.y >  1.1) w.y = -0.2;
+      const cx = w.x*W, cy = w.y*H, rr = w.r*Math.max(W,H);
+      const g = ctx.createRadialGradient(cx,cy,0, cx,cy,rr);
+      g.addColorStop(0, w.hue + w.a + ')');
+      g.addColorStop(1, w.hue + '0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0,0,W,H);
+    }
+
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>

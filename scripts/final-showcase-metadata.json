@@ -1,0 +1,210 @@
+{
+  "M01": {
+    "title": "Breath of a Star",
+    "titleZh": "恒星的呼吸",
+    "description": "Follow solar magnetic fields, a coronal eruption, and the aurora through a live celestial scene.",
+    "descriptionZh": "从太阳磁场与日冕喷发出发，沿着可交互的天体场景看见极光的形成。",
+    "category": "3d",
+    "tags": [
+      "Solar physics",
+      "Celestial scenes"
+    ],
+    "featured": true,
+    "coverPage": 1
+  },
+  "M02": {
+    "title": "Fork in the Light",
+    "titleZh": "光的岔路",
+    "description": "Explore black-hole scales, photon paths, and time dilation through interactive controls.",
+    "descriptionZh": "调节参数，探索黑洞尺度、光子轨迹与引力时间膨胀。",
+    "category": "3d",
+    "tags": [
+      "Black holes",
+      "Light trajectories"
+    ],
+    "featured": true,
+    "coverPage": 1
+  },
+  "M03": {
+    "title": "The Final Twenty-Two Orbits",
+    "titleZh": "最后二十二圈",
+    "description": "Travel between Saturn and its rings with an interactive account of Cassini’s final orbits.",
+    "descriptionZh": "穿过土星与冰环之间的空隙，交互探索卡西尼的最后二十二圈。",
+    "category": "3d",
+    "tags": [
+      "Cassini",
+      "Space exploration"
+    ],
+    "featured": true,
+    "coverPage": 1
+  },
+  "M04": {
+    "title": "The Red Archive",
+    "titleZh": "红色档案",
+    "description": "Explore Mars through changing terrain scales, a climate timeline, and an ancient delta.",
+    "descriptionZh": "通过地貌尺度、气候时间轴与古三角洲，探索火星的演变。",
+    "category": "3d",
+    "tags": [
+      "Mars",
+      "Planetary history"
+    ],
+    "featured": true,
+    "coverPage": 1
+  },
+  "M05": {
+    "title": "Drawing Sound as Circles",
+    "titleZh": "把声音画成圆",
+    "description": "Build waveforms from rotating vectors, adjust harmonics, and inspect the Gibbs edge.",
+    "descriptionZh": "用旋转向量合成波形，调节谐波配方，并观察吉布斯现象的边界。",
+    "category": "lab",
+    "tags": [
+      "Fourier synthesis",
+      "Waveforms"
+    ],
+    "featured": true,
+    "coverPage": 1
+  },
+  "M06": {
+    "title": "One at a Time",
+    "titleZh": "一次一个",
+    "description": "Tune a double-slit experiment and watch individual detections build an interference pattern.",
+    "descriptionZh": "调节双缝实验参数，观察离散探测落点如何累积成干涉条纹。",
+    "category": "lab",
+    "tags": [
+      "Double-slit experiment",
+      "Interference"
+    ],
+    "featured": true,
+    "coverPage": 1
+  },
+  "M07": {
+    "title": "A Sliver of Light",
+    "titleZh": "黑暗之间的一片光",
+    "description": "Rotate polarizing filters and explore how their angles and order change transmitted light.",
+    "descriptionZh": "旋转偏振片，探索透光轴角度与排列顺序怎样改变出射光。",
+    "category": "lab",
+    "tags": [
+      "Polarization",
+      "Optics"
+    ],
+    "featured": true,
+    "coverPage": 1
+  },
+  "M08": {
+    "title": "The Brachistochrone Race",
+    "titleZh": "最快的路，先向下",
+    "description": "Race three paths, move the finish line, and compare their travel times under gravity.",
+    "descriptionZh": "让三条轨道同场竞速，移动终点，比较重力作用下的运动时间。",
+    "category": "lab",
+    "tags": [
+      "Brachistochrone",
+      "Mechanics"
+    ],
+    "featured": true,
+    "coverPage": 1
+  },
+  "M09": {
+    "title": "One Parameter, Two Worlds",
+    "titleZh": "一粒参数，两个世界",
+    "description": "Link Mandelbrot and Julia views, trace an orbit, and explore the limits of iteration.",
+    "descriptionZh": "联动曼德勃罗集与朱利亚集，追踪迭代轨迹，探索计算预算的边界。",
+    "category": "lab",
+    "tags": [
+      "Fractals",
+      "Complex plane"
+    ],
+    "featured": true,
+    "coverPage": 1
+  },
+  "M10": {
+    "title": "The Same Patch of Gray",
+    "titleZh": "同一块灰",
+    "description": "Test visual illusions by changing their context and checking colors, edges, and alignment.",
+    "descriptionZh": "改变视觉错觉的上下文，核对颜色、边缘与线条，拆解感知中的推断。",
+    "category": "lab",
+    "tags": [
+      "Visual perception",
+      "Interactive experiments"
+    ],
+    "featured": true,
+    "coverPage": 1
+  },
+  "M11": {
+    "title": "Formations Without a Conductor",
+    "titleZh": "没有指挥者的队形",
+    "description": "Adjust local flocking rules, introduce an obstacle, and compare collective motion.",
+    "descriptionZh": "调节局部群集规则，加入障碍，通过对照观察群体运动如何涌现。",
+    "category": "lab",
+    "tags": [
+      "Boids",
+      "Emergence"
+    ],
+    "featured": true,
+    "coverPage": 1
+  },
+  "M12": {
+    "title": "The Sound Inside a Knob",
+    "titleZh": "一枚旋钮里的声音",
+    "description": "Shape a synthesizer’s waveforms, filter, and envelope, then audition and save a patch.",
+    "descriptionZh": "调节合成器的波形、滤波与包络，试听并保存自己塑造的音色。",
+    "category": "photo",
+    "tags": [
+      "Synthesizer",
+      "Audio interaction"
+    ],
+    "featured": true,
+    "coverPage": 1
+  },
+  "M14": {
+    "title": "Beneath the Paint",
+    "titleZh": "画层之下",
+    "description": "Compare the layers and imaging views of a fictional portrait while tracking evidence and uncertainty.",
+    "descriptionZh": "比较虚构肖像画的层次与成像视图，记录观察证据及其不确定性。",
+    "category": "photo",
+    "tags": [
+      "Fictional artwork",
+      "Image comparison"
+    ],
+    "featured": true,
+    "coverPage": 1
+  },
+  "M15": {
+    "title": "Cobalt, Glaze, and Light",
+    "titleZh": "一抹钴蓝，几层光",
+    "description": "Inspect a porcelain vessel’s proportions, material layers, brushwork, and digital color changes.",
+    "descriptionZh": "观察瓷器的器形比例、材质层次与笔触，并进行数字色彩实验。",
+    "category": "photo",
+    "tags": [
+      "Porcelain",
+      "Material study"
+    ],
+    "featured": true,
+    "coverPage": 1
+  },
+  "M16": {
+    "title": "Borrowing a Distant Mountain",
+    "titleZh": "借一座远山",
+    "description": "Reframe a courtyard, move a viewpoint, and let a raindrop ripple across the water.",
+    "descriptionZh": "重新框取庭院景观，移动观察视点，让一滴雨在水面漾开。",
+    "category": "photo",
+    "tags": [
+      "Framing",
+      "Spatial storytelling"
+    ],
+    "featured": true,
+    "coverPage": 1
+  },
+  "M18": {
+    "title": "Snow Crystals & Candlelight",
+    "titleZh": "雪晶与烛光",
+    "description": "Explore snowflake geometry, winter bokeh, a music box, and a tree’s spiral ornaments.",
+    "descriptionZh": "探索雪晶几何、冬夜散景、八音盒与树上装饰的螺旋排列。",
+    "category": "3d",
+    "tags": [
+      "Winter geometry",
+      "Light and sound"
+    ],
+    "featured": true,
+    "coverPage": 1
+  }
+}

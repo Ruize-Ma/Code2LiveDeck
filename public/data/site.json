@@ -1,0 +1,14 @@
+{
+  "name": "Code2LiveDeck",
+  "paperTitle": "Code2LiveDeck: Agentic Generation of Dynamic Presentations",
+  "links": {
+    "paper": "https://arxiv.org/abs/2612.11425",
+    "code": "https://github.com/Ruize-Ma/Code2LiveDeck",
+    "dataset": null,
+    "models": "https://huggingface.co/NJURuizeMa/LiveDeck-27B-SFT",
+    "benchmark": "https://github.com/ZUOHS/LiveDeckBench"
+  },
+  "citation": "@misc{ma2026code2livedeck,\n  title = {{Code2LiveDeck}: Agentic Generation of Dynamic Presentations},\n  author = {Ruize Ma and Haosheng Zuo and Mingyu Pei and Yilei Jiang and Zheng Ma and Jiatong He and Hao Zheng and Zongpu Zhang and Bo Wang and Yi Feng and Chuanyi Li and Vincent Ng and Xin Wang and Wenxiu Sun and Xiangyu Yue and Zhen Wu and Jianbing Zhang and Xinyu Dai and Lewei Lu},\n  year = {2026},\n  eprint = {2612.11425},\n  archivePrefix = {arXiv},\n  primaryClass = {cs.AI},\n  url = {https://arxiv.org/abs/2612.11425}\n}",
+  "canonicalUrl": "https://ruize-ma.github.io/Code2LiveDeck/",
+  "deploymentStatus": "published"
+}

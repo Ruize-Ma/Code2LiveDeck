@@ -1,0 +1,2312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Breath of a Star</title>
+<script>window.slideInits = window.slideInits || {};</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@400;500;700&family=Manrope:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="../../vendor/three-r128.min.js"></script>
+<style>
+:root{
+  --bg:#070A12;
+  --bg-2:#0B1020;
+  --ink:#F2F5FA;
+  --muted:#9CA8BC;
+  --accent:#F6A035;
+  --accent-2:#4EE09C;
+  --plasma:#FFF8E0;
+  --ember:#E86A28;
+  --coronal:#FFB957;
+  --line:rgba(156,168,188,.22);
+  --safe-x1:5%;
+  --safe-x2:95%;
+  --safe-y1:8%;
+  --safe-y2:92%;
+  --gap-s:12px;
+  --gap-m:24px;
+  --gap-l:48px;
+  --fs-min:16px;
+  --font-display:"Spectral", Georgia, serif;
+  --font-body:"Manrope", -apple-system, sans-serif;
+  --font-mono:"JetBrains Mono", ui-monospace, monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--font-body);-webkit-font-smoothing:antialiased}
+body{cursor:default}
+
+#bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none}
+#bg-layer canvas{display:block;width:100%;height:100%}
+
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+.deck{position:relative;width:1280px;height:720px;overflow:hidden;transform-origin:center center;background:transparent}
+
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .7s cubic-bezier(.4,0,.2,1),filter .7s ease}
+.slide.active{opacity:1;visibility:visible;pointer-events:auto;filter:blur(0)}
+.slide.leaving{opacity:0;filter:blur(4px)}
+
+/* reading-zone scrim */
+.scrim{position:absolute;inset:0;pointer-events:none;z-index:2}
+
+/* typography */
+h1.display{font-family:var(--font-display);font-weight:700;line-height:1.02;letter-spacing:-.02em;color:var(--ink)}
+h2.inner-title{font-family:var(--font-display);font-weight:500;line-height:1.08;letter-spacing:-.005em;color:var(--ink)}
+.eyebrow{font-family:var(--font-body);font-weight:600;font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:var(--accent);opacity:.9}
+.body-copy{font-family:var(--font-body);font-weight:400;color:var(--ink);line-height:1.42}
+.muted{color:var(--muted)}
+.mono{font-family:var(--font-mono)}
+.metric{font-family:var(--font-mono);font-weight:500;color:var(--ink)}
+
+/* HUD */
+.hud{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;z-index:50;pointer-events:none;font-family:var(--font-mono);font-size:11px;letter-spacing:.22em;color:var(--muted);text-transform:uppercase}
+.hud .brand{opacity:.8}
+.hud .pager{display:flex;align-items:center;gap:14px;pointer-events:auto}
+.hud .dots{display:flex;gap:8px}
+.hud .dot{width:6px;height:6px;border-radius:50%;background:rgba(156,168,188,.28);cursor:pointer;transition:all .3s ease;border:none;padding:0}
+.hud .dot.active{background:var(--accent);box-shadow:0 0 12px rgba(246,160,53,.7);transform:scale(1.15)}
+.hud .num{color:var(--ink);opacity:.85}
+
+/* progress bar */
+.progress{position:absolute;left:0;top:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--coronal),var(--accent-2));z-index:50;transition:width .7s cubic-bezier(.4,0,.2,1);opacity:.85}
+
+/* buttons */
+.btn{font-family:var(--font-mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink);background:rgba(242,245,250,.06);border:1px solid rgba(242,245,250,.22);padding:9px 16px;border-radius:2px;cursor:pointer;transition:all .25s ease;backdrop-filter:blur(6px);pointer-events:auto;user-select:none}
+.btn:hover{background:rgba(246,160,53,.14);border-color:rgba(246,160,53,.55);color:var(--plasma)}
+.btn.active{background:rgba(246,160,53,.22);border-color:var(--accent);color:var(--plasma);box-shadow:0 0 22px rgba(246,160,53,.25)}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap}
+
+/* reveal */
+.slide .reveal{opacity:0;transform:translateY(14px);filter:blur(6px)}
+.slide.active .reveal{animation:rev 1s cubic-bezier(.2,.7,.2,1) both}
+.slide.active .reveal.d1{animation-delay:.15s}
+.slide.active .reveal.d2{animation-delay:.30s}
+.slide.active .reveal.d3{animation-delay:.45s}
+.slide.active .reveal.d4{animation-delay:.60s}
+.slide.active .reveal.d5{animation-delay:.75s}
+@keyframes rev{to{opacity:1;transform:none;filter:none}}
+
+/* slide-specific container defaults */
+.slide-body{position:absolute;inset:0;z-index:3}
+
+/* metric row */
+.metric-row{display:flex;gap:22px;flex-wrap:wrap;align-items:baseline}
+.metric-row .metric{font-size:13px;letter-spacing:.04em}
+.metric-row .metric .v{color:var(--plasma);font-weight:600}
+.metric-row .sep{color:var(--muted);opacity:.5}
+
+/* per-slide canvases for 3D subjects */
+.slide3d{position:absolute;inset:0;pointer-events:none;z-index:1}
+.slide3d canvas{display:block}
+
+/* scrim defaults (linear left fade) */
+.scrim-left{background:linear-gradient(90deg, rgba(7,10,18,.96) 0%, rgba(7,10,18,.94) 30%, rgba(7,10,18,.75) 42%, rgba(7,10,18,0) 55%)}
+.scrim-right{background:linear-gradient(270deg, rgba(7,10,18,.96) 0%, rgba(7,10,18,.94) 30%, rgba(7,10,18,.75) 42%, rgba(7,10,18,0) 55%)}
+.scrim-both{background:
+  radial-gradient(80% 90% at 18% 50%, rgba(7,10,18,.92) 0%, rgba(7,10,18,.6) 40%, rgba(7,10,18,0) 70%),
+  linear-gradient(180deg, rgba(7,10,18,.5) 0%, rgba(7,10,18,0) 30%, rgba(7,10,18,0) 70%, rgba(7,10,18,.6) 100%)}
+
+</style>
+</head>
+<body>
+
+<div id="bg-layer"></div>
+
+<div class="stage">
+  <div class="deck" id="deck">
+
+    <div class="progress" id="progress" style="width:16.66%"></div>
+
+    <!-- SLIDE 01 : COVER — "Breath of a Star" hero -->
+    <section class="slide active" data-slide="1" id="s1">
+      <div class="slide3d" id="sunStage1"></div>
+      <div class="scrim scrim-left"></div>
+      <div class="slide-body">
+        <div style="position:absolute;left:5%;top:22%;width:31%;">
+          <div class="eyebrow reveal d1">Solar Physics · A Cinematic Primer</div>
+          <h1 class="display reveal d2" style="font-size:56px;margin-top:14px">Breath<br>of a Star</h1>
+          <p class="body-copy reveal d3" style="font-size:19px;margin-top:22px;max-width:380px;color:var(--ink);opacity:.92">
+            One magnetic twist can light another world's sky.
+          </p>
+        </div>
+        <div class="reveal d4" style="position:absolute;left:5%;bottom:14%;width:32%">
+          <div class="metric-row" style="gap:14px">
+            <div class="metric"><span class="v">15M K</span> <span class="muted">Core</span></div>
+            <div class="sep">·</div>
+            <div class="metric"><span class="v">2,000 km/s</span> <span class="muted">Peak CME</span></div>
+            <div class="sep">·</div>
+            <div class="metric"><span class="v">150M km</span> <span class="muted">Sun–Earth</span></div>
+          </div>
+        </div>
+        <div class="reveal d5" style="position:absolute;left:5%;bottom:7%;display:flex;gap:14px;align-items:center">
+          <button class="btn active" id="s1Pause">Pause</button>
+          <span class="mono" style="font-size:11px;letter-spacing:.22em;color:var(--muted);text-transform:uppercase">Live photosphere</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 02 : PROCESS — Twist, Snap, Launch -->
+    <section class="slide" data-slide="2" id="s2">
+      <div class="slide3d" id="sunStage2"></div>
+      <div class="scrim" style="background:linear-gradient(90deg, rgba(7,10,18,.96) 0%, rgba(7,10,18,.94) 22%, rgba(7,10,18,.72) 32%, rgba(7,10,18,0) 42%)"></div>
+      <div class="slide-body">
+        <div style="position:absolute;left:5%;top:16%;width:26%">
+          <div class="eyebrow reveal d1">Chapter 01 · Twist, Snap, Launch</div>
+          <h2 class="inner-title reveal d2" style="font-size:38px;margin-top:14px">When the Sun's<br>field lines snap,<br>a blast is born.</h2>
+          <p class="body-copy reveal d3" style="font-size:18px;margin-top:20px;max-width:340px;color:var(--ink);opacity:.90">
+            Magnetic ropes coil and store energy for days, then release a coronal mass ejection in minutes.
+          </p>
+        </div>
+        <div class="reveal d4" style="position:absolute;left:5%;top:60%;width:28%">
+          <div class="btn-row">
+            <button class="btn" id="s2Build">Build</button>
+            <button class="btn" id="s2Release">Release Flare</button>
+            <button class="btn" id="s2Reset">Reset</button>
+          </div>
+          <div style="margin-top:14px;font-family:var(--font-mono);font-size:11px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase;max-width:320px;line-height:1.55">
+            BUILD stores twist &nbsp;·&nbsp; RELEASE fires a CME &nbsp;·&nbsp; schematic scale
+          </div>
+        </div>
+        <!-- CME speed caption (upper right, above explosion) -->
+        <div class="reveal d5" id="s2SpeedCap" style="position:absolute;right:4%;top:12%;width:200px;text-align:right;opacity:0;transition:opacity .5s ease">
+          <div class="mono" style="font-size:26px;color:var(--plasma);letter-spacing:.02em;font-weight:500"><span id="s2Spd">1,850</span> <span style="font-size:14px;color:var(--muted)">km/s</span></div>
+          <div class="mono" style="font-size:11px;color:var(--accent);letter-spacing:.22em;text-transform:uppercase;margin-top:4px">CME front speed</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 03 : CONCEPT — Wind Meets Magnetic Shield -->
+    <section class="slide" data-slide="3" id="s3">
+      <div class="slide3d" id="magStage3"></div>
+      <div class="scrim" style="background:linear-gradient(90deg, rgba(7,10,18,.96) 0%, rgba(7,10,18,.94) 22%, rgba(7,10,18,.72) 32%, rgba(7,10,18,0) 42%)"></div>
+      <div class="slide-body">
+        <div style="position:absolute;left:5%;top:14%;width:26%">
+          <div class="eyebrow reveal d1">Chapter 02 · Wind Meets Magnetic Shield</div>
+          <h2 class="inner-title reveal d2" style="font-size:36px;margin-top:14px">Earth wears<br>an invisible<br>magnetic coat.</h2>
+          <p class="body-copy reveal d3" style="font-size:17px;margin-top:20px;max-width:340px;color:var(--ink);opacity:.90">
+            The solar wind slams into our dipole field. When the interplanetary field points southward, reconnection opens — and particles pour down both poles.
+          </p>
+        </div>
+        <div class="reveal d4" style="position:absolute;left:5%;top:66%;width:30%">
+          <div class="mono" style="font-size:11px;letter-spacing:.24em;color:var(--muted);text-transform:uppercase;margin-bottom:10px">Interplanetary Magnetic Field</div>
+          <div class="btn-row">
+            <button class="btn" id="s3North">Northward</button>
+            <button class="btn active" id="s3South">Southward</button>
+          </div>
+          <div style="margin-top:16px;font-family:var(--font-mono);font-size:11px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase;max-width:320px;line-height:1.6">
+            Southward IMF &rarr; reconnection &rarr; auroral injection
+          </div>
+        </div>
+        <div class="reveal d5" style="position:absolute;right:5%;bottom:9%;text-align:right">
+          <div class="mono" style="font-size:11px;letter-spacing:.22em;color:var(--muted);text-transform:uppercase">Not to scale · schematic</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 04 : DATA — Color Comes from Quantum Leaps -->
+    <section class="slide" data-slide="4" id="s4">
+      <div class="slide3d" id="qLeapStage4"></div>
+      <div class="scrim" style="background:
+        radial-gradient(60% 90% at 20% 50%, rgba(7,10,18,.88) 0%, rgba(7,10,18,.55) 40%, rgba(7,10,18,0) 72%),
+        linear-gradient(90deg, rgba(7,10,18,.0) 0%, rgba(7,10,18,.0) 60%, rgba(7,10,18,.82) 68%, rgba(7,10,18,.94) 100%)"></div>
+      <div class="slide-body">
+        <div style="position:absolute;left:5%;top:10%;width:26%">
+          <div class="eyebrow reveal d1" style="max-width:340px">Chapter 03 · Quantum Leaps</div>
+          <h2 class="inner-title reveal d2" style="font-size:34px;margin-top:14px">Each color is a<br>fingerprint of an<br>atom.</h2>
+        </div>
+        <!-- altitude axis (vertical, left of atmospheric column) -->
+        <div class="reveal d3" style="position:absolute;left:6%;top:60%;width:24%">
+          <p class="body-copy" style="font-size:14px;line-height:1.55;color:var(--ink);opacity:.85;max-width:290px">
+            Electrons cascade down through 80–400 km of air. Each species they strike emits one precise wavelength — green, red, or violet-pink.
+          </p>
+        </div>
+        <!-- right side controls -->
+        <div style="position:absolute;right:5%;top:14%;width:28%;text-align:right">
+          <div class="eyebrow reveal d2" style="color:var(--accent-2)">Interactive Species</div>
+          <div class="reveal d3 btn-row" style="justify-content:flex-end;margin-top:14px">
+            <button class="btn active" id="s4O2g">O<sub>2</sub> Green</button>
+            <button class="btn" id="s4O2r">O Red</button>
+            <button class="btn" id="s4N2">N<sub>2</sub> Violet</button>
+          </div>
+          <div class="reveal d4" style="margin-top:22px;font-family:var(--font-mono);font-size:12px;letter-spacing:.05em;color:var(--muted);line-height:1.7">
+            <div><span id="s4Species" style="color:var(--plasma)">Atomic Oxygen (O)</span></div>
+            <div><span id="s4Lambda" style="color:var(--plasma)">557.7 nm</span> · <span id="s4Alt">~100–150 km</span></div>
+            <div id="s4Note" style="margin-top:8px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.75">Fast electron impact · prompt green line</div>
+          </div>
+        </div>
+        <div class="reveal d5" style="position:absolute;right:5%;bottom:10%;text-align:right">
+          <div class="mono" style="font-size:11px;letter-spacing:.22em;color:var(--muted);text-transform:uppercase">Emission spectrum · schematic</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 05 : CASE — Echoes in Polar Night -->
+    <section class="slide" data-slide="5" id="s5">
+      <!-- full-bleed aurora photo, weighted right -->
+      <div id="s5Photo" style="position:absolute;inset:0;overflow:hidden;z-index:0">
+        <img src="assets/aurora.webp" alt="" style="position:absolute;right:-2%;top:0;width:104%;height:100%;object-fit:cover;object-position:right center;opacity:.95">
+        <!-- left scrim (soft, feathered) -->
+        <div style="position:absolute;inset:0;background:linear-gradient(90deg, rgba(7,10,18,1) 0%, rgba(7,10,18,.98) 24%, rgba(7,10,18,.85) 34%, rgba(7,10,18,.4) 44%, rgba(7,10,18,0) 55%)"></div>
+        <!-- subtle top/bottom vignette -->
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(7,10,18,.45) 0%, rgba(7,10,18,0) 20%, rgba(7,10,18,0) 78%, rgba(7,10,18,.6) 100%)"></div>
+      </div>
+      <!-- dynamic aurora overlay (sky only) -->
+      <canvas id="s5Sky" style="position:absolute;inset:0;z-index:1;pointer-events:none"></canvas>
+      <div class="slide-body" style="z-index:3">
+        <div style="position:absolute;left:5%;top:16%;width:30%">
+          <div class="eyebrow reveal d1" style="color:var(--accent-2)">Chapter 04 · Echoes in Polar Night</div>
+          <h2 class="inner-title reveal d2" style="font-size:38px;margin-top:14px">The Sun's<br>voice, sung<br>in green.</h2>
+          <p class="body-copy reveal d3" style="font-size:17px;margin-top:22px;max-width:340px;color:var(--ink);opacity:.92;line-height:1.5">
+            When a storm strengthens, the auroral oval widens toward the equator — and the sky ignites.
+          </p>
+        </div>
+        <!-- Kp console -->
+        <div class="reveal d4" style="position:absolute;left:5%;bottom:14%;width:32%">
+          <div class="mono" style="font-size:11px;letter-spacing:.24em;color:var(--muted);text-transform:uppercase;margin-bottom:14px">Geomagnetic Storm Index</div>
+          <div style="display:flex;align-items:baseline;gap:16px">
+            <div class="mono" style="font-size:64px;font-weight:600;color:var(--plasma);line-height:1;letter-spacing:-.02em" id="s5KpVal">3</div>
+            <div class="mono" style="font-size:14px;color:var(--muted);letter-spacing:.18em">/ 9 &nbsp; Kp</div>
+          </div>
+          <div style="margin-top:18px;width:340px">
+            <input type="range" id="s5Kp" min="0" max="9" value="3" step="1"
+              style="width:100%;accent-color:var(--accent-2);cursor:ew-resize" data-interactive>
+            <div style="display:flex;justify-content:space-between;margin-top:8px;font-family:var(--font-mono);font-size:10px;color:var(--muted);letter-spacing:.1em">
+              <span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span>
+            </div>
+          </div>
+          <div style="margin-top:20px;display:flex;gap:22px;font-family:var(--font-mono);font-size:11px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase">
+            <div>Auroral Oval &nbsp;<span id="s5Lat" style="color:var(--accent-2)">66°</span></div>
+            <div>Intensity &nbsp;<span id="s5Int" style="color:var(--accent-2)">Quiet</span></div>
+          </div>
+        </div>
+        <div class="reveal d5" style="position:absolute;right:5%;bottom:9%;text-align:right">
+          <div class="mono" style="font-size:11px;letter-spacing:.22em;color:var(--muted);text-transform:uppercase">Schematic · latitude ≈ 66° − 2° · Kp</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 06 : SUMMARY — From Instant to Cycle -->
+    <section class="slide" data-slide="6" id="s6">
+      <canvas id="s6Stage" style="position:absolute;inset:0;z-index:1;pointer-events:none"></canvas>
+      <div class="scrim" style="background:
+        radial-gradient(70% 90% at 20% 30%, rgba(7,10,18,.92) 0%, rgba(7,10,18,.55) 50%, rgba(7,10,18,0) 80%),
+        linear-gradient(180deg, rgba(7,10,18,.35) 0%, rgba(7,10,18,0) 30%, rgba(7,10,18,0) 60%, rgba(7,10,18,.65) 100%)"></div>
+      <div class="slide-body">
+        <!-- top-left closing copy -->
+        <div style="position:absolute;left:5%;top:10%;width:38%">
+          <div class="eyebrow reveal d1">Chapter 05 · From Instant to Cycle</div>
+          <h2 class="inner-title reveal d2" style="font-size:36px;margin-top:14px;max-width:520px;line-height:1.1">Watching the Sun<br>gives us aurora —<br>and precious warning time.</h2>
+          <p class="body-copy reveal d3" style="font-size:16px;margin-top:20px;max-width:440px;color:var(--ink);opacity:.85;line-height:1.55">
+            The Sun breathes on an 11-year rhythm. Every peak brings brighter auroras, stronger storms, and a reminder of how close another world's weather can come to our own.
+          </p>
+        </div>
+        <!-- top-right distant sun (rendered in canvas) -->
+        <!-- interactive year cursor readout (bottom-left of curve) -->
+        <div class="reveal d4" style="position:absolute;left:5%;top:52%;width:38%">
+          <div style="display:flex;align-items:baseline;gap:14px">
+            <div class="mono" style="font-size:44px;color:var(--plasma);font-weight:600;letter-spacing:-.01em" id="s6Year">Cycle 25 · Y 3.2</div>
+          </div>
+          <div style="margin-top:14px;display:flex;gap:22px;font-family:var(--font-mono);font-size:12px;letter-spacing:.16em;color:var(--muted);text-transform:uppercase">
+            <div>Sunspots &nbsp;<span id="s6Spots" style="color:var(--accent)">62</span></div>
+            <div>Phase &nbsp;<span id="s6Phase" style="color:var(--accent)">Rising</span></div>
+          </div>
+          <div style="margin-top:22px;width:520px">
+            <div class="mono" style="font-size:11px;letter-spacing:.22em;color:var(--muted);text-transform:uppercase;margin-bottom:8px">Drag year cursor</div>
+            <input type="range" id="s6Cursor" min="0" max="11" step="0.1" value="3.2"
+              style="width:100%;accent-color:var(--accent);cursor:ew-resize" data-interactive>
+            <div style="display:flex;justify-content:space-between;margin-top:4px;font-family:var(--font-mono);font-size:10px;color:var(--muted);letter-spacing:.1em">
+              <span>Y 0</span><span>Y 3</span><span>Y 5.5 · Peak</span><span>Y 8</span><span>Y 11</span>
+            </div>
+          </div>
+        </div>
+        <div class="reveal d5" style="position:absolute;right:5%;bottom:9%;text-align:right">
+          <div class="mono" style="font-size:11px;letter-spacing:.22em;color:var(--muted);text-transform:uppercase">Normalized schematic · 11-year solar cycle</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="hud">
+      <div class="brand">Breath of a Star · A Solar Physics Field Guide</div>
+      <div class="pager">
+        <div class="dots" id="dots"></div>
+        <div class="num"><span id="curNum">01</span> / 06</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ============= fit deck to viewport =============
+function fitDeck(){
+  const deck = document.getElementById('deck');
+  const s = Math.min(window.innerWidth/1280, window.innerHeight/720);
+  deck.style.transform = `scale(${s})`;
+}
+window.addEventListener('resize', fitDeck);
+window.addEventListener('load', ()=>{ fitDeck(); window.focus(); });
+
+// ============= GLOBAL BG: starfield + nebula wisps =============
+const BgLayer = (function(){
+  const host = document.getElementById('bg-layer');
+  const canvas = document.createElement('canvas');
+  host.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  let W=0,H=0,DPR=Math.min(devicePixelRatio||1,1.5);
+  function resize(){
+    W=window.innerWidth; H=window.innerHeight;
+    canvas.width=W*DPR; canvas.height=H*DPR;
+    canvas.style.width=W+'px'; canvas.style.height=H+'px';
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  resize(); window.addEventListener('resize',resize);
+
+  // deep space radial gradient + vignette
+  function paintBg(){
+    const g = ctx.createRadialGradient(W*0.6,H*0.5,0,W*0.5,H*0.5,Math.max(W,H)*0.9);
+    g.addColorStop(0,'#0B1024');
+    g.addColorStop(0.55,'#080C18');
+    g.addColorStop(1,'#04060C');
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  }
+
+  // stars
+  const stars=[];
+  for(let i=0;i<1400;i++){
+    stars.push({
+      x:Math.random(), y:Math.random(),
+      r:Math.pow(Math.random(),2.6)*1.6+0.2,
+      a:Math.random()*.7+.2,
+      tw:Math.random()*Math.PI*2,
+      ts:0.6+Math.random()*1.6,
+      c: Math.random()<.85 ? '242,245,250' : (Math.random()<.5 ? '255,220,160' : '180,220,255')
+    });
+  }
+  // faint nebula wisps
+  const wisps=[];
+  for(let i=0;i<5;i++){
+    wisps.push({
+      x:Math.random(), y:Math.random()*.9+.05,
+      r:0.18+Math.random()*0.18,
+      c: i%2? '78,224,156' : '246,160,53',
+      a:0.05+Math.random()*0.05,
+      vx:(Math.random()-.5)*0.00006,
+      vy:(Math.random()-.5)*0.00004,
+      ph:Math.random()*Math.PI*2
+    });
+  }
+
+  let t0=performance.now();
+  function frame(t){
+    const dt=(t-t0)/1000; t0=t;
+    paintBg();
+    // wisps
+    for(const w of wisps){
+      w.x+=w.vx*dt*60; w.y+=w.vy*dt*60;
+      w.ph+=dt*0.2;
+      const a = w.a*(0.7+0.3*Math.sin(w.ph));
+      const cx=w.x*W, cy=w.y*H, rr=w.r*Math.min(W,H);
+      const g=ctx.createRadialGradient(cx,cy,0,cx,cy,rr);
+      g.addColorStop(0,`rgba(${w.c},${a})`);
+      g.addColorStop(1,`rgba(${w.c},0)`);
+      ctx.fillStyle=g;
+      ctx.fillRect(cx-rr,cy-rr,rr*2,rr*2);
+    }
+    // stars
+    for(const s of stars){
+      s.tw += dt*s.ts;
+      const a = s.a*(0.55+0.45*Math.sin(s.tw));
+      ctx.fillStyle=`rgba(${s.c},${a})`;
+      ctx.beginPath();
+      ctx.arc(s.x*W, s.y*H, s.r, 0, Math.PI*2);
+      ctx.fill();
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+
+// ============= NAV =============
+const TOTAL = 6;
+let current = 1;
+const slides = () => document.querySelectorAll('.slide');
+const dotsHost = document.getElementById('dots');
+for(let i=1;i<=TOTAL;i++){
+  const b=document.createElement('button');
+  b.className='dot'+(i===1?' active':'');
+  b.dataset.n=i;
+  b.addEventListener('click',(e)=>{ e.stopPropagation(); goto(i); });
+  dotsHost.appendChild(b);
+}
+function goto(n){
+  n = Math.max(1, Math.min(TOTAL, n));
+  if(n===current) return;
+  const cur = document.querySelector('.slide.active');
+  const nxt = document.querySelector(`.slide[data-slide="${n}"]`);
+  if(cur){ cur.classList.remove('active'); cur.classList.add('leaving'); setTimeout(()=>cur.classList.remove('leaving'),700); }
+  if(nxt){ nxt.classList.add('active'); }
+  current = n;
+  document.getElementById('curNum').textContent = String(n).padStart(2,'0');
+  document.getElementById('progress').style.width = (n/TOTAL*100)+'%';
+  document.querySelectorAll('.dot').forEach((d,i)=>d.classList.toggle('active',i===n-1));
+  if(typeof window.slideInits[n]==='function'){
+    try{ window.slideInits[n](); }catch(err){ console.warn('slideInit '+n, err); }
+  }
+  window.dispatchEvent(new CustomEvent('slidechange',{detail:{n}}));
+}
+window.addEventListener('keydown',(e)=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+  if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' ') { e.preventDefault(); goto(current+1); }
+  else if(e.key==='ArrowLeft'||e.key==='PageUp') { e.preventDefault(); goto(current-1); }
+});
+// click-to-advance (except on interactive controls)
+document.getElementById('deck').addEventListener('click',(e)=>{
+  if(e.target.closest('button,.btn,input,select,textarea,[data-interactive]')) return;
+  goto(current+1);
+});
+
+// URL ?slide=N
+window.addEventListener('load',()=>{
+  const p = new URLSearchParams(location.search).get('slide');
+  if(p){
+    const n = parseInt(p,10);
+    if(n>=1 && n<=TOTAL){
+      // ensure init for slide 1 too then jump
+      if(typeof window.slideInits[1]==='function') try{ window.slideInits[1](); }catch(e){}
+      goto(n);
+    } else {
+      if(typeof window.slideInits[1]==='function') try{ window.slideInits[1](); }catch(e){}
+    }
+  } else {
+    if(typeof window.slideInits[1]==='function') try{ window.slideInits[1](); }catch(e){}
+  }
+});
+
+// ============= SHARED THREE.JS UTILITIES =============
+window.SolarKit = (function(){
+  if(typeof THREE === 'undefined'){ console.warn('THREE not loaded'); return null; }
+
+  // procedural soft-glow radial sprite (for corona & particles)
+  function makeGlowTex(size, stops){
+    const c = document.createElement('canvas'); c.width=c.height=size;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(size/2,size/2,0,size/2,size/2,size/2);
+    for(const s of stops) grad.addColorStop(s[0], s[1]);
+    g.fillStyle=grad; g.fillRect(0,0,size,size);
+    const tex = new THREE.CanvasTexture(c);
+    tex.minFilter=THREE.LinearFilter;
+    tex.magFilter=THREE.LinearFilter;
+    tex.needsUpdate=true;
+    return tex;
+  }
+
+  // corona sprite: silky radial gradient, zero hard edge
+  function makeCoronaTex(){
+    return makeGlowTex(512, [
+      [0.00,'rgba(255,214,140,0.55)'],
+      [0.22,'rgba(255,180,90,0.42)'],
+      [0.38,'rgba(255,145,45,0.28)'],
+      [0.56,'rgba(230,100,30,0.11)'],
+      [0.78,'rgba(180,60,15,0.03)'],
+      [1.00,'rgba(0,0,0,0.0)']
+    ]);
+  }
+
+  // small bright photon sprite (very tight)
+  function makePhotonTex(){
+    return makeGlowTex(128, [
+      [0.00,'rgba(255,255,240,1.0)'],
+      [0.20,'rgba(255,240,200,0.85)'],
+      [0.45,'rgba(255,210,140,0.35)'],
+      [0.75,'rgba(255,180,90,0.08)'],
+      [1.00,'rgba(0,0,0,0.0)']
+    ]);
+  }
+
+  // ---------- SHADER: boiling photosphere ----------
+  // 5-octave 3D simplex fBM + low-freq sunspots + limb darkening + chromospheric rim
+  const SUN_VERT = `
+    varying vec3 vNormal;
+    varying vec3 vPos;
+    varying vec3 vWorld;
+    void main(){
+      vNormal = normalize(normalMatrix * normal);
+      vPos = position;
+      vec4 wp = modelMatrix * vec4(position,1.0);
+      vWorld = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `;
+  const SUN_FRAG = `
+    precision highp float;
+    varying vec3 vNormal;
+    varying vec3 vPos;
+    varying vec3 vWorld;
+    uniform float uTime;
+    uniform vec3 uCam;
+
+    // 3D simplex noise (Ashima / Ian McEwan, MIT)
+    vec3 mod289(vec3 x){return x - floor(x*(1.0/289.0))*289.0;}
+    vec4 mod289(vec4 x){return x - floor(x*(1.0/289.0))*289.0;}
+    vec4 permute(vec4 x){return mod289(((x*34.0)+1.0)*x);}
+    vec4 taylorInvSqrt(vec4 r){return 1.79284291400159 - 0.85373472095314 * r;}
+    float snoise(vec3 v){
+      const vec2 C = vec2(1.0/6.0, 1.0/3.0);
+      const vec4 D = vec4(0.0,0.5,1.0,2.0);
+      vec3 i  = floor(v + dot(v, C.yyy) );
+      vec3 x0 = v - i + dot(i, C.xxx) ;
+      vec3 g = step(x0.yzx, x0.xyz);
+      vec3 l = 1.0 - g;
+      vec3 i1 = min(g.xyz, l.zxy);
+      vec3 i2 = max(g.xyz, l.zxy);
+      vec3 x1 = x0 - i1 + C.xxx;
+      vec3 x2 = x0 - i2 + C.yyy;
+      vec3 x3 = x0 - D.yyy;
+      i = mod289(i);
+      vec4 p = permute( permute( permute(
+                 i.z + vec4(0.0, i1.z, i2.z, 1.0 ))
+               + i.y + vec4(0.0, i1.y, i2.y, 1.0 ))
+               + i.x + vec4(0.0, i1.x, i2.x, 1.0 ));
+      float n_ = 0.142857142857;
+      vec3 ns = n_ * D.wyz - D.xzx;
+      vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+      vec4 x_ = floor(j * ns.z);
+      vec4 y_ = floor(j - 7.0 * x_);
+      vec4 x = x_ *ns.x + ns.yyyy;
+      vec4 y = y_ *ns.x + ns.yyyy;
+      vec4 h = 1.0 - abs(x) - abs(y);
+      vec4 b0 = vec4( x.xy, y.xy );
+      vec4 b1 = vec4( x.zw, y.zw );
+      vec4 s0 = floor(b0)*2.0 + 1.0;
+      vec4 s1 = floor(b1)*2.0 + 1.0;
+      vec4 sh = -step(h, vec4(0.0));
+      vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy ;
+      vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww ;
+      vec3 p0 = vec3(a0.xy,h.x);
+      vec3 p1 = vec3(a0.zw,h.y);
+      vec3 p2 = vec3(a1.xy,h.z);
+      vec3 p3 = vec3(a1.zw,h.w);
+      vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2,p2), dot(p3,p3)));
+      p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+      vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+      m = m * m;
+      return 42.0 * dot( m*m, vec4( dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3) ) );
+    }
+
+    // fBM 5 octaves
+    float fbm(vec3 p){
+      float s = 0.0; float a = 0.5; float f = 1.0;
+      for(int i=0;i<5;i++){
+        s += a * snoise(p*f);
+        f *= 2.02; a *= 0.5;
+      }
+      return s;
+    }
+
+    void main(){
+      // normalize position on sphere (radius = length(vPos))
+      vec3 sp = normalize(vPos);
+      float R = length(vPos);
+
+      // domain-warp turbulence for boiling granules
+      float t = uTime*0.14;
+      vec3 q = sp*3.2 + vec3(t*0.4, -t*0.25, t*0.15);
+      float n1 = fbm(q);
+      float n2 = fbm(sp*8.5 + vec3(-t*0.6, t*0.35, t*0.2));
+      float granule = 0.55*n1 + 0.45*n2;
+      // sharpen: high-contrast convective cells
+      granule = tanh(granule*1.6);
+
+      // low-frequency sunspot clusters
+      float spots = fbm(sp*1.6 + vec3(0.0, t*0.05, 0.0));
+      spots = smoothstep(0.35, 0.55, spots) * 0.85;
+      // additional compact darkspots
+      float ds = fbm(sp*6.0 + vec3(t*0.08,0.0,-t*0.06));
+      ds = smoothstep(0.55, 0.75, ds) * 0.6;
+
+      // color mapping: white-hot granules / blazing amber / crimson-copper / dark sunspot
+      vec3 cHot    = vec3(1.00, 0.97, 0.83); // #FFF6D4
+      vec3 cAmber  = vec3(0.96, 0.61, 0.20); // #F59C32
+      vec3 cCopper = vec3(0.48, 0.14, 0.02); // #7A2406
+      vec3 cSpot   = vec3(0.13, 0.03, 0.008); // #220802
+
+      float g = granule*0.5 + 0.5; // 0..1
+      // build gradient: copper -> amber -> hot
+      vec3 col = mix(cCopper, cAmber, smoothstep(0.15, 0.55, g));
+      col = mix(col, cHot, smoothstep(0.62, 0.95, g));
+      // subtract sunspots
+      float spotMask = clamp(spots*0.55 + ds*0.55, 0.0, 1.0);
+      col = mix(col, cSpot, spotMask);
+
+      // limb darkening
+      vec3 V = normalize(uCam - vWorld);
+      float mu = max(dot(normalize(vNormal), V), 0.0);
+      float limb = pow(mu, 0.6);
+      // extra bright near limb (chromospheric rim)
+      float rim = smoothstep(0.02, 0.18, 1.0-mu) * (1.0 - smoothstep(0.18, 0.42, 1.0-mu));
+      vec3 rimCol = vec3(1.0, 0.72, 0.32);
+
+      col *= (0.35 + 0.85*limb);
+      col += rimCol * rim * 0.85;
+
+      // subtle emissive boost on hot cells
+      col += cHot * smoothstep(0.85, 1.0, g) * 0.35;
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `;
+
+  // build full sun scene into a host div, returns controls
+  function buildSun(host, opts){
+    opts = opts || {};
+    const R = opts.R || 100;
+    const cx = opts.cx || 0.71;   // 0..1 of stage width
+    const cy = opts.cy || 0.48;   // 0..1 of stage height
+    const visualDiam = opts.visualDiam || 0.60; // fraction of 720
+    const fov = 42;
+    // camera z so that sphere projected diameter matches visualDiam*720
+    // sphere apparent size (px) at distance d: 2*R*tan(fov/2)^-1 * (720/2)/tan(fov/2)...
+    // simpler: pixelDiameter = 2*R*(720/2) / (d * tan(fov/2))
+    // solve d = 2*R*(360) / (visualDiam*720 * tan(fov/2)) = R / (visualDiam * tan(fov/2))
+    const d = R / (visualDiam * Math.tan(fov*Math.PI/360));
+
+    // host size
+    const stageW = 1280, stageH = 720;
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block';
+    host.appendChild(canvas);
+
+    const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1, 1.5));
+    renderer.setSize(stageW, stageH, false);
+    renderer.setClearColor(0x000000, 0);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(fov, stageW/stageH, 0.1, 4000);
+    // place camera on Z axis, sun at (sunX, sunY, 0)
+    camera.position.set(0,0,d);
+
+    // group for sun so we can offset
+    const sunGroup = new THREE.Group();
+    // convert cx/cy (0..1) into world coords at z=0 with camera at (0,0,d)
+    // NDC: ndcX = x / (d*tan(fov/2)*aspect)
+    const halfH = d * Math.tan(fov*Math.PI/360);
+    const halfW = halfH * (stageW/stageH);
+    const sunX = (cx - 0.5) * 2 * halfW;
+    const sunY = -(cy - 0.5) * 2 * halfH;
+    sunGroup.position.set(sunX, sunY, 0);
+    scene.add(sunGroup);
+
+    // photosphere sphere
+    const geom = new THREE.SphereGeometry(R, 96, 64);
+    const uniforms = {
+      uTime:{value:0},
+      uCam:{value: new THREE.Vector3(0,0,d)}
+    };
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: SUN_VERT,
+      fragmentShader: SUN_FRAG,
+      uniforms: uniforms,
+      side: THREE.FrontSide
+    });
+    const sphere = new THREE.Mesh(geom, mat);
+    sunGroup.add(sphere);
+
+    // corona sprite (silky, zero hard edge)
+    const coronaTex = makeCoronaTex();
+    const coronaMat = new THREE.SpriteMaterial({
+      map: coronaTex,
+      blending: THREE.AdditiveBlending,
+      depthWrite:false,
+      depthTest:false,
+      transparent:true
+    });
+    const corona = new THREE.Sprite(coronaMat);
+    corona.scale.set(R*3.1, R*3.1, 1);
+    corona.renderOrder = -1;
+    sunGroup.add(corona);
+
+    // ---------- magnetic flux loops ----------
+    // Organic, clustered coronal arches (not evenly spaced spider-legs).
+    // Footpoints sit close together on the limb & sweep outward in curved arcs.
+    const arches = [];
+    const archCount = 11;
+    // Define 3-4 active region clusters along the limb
+    const clusterCenters = [0.2, 0.85, 1.65, 2.45, 3.6, 4.4, 5.3];  // phi centers
+    for(let i=0;i<archCount;i++){
+      const cluster = clusterCenters[i % clusterCenters.length];
+      const jitter = (Math.random()-0.5)*0.25;
+      const phi = cluster + jitter;
+      // footpoint separation along limb (small = tight loop, big = wide arch)
+      const sep = 0.10 + Math.random()*0.18;
+      const p1phi = phi - sep;
+      const p2phi = phi + sep;
+      // footpoints on limb (just inside R so they emerge from the disk)
+      const rFoot = R*0.995;
+      // build footpoint in 3D: place on sphere surface visible side (z>0 hemisphere biased)
+      function foot(p){
+        // convert polar p (0..2pi) to a 3D point on sphere surface, tilted toward viewer
+        const x = Math.cos(p) * R * 0.85;
+        const y = Math.sin(p) * R * 0.55;
+        // z from sphere: sqrt(R^2 - x^2 - y^2), take positive (facing camera)
+        const z = Math.sqrt(Math.max(0, R*R - x*x - y*y)) * 0.35; // pull slightly forward
+        return new THREE.Vector3(x, y, z);
+      }
+      const p1 = foot(p1phi);
+      const p2 = foot(p2phi);
+      // arch apex: above the limb, lifted outward along the mid direction with a curl
+      const mid = p1.clone().add(p2).multiplyScalar(0.5);
+      const midDir = mid.clone().normalize();
+      const height = R*(0.20 + Math.random()*0.30);
+      const apex = mid.clone().add(midDir.clone().multiplyScalar(height));
+      // slight tangential curl
+      const tang = new THREE.Vector3(-midDir.y, midDir.x, 0).multiplyScalar((Math.random()-0.5)*R*0.08);
+      apex.add(tang);
+      const curve = new THREE.QuadraticBezierCurve3(p1, apex, p2);
+      const tube = new THREE.TubeGeometry(curve, 64, R*0.011, 8, false);
+      // white-hot plasma with slight warm variation
+      const c = new THREE.Color().setHSL(0.10 + Math.random()*0.04, 0.35, 0.86);
+      const tubeMat = new THREE.MeshBasicMaterial({
+        color: c,
+        transparent:true,
+        opacity:0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite:false,
+        depthTest:false
+      });
+      const mesh = new THREE.Mesh(tube, tubeMat);
+      mesh.renderOrder = 5;
+      sunGroup.add(mesh);
+      arches.push({curve, mesh, mat:tubeMat, phase:Math.random()*Math.PI*2, baseColor:c.clone()});
+    }
+
+    // ---------- plasma beads racing along arches ----------
+    const beadCount = 120;
+    const beadGeom = new THREE.BufferGeometry();
+    const beadPos = new Float32Array(beadCount*3);
+    const beadColor = new Float32Array(beadCount*3);
+    const beadSize = new Float32Array(beadCount);
+    const beadProg = new Float32Array(beadCount);
+    const beadArch = new Int32Array(beadCount);
+    for(let i=0;i<beadCount;i++){
+      beadProg[i] = Math.random();
+      beadArch[i] = i % archCount;
+      beadSize[i] = 2.4 + Math.random()*3.0;
+      // white-hot to warm-orange
+      const t = Math.random();
+      beadColor[i*3]   = 1.0;
+      beadColor[i*3+1] = 0.85 - t*0.35;
+      beadColor[i*3+2] = 0.65 - t*0.55;
+    }
+    beadGeom.setAttribute('position', new THREE.BufferAttribute(beadPos,3));
+    beadGeom.setAttribute('color',    new THREE.BufferAttribute(beadColor,3));
+    beadGeom.setAttribute('psize',    new THREE.BufferAttribute(beadSize,1));
+
+    const beadMat = new THREE.ShaderMaterial({
+      uniforms:{ uTex:{value: makePhotonTex()} },
+      vertexShader:`
+        attribute float psize;
+        varying vec3 vColor;
+        void main(){
+          vColor = color;
+          vec4 mv = modelViewMatrix * vec4(position,1.0);
+          gl_PointSize = psize * (300.0 / -mv.z);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader:`
+        uniform sampler2D uTex;
+        varying vec3 vColor;
+        void main(){
+          vec4 t = texture2D(uTex, gl_PointCoord);
+          gl_FragColor = vec4(vColor * t.rgb * 1.6, t.a);
+        }
+      `,
+      transparent:true,
+      depthWrite:false,
+      depthTest:false,
+      blending: THREE.AdditiveBlending,
+      vertexColors:true
+    });
+    const beads = new THREE.Points(beadGeom, beadMat);
+    beads.renderOrder = 6;
+    sunGroup.add(beads);
+
+    // ---------- solar wind / flying photons ----------
+    const photonCount = 7000;
+    const photonGeom = new THREE.BufferGeometry();
+    const ppos = new Float32Array(photonCount*3);
+    const pcol = new Float32Array(photonCount*3);
+    const psize = new Float32Array(photonCount);
+    // per-particle state
+    const pstate = []; // {ang, r, spd, life, maxLife, kind, yv}
+    for(let i=0;i<photonCount;i++){
+      const ang = Math.random()*Math.PI*2;
+      const r = R*(1.0 + Math.random()*0.05);
+      const y = (Math.random()-0.5)*R*0.5;
+      const kind = Math.random();
+      // color: white-hot / gold / orange / occasional emerald
+      let cr,cg,cb;
+      if(kind<0.35){ cr=1.0; cg=0.99; cb=0.91; }
+      else if(kind<0.70){ cr=1.0; cg=0.77; cb=0.36; }
+      else if(kind<0.94){ cr=0.96; cg=0.51; cb=0.20; }
+      else { cr=0.34; cg=0.91; cb=0.67; }
+      pcol[i*3]=cr; pcol[i*3+1]=cg; pcol[i*3+2]=cb;
+      psize[i] = 2.0 + Math.pow(Math.random(),2)*5.0;
+      pstate.push({
+        ang, r,
+        y,
+        spd: 0.15 + Math.random()*0.35,   // outward speed (R/sec)
+        yv: (Math.random()-0.5)*0.08,     // slight vertical drift
+        life: Math.random()*8,
+        maxLife: 6 + Math.random()*8,
+        cr,cg,cb
+      });
+      ppos[i*3]   = Math.cos(ang)*r;
+      ppos[i*3+1] = y;
+      ppos[i*3+2] = Math.sin(ang)*r*0.6;
+    }
+    photonGeom.setAttribute('position', new THREE.BufferAttribute(ppos,3));
+    photonGeom.setAttribute('color',    new THREE.BufferAttribute(pcol,3));
+    photonGeom.setAttribute('psize',    new THREE.BufferAttribute(psize,1));
+
+    const photonMat = new THREE.ShaderMaterial({
+      uniforms:{ uTex:{value: makePhotonTex()}, uOpacity:{value:0.92} },
+      vertexShader:`
+        attribute float psize;
+        varying vec3 vColor;
+        varying float vLife;
+        void main(){
+          vColor = color;
+          vec4 mv = modelViewMatrix * vec4(position,1.0);
+          gl_PointSize = psize * (280.0 / -mv.z);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader:`
+        uniform sampler2D uTex;
+        uniform float uOpacity;
+        varying vec3 vColor;
+        void main(){
+          vec4 t = texture2D(uTex, gl_PointCoord);
+          gl_FragColor = vec4(vColor * t.rgb * 1.4, t.a * uOpacity);
+        }
+      `,
+      transparent:true,
+      depthWrite:false,
+      blending: THREE.AdditiveBlending,
+      vertexColors:true
+    });
+    const photons = new THREE.Points(photonGeom, photonMat);
+    // photons live in sunGroup so they stream off limb
+    sunGroup.add(photons);
+
+    // ---------- animation loop ----------
+    let running = true;
+    let t = 0, last = performance.now();
+    function tick(now){
+      if(!running) return;
+      if(!host.closest(".slide").classList.contains("active")){ last=now; requestAnimationFrame(tick); return; }
+      const dt = Math.min(0.05, (now-last)/1000); last = now;
+      t += dt;
+
+      uniforms.uTime.value = t;
+
+      // bead positions
+      for(let i=0;i<beadCount;i++){
+        beadProg[i] += dt*0.35;
+        if(beadProg[i] > 1) beadProg[i] -= 1;
+        const a = arches[beadArch[i]];
+        const p = a.curve.getPoint(beadProg[i]);
+        beadPos[i*3]   = p.x;
+        beadPos[i*3+1] = p.y;
+        beadPos[i*3+2] = p.z;
+      }
+      beadGeom.attributes.position.needsUpdate = true;
+
+      // arch gentle undulation via opacity pulse
+      for(const a of arches){
+        a.mat.opacity = 0.55 + 0.18*Math.sin(t*0.6 + a.phase);
+      }
+
+      // photon streaming
+      for(let i=0;i<photonCount;i++){
+        const s = pstate[i];
+        s.life += dt;
+        if(s.life > s.maxLife){
+          s.life = 0;
+          s.ang = Math.random()*Math.PI*2;
+          s.r = R*(1.0 + Math.random()*0.04);
+          s.y = (Math.random()-0.5)*R*0.4;
+          s.spd = 0.15 + Math.random()*0.45;
+          s.yv = (Math.random()-0.5)*0.08;
+        }
+        s.r += s.spd * R * dt * 0.9;
+        s.y += s.yv * R * dt;
+        ppos[i*3]   = Math.cos(s.ang)*s.r;
+        ppos[i*3+1] = s.y;
+        ppos[i*3+2] = Math.sin(s.ang)*s.r*0.55;
+      }
+      photonGeom.attributes.position.needsUpdate = true;
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+
+    function pause(){ running=false; }
+    function resume(){ if(!running){ running=true; last=performance.now(); requestAnimationFrame(tick);} }
+    return {
+      pause,
+      resume,
+      toggle: ()=>{ if(running){ pause(); return false; } else { resume(); return true; } },
+      sunGroup,
+      camera,
+      renderer,
+      scene,
+      R, d, halfH, halfW,
+      arches,
+      uniforms,
+      destroy: ()=>{
+        pause();
+        try{ renderer.dispose(); geom.dispose(); }catch(e){}
+        if(canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);
+      }
+    };
+  }
+
+  return { buildSun, makeGlowTex, makeCoronaTex, makePhotonTex };
+})();
+
+// ============= SLIDE 6 INIT — From Instant to Cycle =============
+const initializedSlides = new Set();
+window.slideInits[6] = function(){
+  if(initializedSlides.has(6)) return;
+  initializedSlides.add(6);
+  const cv = document.getElementById('s6Stage');
+  if(!cv) return;
+  const W=1280, H=720, DPR=Math.min(devicePixelRatio||1,1.5);
+  cv.width=W*DPR; cv.height=H*DPR;
+  cv.style.width='1280px'; cv.style.height='720px';
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+
+  // ---- 11-year solar cycle curve ----
+  // A well-known smoothed approximation: sum of a few gaussians to mimic cycles 23/24/25 shape.
+  // We plot x from -1 to 12 years (curve from just before cycle 24 start through cycle 25)
+  // y = smoothed sunspot number normalized 0..1
+  function cycleValue(yr){
+    // Cycle 24 peak ~ 2023.2, cycle 25 peak ~ 2024.9 (currently)
+    // For schematic: two gaussian humps within 0..11
+    const g1 = Math.exp(-Math.pow((yr-1.0)/1.3, 2)) * 0.75;   // previous cycle hump
+    const g2 = Math.exp(-Math.pow((yr-5.5)/1.9, 2)) * 1.0;    // current main peak
+    const g3 = Math.exp(-Math.pow((yr-10.5)/1.3, 2)) * 0.55;  // next cycle rising
+    // plus a small baseline
+    return Math.min(1.0, 0.05 + g1 + g2 + g3);
+  }
+
+  // curve bounds (bottom of canvas)
+  const cx0 = 90, cx1 = 1200;
+  const cyTop = 340, cyBot = 620;
+  function xFromY(y){ return cx0 + (y/11)*(cx1-cx0); }
+  function yFromVal(v){ return cyBot - v*(cyBot-cyTop); }
+
+  // sample curve
+  const curvePts = [];
+  for(let i=0;i<=220;i++){
+    const yr = i/20; // 0..11
+    curvePts.push({ yr, x: xFromY(yr), y: yFromVal(cycleValue(yr)) });
+  }
+
+  // ---- distant sun (top-right) ----
+  const sunX = 1120, sunY = 150, sunR = 55;
+  // small photon motes streaming off
+  const motes = [];
+  for(let i=0;i<180;i++){
+    motes.push({
+      ang: Math.random()*Math.PI*2,
+      r: sunR*(1.02 + Math.random()*0.15),
+      spd: 12 + Math.random()*25,
+      life: Math.random()*4,
+      maxLife: 3+Math.random()*3
+    });
+  }
+
+  // current year cursor
+  let year = 3.2;
+
+  let t=0, last=performance.now();
+  function frame(now){
+    if(!cv.closest(".slide").classList.contains("active")){ last=now; requestAnimationFrame(frame); return; }
+    const dt = Math.min(0.05,(now-last)/1000); last=now;
+    t += dt;
+    ctx.clearRect(0,0,W,H);
+
+    // ---- draw curve background grid (minimal: baseline only; labels handled by HTML slider below) ----
+    ctx.strokeStyle = 'rgba(156,168,188,0.15)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx0, cyBot);
+    ctx.lineTo(cx1, cyBot);
+    ctx.stroke();
+
+    // ---- fill under curve with soft golden gradient ----
+    ctx.beginPath();
+    ctx.moveTo(curvePts[0].x, cyBot);
+    for(const p of curvePts) ctx.lineTo(p.x, p.y);
+    ctx.lineTo(curvePts[curvePts.length-1].x, cyBot);
+    ctx.closePath();
+    const fillG = ctx.createLinearGradient(0, cyTop, 0, cyBot);
+    fillG.addColorStop(0, 'rgba(246,160,53,0.35)');
+    fillG.addColorStop(1, 'rgba(246,160,53,0.02)');
+    ctx.fillStyle = fillG;
+    ctx.fill();
+
+    // ---- draw the glowing curve line ----
+    // glow pass
+    ctx.save();
+    ctx.shadowColor = '#F6A035';
+    ctx.shadowBlur = 24;
+    ctx.strokeStyle = 'rgba(255,200,120,0.85)';
+    ctx.lineWidth = 3;
+    ctx.lineJoin='round'; ctx.lineCap='round';
+    ctx.beginPath();
+    ctx.moveTo(curvePts[0].x, curvePts[0].y);
+    for(let i=1;i<curvePts.length;i++) ctx.lineTo(curvePts[i].x, curvePts[i].y);
+    ctx.stroke();
+    ctx.restore();
+    // crisp pass
+    ctx.strokeStyle = 'rgba(255,235,190,0.95)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(curvePts[0].x, curvePts[0].y);
+    for(let i=1;i<curvePts.length;i++) ctx.lineTo(curvePts[i].x, curvePts[i].y);
+    ctx.stroke();
+
+    // ---- cursor position on curve ----
+    const cx = xFromY(year);
+    // interpolate y
+    let cy = 0;
+    {
+      const i0 = Math.floor(year*20), i1 = Math.min(curvePts.length-1, i0+1);
+      const f = year*20 - i0;
+      cy = curvePts[i0].y*(1-f) + curvePts[i1].y*f;
+    }
+    // vertical guide line
+    ctx.strokeStyle = 'rgba(246,160,53,0.5)';
+    ctx.setLineDash([3,4]);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx, cyBot);
+    ctx.lineTo(cx, cy);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // dot with glow
+    ctx.save();
+    ctx.shadowColor='#FFD68A'; ctx.shadowBlur=18;
+    ctx.fillStyle='#FFF3D0';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 6, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+
+    // ---- distant sun top-right ----
+    // soft glow sprite
+    const sg = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR*3.2);
+    // sun activity scales with current year's cycle value
+    const act = cycleValue(year);
+    sg.addColorStop(0, `rgba(255,240,200,${0.5+act*0.35})`);
+    sg.addColorStop(0.2, `rgba(255,180,90,${0.35+act*0.3})`);
+    sg.addColorStop(0.5, `rgba(230,120,40,${0.12+act*0.12})`);
+    sg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(sunX-sunR*3.2, sunY-sunR*3.2, sunR*6.4, sunR*6.4);
+    // sun disk
+    const diskG = ctx.createRadialGradient(sunX-sunR*0.3, sunY-sunR*0.3, 0, sunX, sunY, sunR);
+    diskG.addColorStop(0, 'rgba(255,246,214,1.0)');
+    diskG.addColorStop(0.5, 'rgba(255,180,80,1.0)');
+    diskG.addColorStop(1, 'rgba(200,90,20,0.9)');
+    ctx.fillStyle = diskG;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, sunR, 0, Math.PI*2);
+    ctx.fill();
+    // sunspots on disk (count scales with activity)
+    const spotCount = Math.floor(act*12);
+    ctx.fillStyle = 'rgba(80,20,5,0.75)';
+    for(let i=0;i<spotCount;i++){
+      // pseudo-random but stable positions based on i
+      const a = i*1.618 * Math.PI*2;
+      const rr = sunR*0.7 * ((i*37)%10)/10;
+      const sx = sunX + Math.cos(a+t*0.05)*rr;
+      const sy = sunY + Math.sin(a+t*0.05)*rr*0.8;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.5 + (i%3), 0, Math.PI*2);
+      ctx.fill();
+    }
+    // subtle magnetic loops around sun (small arcs), intensity scales with act
+    ctx.strokeStyle = `rgba(255,220,150,${0.3+act*0.5})`;
+    ctx.lineWidth = 1.2;
+    for(let i=0;i<8;i++){
+      const a = i*Math.PI/4 + t*0.1;
+      const r1 = sunR*1.02;
+      const r2 = sunR*(1.15 + act*0.35);
+      ctx.beginPath();
+      // arc from limb outward
+      const x1 = sunX + Math.cos(a)*r1;
+      const y1 = sunY + Math.sin(a)*r1;
+      const x2 = sunX + Math.cos(a+0.15)*r1;
+      const y2 = sunY + Math.sin(a+0.15)*r1;
+      const cxp = sunX + Math.cos(a+0.075)*r2;
+      const cyp = sunY + Math.sin(a+0.075)*r2;
+      ctx.moveTo(x1,y1);
+      ctx.quadraticCurveTo(cxp, cyp, x2, y2);
+      ctx.stroke();
+    }
+    // photons streaming off
+    for(const m of motes){
+      m.life += dt;
+      m.r += m.spd * dt * (0.5 + act*0.8);
+      if(m.life > m.maxLife){
+        m.life = 0;
+        m.r = sunR*1.02;
+        m.ang = Math.random()*Math.PI*2;
+        m.spd = 12 + Math.random()*25;
+      }
+      const a = (1 - m.life/m.maxLife) * (0.4 + act*0.5);
+      const x = sunX + Math.cos(m.ang)*m.r;
+      const y = sunY + Math.sin(m.ang)*m.r;
+      const grd = ctx.createRadialGradient(x,y,0,x,y,4);
+      grd.addColorStop(0, `rgba(255,230,170,${a})`);
+      grd.addColorStop(1, 'rgba(255,200,120,0)');
+      ctx.fillStyle = grd;
+      ctx.fillRect(x-4,y-4,8,8);
+    }
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // ---- readouts & slider ----
+  const yearEl = document.getElementById('s6Year');
+  const spotsEl = document.getElementById('s6Spots');
+  const phaseEl = document.getElementById('s6Phase');
+  const cursor = document.getElementById('s6Cursor');
+  function updateYear(yr){
+    year = yr;
+    // sunspot number approx 0..180
+    const v = cycleValue(yr);
+    const spots = Math.round(v * 180);
+    yearEl.textContent = `Cycle 25 · Y ${yr.toFixed(1)}`;
+    spotsEl.textContent = spots;
+    let phase = 'Minimum';
+    if(yr < 2.5) phase = 'Rising';
+    else if(yr < 6.0) phase = 'Near Peak';
+    else if(yr < 8.5) phase = 'Declining';
+    else if(yr < 9.5) phase = 'Minimum';
+    else phase = 'Rising';
+    phaseEl.textContent = phase;
+  }
+  if(cursor && !cursor._wired){
+    cursor._wired=true;
+    const stop = (e)=>e.stopPropagation();
+    cursor.addEventListener('pointerdown', stop);
+    cursor.addEventListener('mousedown', stop);
+    cursor.addEventListener('click', stop);
+    cursor.addEventListener('input',(e)=>{
+      e.stopPropagation();
+      updateYear(parseFloat(e.target.value));
+    });
+  }
+  updateYear(parseFloat(cursor.value));
+};
+window.slideInits[5] = function(){
+  if(initializedSlides.has(5)) return;
+  initializedSlides.add(5);
+  const cv = document.getElementById('s5Sky');
+  if(!cv) return;
+  const W=1280, H=720, DPR=Math.min(devicePixelRatio||1,1.5);
+  cv.width=W*DPR; cv.height=H*DPR;
+  cv.style.width='1280px'; cv.style.height='720px';
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+
+  let kp = 3;
+  // Sky mask: only above the mountain horizon (approx y < 480 in the photo). We'll draw curtains only there.
+  const horizonY = 470;
+
+  // aurora curtains: multiple vertical strips with sinusoidal horizontal displacement
+  const curtains = [];
+  for(let i=0;i<14;i++){
+    curtains.push({
+      x0: 500 + i*60 + Math.random()*30,   // biased to right half of sky
+      width: 40 + Math.random()*50,
+      amp: 30 + Math.random()*40,
+      freq: 0.006 + Math.random()*0.008,
+      speed: 0.2 + Math.random()*0.4,
+      phase: Math.random()*Math.PI*2,
+      hueMix: Math.random()  // 0=pure green, 1=toward magenta
+    });
+  }
+
+  // rising stardust particles
+  const dust = [];
+  for(let i=0;i<120;i++){
+    dust.push({
+      x: 400 + Math.random()*850,
+      y: Math.random()*horizonY,
+      vy: -8 - Math.random()*16,
+      vx: (Math.random()-0.5)*4,
+      life: Math.random()*3,
+      maxLife: 2+Math.random()*4,
+      size: 1+Math.random()*2
+    });
+  }
+
+  let t=0, last=performance.now();
+  function frame(now){
+    if(!cv.closest(".slide").classList.contains("active")){ last=now; requestAnimationFrame(frame); return; }
+    const dt = Math.min(0.05,(now-last)/1000); last=now;
+    t += dt;
+    ctx.clearRect(0,0,W,H);
+
+    // aurora intensity scales with Kp
+    const intensity = 0.25 + (kp/9)*0.55;
+    const curtainAlpha = 0.10 + (kp/9)*0.28;
+
+    // ---- draw aurora curtains, masked to sky ----
+    // We render curtains as smooth radial-glow blobs along sinusoidal paths — no discrete steps.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, horizonY);
+    ctx.clip();
+
+    for(const c of curtains){
+      // trace a smooth sinusoidal path from horizon up to sky top
+      const pathLen = horizonY - 20;
+      // sample many points along the path and draw additive radial glows
+      const samples = 28;
+      for(let s=0;s<samples;s++){
+        const frac = s/(samples-1); // 0 (horizon) .. 1 (top)
+        const yy = horizonY - frac*pathLen;
+        const wob = Math.sin(yy*c.freq + t*c.speed + c.phase) * c.amp * (0.5 + frac*0.5);
+        const x = c.x0 + wob;
+        // fade with height
+        const heightAlpha = Math.pow(1 - frac, 1.5);
+        const greenA = curtainAlpha * heightAlpha * intensity * 0.55;
+        // radial soft glow (no hard rectangles)
+        const rr = c.width * (1.2 - frac*0.5);
+        const grd = ctx.createRadialGradient(x, yy, 0, x, yy, rr);
+        grd.addColorStop(0, `rgba(78,224,156,${greenA})`);
+        grd.addColorStop(0.5, `rgba(78,224,156,${greenA*0.35})`);
+        grd.addColorStop(1, 'rgba(78,224,156,0)');
+        ctx.fillStyle = grd;
+        ctx.fillRect(x-rr, yy-rr, rr*2, rr*2);
+        // magenta tint at top
+        if(c.hueMix > 0.4 && frac > 0.4){
+          const magentaA = curtainAlpha * heightAlpha * intensity * c.hueMix * 0.35;
+          const grd2 = ctx.createRadialGradient(x, yy, 0, x, yy, rr*0.7);
+          grd2.addColorStop(0, `rgba(200,90,180,${magentaA})`);
+          grd2.addColorStop(1, 'rgba(200,90,180,0)');
+          ctx.fillStyle = grd2;
+          ctx.fillRect(x-rr*0.7, yy-rr*0.7, rr*1.4, rr*1.4);
+        }
+      }
+    }
+
+    // stardust
+    for(const d of dust){
+      d.life += dt;
+      d.x += d.vx*dt;
+      d.y += d.vy*dt;
+      if(d.life > d.maxLife || d.y < 20 || d.x < 350 || d.x > W){
+        d.life = 0;
+        d.maxLife = 2+Math.random()*4;
+        d.x = 400 + Math.random()*850;
+        d.y = horizonY - 20 - Math.random()*100;
+        d.vy = -8 - Math.random()*16;
+        d.vx = (Math.random()-0.5)*4;
+      }
+      const a = (1 - d.life/d.maxLife) * (0.3 + kp/9*0.6);
+      const grd = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.size*4);
+      grd.addColorStop(0, `rgba(200,240,220,${a})`);
+      grd.addColorStop(0.5, `rgba(120,220,180,${a*0.4})`);
+      grd.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grd;
+      ctx.fillRect(d.x-d.size*4, d.y-d.size*4, d.size*8, d.size*8);
+    }
+
+    ctx.restore();
+
+    // ---- lake reflections: subtle mirrored aurora below horizon (photo already has some; add shimmer) ----
+    ctx.save();
+    ctx.globalAlpha = 0.15 + kp/9*0.15;
+    for(let i=0;i<8;i++){
+      const x = 620 + i*70 + Math.sin(t*0.3+i)*15;
+      const y = horizonY + 30 + i*4;
+      const grd = ctx.createLinearGradient(x-30, y, x+30, y);
+      grd.addColorStop(0, 'rgba(78,224,156,0)');
+      grd.addColorStop(0.5, `rgba(78,224,156,${0.4*intensity})`);
+      grd.addColorStop(1, 'rgba(78,224,156,0)');
+      ctx.fillStyle = grd;
+      ctx.fillRect(x-30, y, 60, 3);
+    }
+    ctx.restore();
+
+    // ---- auroral oval readout (bottom-right schematic arc) ----
+    // oval latitude = 66 - 2*kp
+    const lat = Math.max(30, 66 - 2*kp);
+    // draw concentric arcs bottom-right corner
+    const cx = W - 180, cy = H - 130;
+    ctx.save();
+    ctx.strokeStyle = `rgba(78,224,156,${0.4+intensity*0.4})`;
+    ctx.lineWidth = 1.4;
+    for(let k=0;k<=9;k+=2){
+      const r = 20 + (9-k)*4 + (k===kp?6:0);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, Math.PI, Math.PI*1.5);
+      ctx.stroke();
+    }
+    // pole marker
+    ctx.fillStyle = `rgba(78,224,156,${0.7+intensity*0.3})`;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 3, 0, Math.PI*2);
+    ctx.fill();
+    ctx.font='500 10px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#9CA8BC';
+    ctx.textAlign='left';
+    ctx.fillText('Magnetic pole', cx+8, cy+2);
+    ctx.fillText('Auroral oval (schematic)', cx-90, cy-90);
+    ctx.restore();
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // wire Kp slider
+  const slider = document.getElementById('s5Kp');
+  const kpVal = document.getElementById('s5KpVal');
+  const latEl = document.getElementById('s5Lat');
+  const intEl = document.getElementById('s5Int');
+  function updateKp(v){
+    kp = v;
+    kpVal.textContent = v;
+    const lat = Math.max(30, 66 - 2*v);
+    latEl.textContent = lat + '°';
+    let label = 'Quiet';
+    if(v>=8) label='Severe';
+    else if(v>=6) label='Strong';
+    else if(v>=4) label='Active';
+    intEl.textContent = label;
+  }
+  if(slider && !slider._wired){
+    slider._wired=true;
+    const stop = (e)=>e.stopPropagation();
+    slider.addEventListener('pointerdown', stop);
+    slider.addEventListener('mousedown', stop);
+    slider.addEventListener('click', stop);
+    slider.addEventListener('input',(e)=>{
+      e.stopPropagation();
+      updateKp(parseInt(e.target.value,10));
+    });
+  }
+  updateKp(parseInt(slider.value,10));
+};
+window.slideInits[4] = function(){
+  if(initializedSlides.has(4)) return;
+  initializedSlides.add(4);
+  const host = document.getElementById('qLeapStage4');
+  if(!host) return;
+  host.innerHTML = '';
+
+  // canvas covering whole stage
+  const canvas = document.createElement('canvas');
+  const W=1280, H=720, DPR=Math.min(devicePixelRatio||1,1.5);
+  canvas.width=W*DPR; canvas.height=H*DPR;
+  canvas.style.cssText=`position:absolute;inset:0;width:100%;height:100%;display:block`;
+  host.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+
+  // atmospheric column: vertical, x range roughly 25%..54% (of 1280 = 320..690)
+  // altitude 40..400 km, mapped to y 620..180 (top = high altitude)
+  const colX0 = 330, colX1 = 620;
+  const altTop = 400, altBot = 60;
+  const yTop = 180, yBot = 620;
+  function altToY(a){ return yTop + (altTop-a)/(altTop-altBot)*(yBot-yTop); }
+
+  // emission bands: species, altitude range, color, wavelength
+  const bands = [
+    { id:'N2',  name:'Molecular Nitrogen (N<sub>2</sub>)', w:'427.8 nm', alt:[90,110], color:'#B47CFF', cRGB:[180,124,255], note:'Violet-pink · energetic particles · lower aurora edge', intensity:0.55 },
+    { id:'O2g', name:'Atomic Oxygen (O)',                 w:'557.7 nm', alt:[100,180], color:'#4EE09C', cRGB:[78,224,156], note:'Fast electron impact · prompt green line', intensity:1.0 },
+    { id:'O2r', name:'Atomic Oxygen (O)',                 w:'630.0 nm', alt:[200,320], color:'#FF5A3C', cRGB:[255,90,60],  note:'Forbidden transition · dim red crown', intensity:0.75 },
+    { id:'N2+', name:'Molecular Nitrogen Ion (N<sub>2</sub><sup>+</sup>)', w:'670 nm', alt:[90,130], color:'#FF6FB5', cRGB:[255,111,181], note:'Red-pink · rare, intense storms', intensity:0.4 }
+  ];
+
+  let selected = 'O2g';
+
+  // electron cascade beams (visualized as vertical luminous streaks coming from above)
+  const beams = [];
+  for(let i=0;i<80;i++){
+    beams.push({
+      x: colX0 + Math.random()*(colX1-colX0),
+      y: yTop - 20 - Math.random()*40,
+      vy: 120 + Math.random()*80,
+      len: 30 + Math.random()*60,
+      hue: Math.random()<0.7 ? 'green':'gold',
+      life: Math.random()*2
+    });
+  }
+
+  // rising glow particles near active band
+  const glows = [];
+  for(let i=0;i<160;i++){
+    glows.push({
+      x: colX0 + Math.random()*(colX1-colX0),
+      alt: altBot + Math.random()*(altTop-altBot),
+      vy: 5 + Math.random()*10,
+      life: Math.random()*3,
+      maxLife: 2 + Math.random()*2,
+      band: bands[Math.floor(Math.random()*bands.length)].id
+    });
+  }
+
+  let t=0, last=performance.now();
+  function frame(now){
+    if(!host.closest(".slide").classList.contains("active")){ last=now; requestAnimationFrame(frame); return; }
+    const dt = Math.min(0.05,(now-last)/1000); last=now;
+    t += dt;
+    ctx.clearRect(0,0,W,H);
+
+    // ---- 1) atmospheric column background: very subtle radial vignette, no hard rect ----
+    const grad = ctx.createRadialGradient((colX0+colX1)/2, (yTop+yBot)/2, 20, (colX0+colX1)/2, (yTop+yBot)/2, (colX1-colX0)*0.7);
+    grad.addColorStop(0, 'rgba(24,34,66,0.32)');
+    grad.addColorStop(0.6, 'rgba(14,20,42,0.14)');
+    grad.addColorStop(1, 'rgba(7,10,18,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(colX0-80, yTop-40, (colX1-colX0)+160, yBot-yTop+80);
+
+    // ---- 2) draw emission bands (soft glowing horizontal strata) ----
+    for(const b of bands){
+      const y1 = altToY(b.alt[1]);
+      const y2 = altToY(b.alt[0]);
+      const isSel = (b.id===selected);
+      const boost = isSel ? 1.4 : 0.55;
+      // soft radial-ish glow across the column
+      const gg = ctx.createLinearGradient(0, y1, 0, y2);
+      const [r,g,bl] = b.cRGB;
+      gg.addColorStop(0, `rgba(${r},${g},${bl},0)`);
+      gg.addColorStop(0.5, `rgba(${r},${g},${bl},${0.42*b.intensity*boost})`);
+      gg.addColorStop(1, `rgba(${r},${g},${bl},0)`);
+      ctx.fillStyle = gg;
+      ctx.fillRect(colX0-30, y1, (colX1-colX0)+60, y2-y1);
+
+      // band label on right side of column
+      ctx.save();
+      ctx.font = '500 12px "JetBrains Mono", monospace';
+      ctx.fillStyle = isSel ? `rgba(${r},${g},${bl},1.0)` : `rgba(${r},${g},${bl},0.55)`;
+      ctx.textAlign = 'left';
+      ctx.fillText(b.w, colX1+18, (y1+y2)/2 + 4);
+      ctx.restore();
+    }
+
+    // ---- 3) altitude axis (left of column) ----
+    ctx.save();
+    ctx.strokeStyle = 'rgba(156,168,188,0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(colX0-46, yTop-10);
+    ctx.lineTo(colX0-46, yBot+10);
+    ctx.stroke();
+    ctx.font = '500 11px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#9CA8BC';
+    ctx.textAlign = 'right';
+    for(const a of [400, 300, 200, 150, 100, 80]){
+      const y = altToY(a);
+      ctx.beginPath();
+      ctx.moveTo(colX0-50, y);
+      ctx.lineTo(colX0-42, y);
+      ctx.stroke();
+      ctx.fillText(a+' km', colX0-56, y+4);
+    }
+    // axis title
+    ctx.save();
+    ctx.translate(colX0-108, (yTop+yBot)/2);
+    ctx.rotate(-Math.PI/2);
+    ctx.textAlign='center';
+    ctx.fillStyle='#9CA8BC';
+    ctx.font='500 11px "JetBrains Mono", monospace';
+    ctx.fillText('ALTITUDE', 0, 0);
+    ctx.restore();
+    ctx.restore();
+
+    // ---- 4) electron cascade beams from space ----
+    for(const b of beams){
+      b.y += b.vy*dt;
+      b.life += dt;
+      if(b.y > yBot+40){ b.y = yTop-30-Math.random()*40; b.life=0; b.x = colX0 + Math.random()*(colX1-colX0); }
+      const grd = ctx.createLinearGradient(b.x, b.y-b.len, b.x, b.y);
+      const c = b.hue==='green' ? '78,224,156' : '255,180,90';
+      grd.addColorStop(0, `rgba(${c},0)`);
+      grd.addColorStop(1, `rgba(${c},0.7)`);
+      ctx.strokeStyle = grd;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y-b.len);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+
+    // ---- 5) rising glow particles in selected band ----
+    const sel = bands.find(b=>b.id===selected);
+    for(const p of glows){
+      // assign particle to selected band when spawning
+      p.life += dt;
+      p.alt += p.vy*dt*3;
+      // respawn if out of band or expired
+      const inSel = (p.alt >= sel.alt[0] && p.alt <= sel.alt[1]);
+      if(p.life > p.maxLife || p.alt > altTop){
+        p.life = 0;
+        p.maxLife = 1.5 + Math.random()*2;
+        p.x = colX0 + Math.random()*(colX1-colX0);
+        p.alt = sel.alt[0] + Math.random()*(sel.alt[1]-sel.alt[0]);
+        p.vy = 8 + Math.random()*15;
+        p.band = sel.id;
+      }
+      const y = altToY(p.alt);
+      const [r,g,bl] = sel.cRGB;
+      const alpha = Math.max(0, 0.9 - p.life/p.maxLife);
+      const rr = 1.5 + (p.life/p.maxLife)*3;
+      // radial glow
+      const grd = ctx.createRadialGradient(p.x,y,0,p.x,y,rr*4);
+      grd.addColorStop(0, `rgba(${r},${g},${bl},${alpha})`);
+      grd.addColorStop(0.4, `rgba(${r},${g},${bl},${alpha*0.4})`);
+      grd.addColorStop(1, `rgba(${r},${g},${bl},0)`);
+      ctx.fillStyle = grd;
+      ctx.fillRect(p.x-rr*4, y-rr*4, rr*8, rr*8);
+    }
+
+    // ---- 6) spectrum strip on the right ----
+    // vertical spectrum bar showing visible light with markers at selected wavelength
+    const specX = 890, specY0 = 100, specY1 = 620;
+    // rainbow gradient: violet top -> red bottom (wavelength 380 -> 780 nm)
+    const sg = ctx.createLinearGradient(0, specY0, 0, specY1);
+    sg.addColorStop(0.00,'#6B46C1');
+    sg.addColorStop(0.15,'#3B82F6');
+    sg.addColorStop(0.35,'#22D3EE');
+    sg.addColorStop(0.55,'#4EE09C');
+    sg.addColorStop(0.70,'#FDE047');
+    sg.addColorStop(0.85,'#F97316');
+    sg.addColorStop(1.00,'#EF4444');
+    ctx.fillStyle = sg;
+    ctx.fillRect(specX, specY0, 26, specY1-specY0);
+    // glow around spectrum
+    ctx.save();
+    ctx.shadowColor = sg;
+    ctx.restore();
+
+    // spectrum label
+    ctx.font='500 10px "JetBrains Mono", monospace';
+    ctx.fillStyle='#9CA8BC';
+    ctx.textAlign='right';
+    ctx.fillText('380 nm', specX-8, specY0+8);
+    ctx.fillText('780 nm', specX-8, specY1);
+    ctx.textAlign='left';
+    ctx.fillText('VISIBLE SPECTRUM', specX, specY0-12);
+
+    // markers for each band's wavelength
+    function wlToY(nm){ return specY0 + (nm-380)/(780-380)*(specY1-specY0); }
+    for(const b of bands){
+      const nm = parseFloat(b.w);
+      const y = wlToY(nm);
+      const isSel = b.id===selected;
+      const [r,g,bl] = b.cRGB;
+      ctx.strokeStyle = isSel ? `rgba(${r},${g},${bl},1.0)` : `rgba(${r},${g},${bl},0.4)`;
+      ctx.lineWidth = isSel ? 2.2 : 1.2;
+      ctx.beginPath();
+      ctx.moveTo(specX-6, y);
+      ctx.lineTo(specX+ (isSel?80:40), y);
+      ctx.stroke();
+      if(isSel){
+        // bright dot
+        ctx.fillStyle = `rgba(${r},${g},${bl},1.0)`;
+        ctx.beginPath();
+        ctx.arc(specX+76, y, 4, 0, Math.PI*2);
+        ctx.fill();
+      }
+    }
+
+    // ---- 7) connect selected band to spectrum with a leader line ----
+    const selY = (altToY(sel.alt[0]) + altToY(sel.alt[1]))/2;
+    const specY = wlToY(parseFloat(sel.w));
+    const [sr,sg2,sb] = sel.cRGB;
+    ctx.strokeStyle = `rgba(${sr},${sg2},${sb},0.6)`;
+    ctx.setLineDash([3,4]);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(colX1+12, selY);
+    ctx.bezierCurveTo(colX1+120, selY, specX-180, specY, specX-6, specY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // wire species buttons
+  function updateReadout(id){
+    const b = bands.find(x=>x.id===id);
+    document.getElementById('s4Species').innerHTML = b.name;
+    document.getElementById('s4Lambda').textContent = b.w;
+    document.getElementById('s4Alt').textContent = `~${b.alt[0]}–${b.alt[1]} km`;
+    document.getElementById('s4Note').textContent = b.note;
+    selected = id;
+  }
+  const map = {s4O2g:'O2g', s4O2r:'O2r', s4N2:'N2'};
+  for(const [bid,bid2] of Object.entries(map)){
+    const el = document.getElementById(bid);
+    if(el && !el._wired){
+      el._wired=true;
+      el.addEventListener('click',(e)=>{
+        e.stopPropagation();
+        ['s4O2g','s4O2r','s4N2'].forEach(x=>document.getElementById(x).classList.remove('active'));
+        el.classList.add('active');
+        updateReadout(bid2);
+      });
+    }
+  }
+  updateReadout('O2g');
+};
+window.slideInits[3] = function(){
+  if(initializedSlides.has(3)) return;
+  initializedSlides.add(3);
+  const host = document.getElementById('magStage3');
+  if(!host) return;
+  // clear previous
+  host.innerHTML = '';
+
+  const canvas = document.createElement('canvas');
+  canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block';
+  host.appendChild(canvas);
+
+  const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1, 1.5));
+  renderer.setSize(1280, 720, false);
+  renderer.setClearColor(0x000000, 0);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(38, 1280/720, 0.1, 4000);
+  camera.position.set(0, 0, 500);
+
+  // We'll do a 2D-ish scene viewed from +Z
+  // Earth centered around (0,0,0), solar wind comes from left (-X)
+  // Position earth slightly right of canvas center
+  const earthGroup = new THREE.Group();
+  earthGroup.position.set(120, 0, 0);
+  scene.add(earthGroup);
+
+  const R_earth = 32;
+
+  // Earth body: blue-green sphere with atmospheric glow
+  const earthGeom = new THREE.SphereGeometry(R_earth, 64, 48);
+  const earthMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(0x1a4a7a),
+    transparent:true,
+    opacity:1.0
+  });
+  const earth = new THREE.Mesh(earthGeom, earthMat);
+  earthGroup.add(earth);
+
+  // atmospheric rim (sprite glow)
+  const atmoTex = window.SolarKit.makeGlowTex(256,[
+    [0.0,'rgba(120,180,255,0.0)'],
+    [0.45,'rgba(120,180,255,0.0)'],
+    [0.58,'rgba(140,200,255,0.45)'],
+    [0.72,'rgba(80,140,220,0.15)'],
+    [1.0,'rgba(0,0,0,0.0)']
+  ]);
+  const atmo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map:atmoTex, blending:THREE.AdditiveBlending, depthWrite:false, depthTest:false, transparent:true
+  }));
+  atmo.scale.set(R_earth*3.0, R_earth*3.0, 1);
+  atmo.renderOrder = 3;
+  earthGroup.add(atmo);
+
+  // Aurora ovals (two rings on the poles, glowing green)
+  const auroraTex = window.SolarKit.makeGlowTex(256,[
+    [0.0,'rgba(78,224,156,1.0)'],
+    [0.35,'rgba(78,224,156,0.6)'],
+    [0.7,'rgba(78,224,156,0.15)'],
+    [1.0,'rgba(0,0,0,0)']
+  ]);
+  const auroraN = new THREE.Sprite(new THREE.SpriteMaterial({
+    map:auroraTex, blending:THREE.AdditiveBlending, depthWrite:false, depthTest:false, transparent:true, opacity:0.55
+  }));
+  auroraN.scale.set(R_earth*1.1, R_earth*0.55, 1);
+  auroraN.position.set(0, R_earth*0.85, R_earth*0.05);
+  auroraN.renderOrder = 4;
+  earthGroup.add(auroraN);
+  const auroraS = auroraN.clone();
+  auroraS.position.set(0, -R_earth*0.85, R_earth*0.05);
+  earthGroup.add(auroraS);
+
+  // ---------- Dipole field lines (visible as glowing curves) ----------
+  const fieldLines = [];
+  const flCount = 9;
+  for(let i=0;i<flCount;i++){
+    // latitude bands from equator to pole
+    const lat = (i/(flCount-1))*Math.PI*0.48 + 0.05; // 0.05..~0.53pi
+    // dipole field line: r = L * cos^2(theta) where theta from magnetic equator
+    // We'll draw it in the XZ plane (east-west) and YZ plane (north-south) — pick XZ
+    const pts = [];
+    const L = R_earth * (1.0 + i*0.35);
+    const N = 80;
+    // right side (dayside compressed)
+    for(let j=0;j<=N;j++){
+      const t = j/N; // 0..1 maps to theta from -pi/2 to +pi/2
+      const theta = -Math.PI/2 + t*Math.PI;
+      const r = L * Math.cos(lat - theta) ** 2;
+      // dipole in 2D (xz plane viewed from +y): x = r*sin(theta_from_pole), z = r*cos(theta_from_pole)
+      // but we want to view from +Z, so we plot in XY plane with y as magnetic axis
+      const y = r * Math.cos(lat);  // magnetic latitude angle
+      const x = r * Math.sin(lat) * (Math.cos(theta) * 0 + 1); // always on +x side
+      // Actually simpler: draw dipole curve r = L cos^2(lam) in polar around magnetic pole
+      // We parameterize by magnetic latitude lam from -90 to +90
+      pts.push(new THREE.Vector3(0,0,0)); // placeholder
+    }
+    // Better: parameterize by lambda (magnetic latitude) from -85 to +85
+    const pts2 = [];
+    for(let j=0;j<=60;j++){
+      const lam = -1.45 + (j/60)*2.9; // radians
+      const r = L * Math.cos(lam)**2;
+      // right side (sunward, -x in our coord since wind comes from -x)
+      // we'll draw field lines in the XY plane (viewed from +Z)
+      // x = r * sin(lam) * (side), y = r * cos(lam)
+      // wait — dipole: y is magnetic axis. Points along field line at magnetic latitude lam:
+      //   radial distance from center = L cos^2(lam)
+      //   y = r * sin(lam) (height along dipole axis)
+      //   x = r * cos(lam) (distance from axis)
+      const y = r * Math.sin(lam);
+      const x = r * Math.cos(lam);
+      pts2.push(new THREE.Vector3(x, y, 0));
+    }
+    // right half (dusk side) and left half (dawn side, compressed dayside for left, elongated nightside for right)
+    // In our scene: solar wind comes from LEFT (-X). So dayside = LEFT = compressed.
+    // Nightside = RIGHT = elongated (magnetotail).
+    const curveR = new THREE.CatmullRomCurve3(pts2);
+    const curveL = new THREE.CatmullRomCurve3(pts2.map(p => new THREE.Vector3(p.x * (0.55 - i*0.02), p.y, 0))); // compressed dayside
+    const curveT = new THREE.CatmullRomCurve3(pts2.map(p => new THREE.Vector3(p.x * (1.6 + i*0.15), p.y*0.85, 0))); // stretched tail
+
+    function makeFL(curve, color, opacity){
+      const tg = new THREE.TubeGeometry(curve, 60, 0.5, 6, false);
+      const m = new THREE.MeshBasicMaterial({
+        color, transparent:true, opacity, blending:THREE.AdditiveBlending, depthWrite:false
+      });
+      const mesh = new THREE.Mesh(tg, m);
+      earthGroup.add(mesh);
+      return {mesh, mat:m};
+    }
+    fieldLines.push(makeFL(curveR, new THREE.Color(0x8fb8ff), 0.32));
+    fieldLines.push(makeFL(curveL, new THREE.Color(0x8fb8ff), 0.28));
+    fieldLines.push(makeFL(curveT, new THREE.Color(0x6a8fd0), 0.22));
+  }
+
+  // ---------- Bow shock (arc in front of magnetosphere on sunward side) ----------
+  const bsPts = [];
+  for(let j=0;j<=60;j++){
+    const t = j/60; // 0..1
+    const ang = -Math.PI*0.55 + t*Math.PI*1.1; // -99deg to +99deg
+    const r = R_earth * (3.0 + Math.cos(ang)*0.4);
+    bsPts.push(new THREE.Vector3(Math.cos(ang)*r, Math.sin(ang)*r, 0));
+  }
+  const bsCurve = new THREE.CatmullRomCurve3(bsPts);
+  const bsGeom = new THREE.TubeGeometry(bsCurve, 80, 0.9, 8, false);
+  const bsMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(0xffb060),
+    transparent:true, opacity:0.55,
+    blending:THREE.AdditiveBlending, depthWrite:false
+  });
+  const bsMesh = new THREE.Mesh(bsGeom, bsMat);
+  earthGroup.add(bsMesh);
+
+  // Magnetopause (inner boundary)
+  const mpPts = [];
+  for(let j=0;j<=60;j++){
+    const t = j/60;
+    const ang = -Math.PI*0.55 + t*Math.PI*1.1;
+    const r = R_earth * (2.3 + Math.cos(ang)*0.2);
+    mpPts.push(new THREE.Vector3(Math.cos(ang)*r, Math.sin(ang)*r, 0));
+  }
+  const mpCurve = new THREE.CatmullRomCurve3(mpPts);
+  const mpGeom = new THREE.TubeGeometry(mpCurve, 80, 0.5, 6, false);
+  const mpMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(0x6fa8ff),
+    transparent:true, opacity:0.4,
+    blending:THREE.AdditiveBlending, depthWrite:false
+  });
+  const mpMesh = new THREE.Mesh(mpGeom, mpMat);
+  earthGroup.add(mpMesh);
+
+  // ---------- Solar wind particles (stream from left) ----------
+  const windCount = 2200;
+  const windGeom = new THREE.BufferGeometry();
+  const wpos = new Float32Array(windCount*3);
+  const wcol = new Float32Array(windCount*3);
+  const wsize = new Float32Array(windCount);
+  const wstate = [];
+  for(let i=0;i<windCount;i++){
+    wstate.push({
+      x: -600 + Math.random()*700, // start off left
+      y: (Math.random()-0.5)*320,
+      z: (Math.random()-0.5)*60,
+      spd: 140 + Math.random()*80,
+      active: true
+    });
+    wcol[i*3]   = 1.0;
+    wcol[i*3+1] = 0.78 + Math.random()*0.15;
+    wcol[i*3+2] = 0.42 + Math.random()*0.20;
+    wsize[i] = 1.6 + Math.random()*2.4;
+  }
+  windGeom.setAttribute('position', new THREE.BufferAttribute(wpos,3));
+  windGeom.setAttribute('color',    new THREE.BufferAttribute(wcol,3));
+  windGeom.setAttribute('psize',    new THREE.BufferAttribute(wsize,1));
+  const windTex = window.SolarKit.makePhotonTex();
+  const windMat = new THREE.ShaderMaterial({
+    uniforms:{ uTex:{value:windTex}, uOpacity:{value:0.85} },
+    vertexShader:`
+      attribute float psize;
+      varying vec3 vColor;
+      void main(){
+        vColor = color;
+        vec4 mv = modelViewMatrix * vec4(position,1.0);
+        gl_PointSize = psize * (300.0 / -mv.z);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader:`
+      uniform sampler2D uTex;
+      uniform float uOpacity;
+      varying vec3 vColor;
+      void main(){
+        vec4 t = texture2D(uTex, gl_PointCoord);
+        gl_FragColor = vec4(vColor * t.rgb * 1.4, t.a * uOpacity);
+      }
+    `,
+    transparent:true, depthWrite:false, depthTest:false,
+    blending:THREE.AdditiveBlending, vertexColors:true
+  });
+  const wind = new THREE.Points(windGeom, windMat);
+  wind.renderOrder = 6;
+  earthGroup.add(wind);
+
+  // ---------- Auroral injection particles (down polar cusps) ----------
+  const injCount = 700;
+  const injGeom = new THREE.BufferGeometry();
+  const ipos = new Float32Array(injCount*3);
+  const icol = new Float32Array(injCount*3);
+  const isize = new Float32Array(injCount);
+  const istate = [];
+  for(let i=0;i<injCount;i++){
+    const isNorth = Math.random()<0.5;
+    istate.push({
+      pole: isNorth?1:-1,
+      life: Math.random()*2,
+      maxLife: 1.5+Math.random()*1.5,
+      spread: 0.6+Math.random()*0.6,
+      phase: Math.random()*Math.PI*2
+    });
+    // emerald / green with some violet-pink
+    const k = Math.random();
+    if(k<0.75){ icol[i*3]=0.30; icol[i*3+1]=0.88; icol[i*3+2]=0.60; }
+    else { icol[i*3]=0.75; icol[i*3+1]=0.45; icol[i*3+2]=0.85; }
+    isize[i] = 2.4 + Math.random()*2.8;
+  }
+  injGeom.setAttribute('position', new THREE.BufferAttribute(ipos,3));
+  injGeom.setAttribute('color',    new THREE.BufferAttribute(icol,3));
+  injGeom.setAttribute('psize',    new THREE.BufferAttribute(isize,1));
+  const injMat = new THREE.ShaderMaterial({
+    uniforms:{ uTex:{value:windTex}, uOpacity:{value:0.95} },
+    vertexShader:`
+      attribute float psize;
+      varying vec3 vColor;
+      void main(){
+        vColor = color;
+        vec4 mv = modelViewMatrix * vec4(position,1.0);
+        gl_PointSize = psize * (300.0 / -mv.z);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader:`
+      uniform sampler2D uTex;
+      uniform float uOpacity;
+      varying vec3 vColor;
+      void main(){
+        vec4 t = texture2D(uTex, gl_PointCoord);
+        gl_FragColor = vec4(vColor * t.rgb * 1.7, t.a * uOpacity);
+      }
+    `,
+    transparent:true, depthWrite:false, depthTest:false,
+    blending:THREE.AdditiveBlending, vertexColors:true
+  });
+  const inj = new THREE.Points(injGeom, injMat);
+  inj.renderOrder = 7;
+  earthGroup.add(inj);
+
+  // IMF state: southward = strong injection, northward = weak
+  let southward = true;
+  let injectionLevel = 1.0;
+  let injTarget = 1.0;
+
+  // animation
+  let running = true;
+  let last = performance.now();
+  function tick(now){
+    if(!host.closest(".slide").classList.contains("active")){ last=now; requestAnimationFrame(tick); return; }
+    if(!running) return;
+    const dt = Math.min(0.05, (now-last)/1000); last = now;
+
+    // solar wind
+    for(let i=0;i<windCount;i++){
+      const s = wstate[i];
+      s.x += s.spd * dt;
+      // deflect around magnetopause: if within bow shock region and close to axis, bounce / deflect
+      // compute distance to earth center
+      const dx = s.x, dy = s.y;
+      const dist = Math.sqrt(dx*dx + dy*dy);
+      // magnetopause nose at x=-2.3*R_earth = -74 (in earthGroup local); bow shock at -3*R = -96
+      if(s.x < -R_earth*2.8 && dist < R_earth*3.0){
+        // deflect: push y away from axis
+        s.y += Math.sign(s.y||0.01) * 90 * dt;
+        s.x += 30*dt; // slow down
+      }
+      if(s.x > 300){
+        // respawn
+        s.x = -380 - Math.random()*80;
+        s.y = (Math.random()-0.5)*320;
+        s.z = (Math.random()-0.5)*60;
+        s.spd = 140 + Math.random()*80;
+      }
+      wpos[i*3]   = s.x;
+      wpos[i*3+1] = s.y;
+      wpos[i*3+2] = s.z;
+    }
+    windGeom.attributes.position.needsUpdate = true;
+
+    // injection level ease
+    injectionLevel += (injTarget - injectionLevel)*Math.min(1, dt*2.0);
+    // aurora ovals opacity scales with injection
+    auroraN.material.opacity = 0.30 + injectionLevel*0.55;
+    auroraS.material.opacity = 0.30 + injectionLevel*0.55;
+
+    // injection particles: flow from magnetopause top/bottom down to poles
+    for(let i=0;i<injCount;i++){
+      const s = istate[i];
+      s.life += dt * (0.5 + injectionLevel*1.5);
+      if(s.life > s.maxLife){
+        s.life = 0;
+        s.phase = Math.random()*Math.PI*2;
+      }
+      const t = s.life / s.maxLife;
+      // start near magnetopause top/bottom (x=-R_earth*2.0, y=±R_earth*2.0), end near pole (0, ±R_earth*0.85)
+      const startX = -R_earth*2.2, endX = 0;
+      const startY = s.pole * R_earth*2.0, endY = s.pole * R_earth*0.88;
+      const x = startX + (endX-startX)*t + Math.cos(s.phase + t*8)*s.spread*8*(1-t);
+      const y = startY + (endY-startY)*t + Math.sin(s.phase + t*8)*s.spread*4*(1-t);
+      const alpha = injectionLevel * (1 - t*0.6);
+      ipos[i*3]   = x;
+      ipos[i*3+1] = y;
+      ipos[i*3+2] = Math.sin(s.phase+t*6)*4;
+      // color brightness via... we can't per-particle alpha easily; just position
+      // fade by moving particles offscreen when inactive
+      if(injectionLevel < 0.15){
+        ipos[i*3+1] = 10000; // hide
+      }
+    }
+    injGeom.attributes.position.needsUpdate = true;
+
+    renderer.render(scene, camera);
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  // wire buttons
+  const btnN = document.getElementById('s3North');
+  const btnS = document.getElementById('s3South');
+  if(btnN && !btnN._wired){
+    btnN._wired=true;
+    btnN.addEventListener('click',(e)=>{
+      e.stopPropagation();
+      southward=false; injTarget=0.15;
+      btnN.classList.add('active'); btnS.classList.remove('active');
+    });
+  }
+  if(btnS && !btnS._wired){
+    btnS._wired=true;
+    btnS.addEventListener('click',(e)=>{
+      e.stopPropagation();
+      southward=true; injTarget=1.0;
+      btnS.classList.add('active'); btnN.classList.remove('active');
+    });
+  }
+};
+let s2Sun = null;
+let s2CME = null;
+window.slideInits[2] = function(){
+  if(initializedSlides.has(2)) return;
+  initializedSlides.add(2);
+  if(s2Sun){ try{ s2Sun.destroy(); }catch(e){} s2Sun=null; }
+  const host = document.getElementById('sunStage2');
+  if(!host || !window.SolarKit) return;
+  // smaller sun, shifted toward center-left
+  s2Sun = window.SolarKit.buildSun(host, {
+    cx:0.54, cy:0.54, R:100, visualDiam:0.44
+  });
+
+  // ---- CME plasma torrent (added on top of sun group) ----
+  const { sunGroup, scene, camera, renderer, R } = s2Sun;
+  const cmeGroup = new THREE.Group();
+  sunGroup.add(cmeGroup);
+
+  // CME target direction: from sun toward upper-right of canvas (94%, 22%)
+  // sun is at (0.54, 0.54), target (0.94, 0.22). In world coords relative to sun:
+  // we need halfH, halfW from s2Sun
+  const halfH = s2Sun.halfH, halfW = s2Sun.halfW;
+  const targetX = ((0.94 - 0.54) * 2) * halfW;
+  const targetY = -((0.22 - 0.54) * 2) * halfH;
+  const cmeDir = new THREE.Vector3(targetX, targetY, 0).normalize();
+
+  // CME particle count
+  const cmeCount = 2400;
+  const cmeGeom = new THREE.BufferGeometry();
+  const cpos = new Float32Array(cmeCount*3);
+  const ccol = new Float32Array(cmeCount*3);
+  const csize = new Float32Array(cmeCount);
+  const cstate = [];
+  const cmeTex = window.SolarKit.makePhotonTex();
+  // start positions: cluster on sun surface, biased toward cmeDir hemisphere
+  for(let i=0;i<cmeCount;i++){
+    // random direction near cmeDir (cone)
+    const cone = 0.55;
+    // build orthonormal basis around cmeDir
+    const ax = Math.abs(cmeDir.y) < 0.9 ? new THREE.Vector3(0,1,0) : new THREE.Vector3(1,0,0);
+    const t1 = new THREE.Vector3().crossVectors(cmeDir, ax).normalize();
+    const t2 = new THREE.Vector3().crossVectors(cmeDir, t1).normalize();
+    const theta = Math.random()*Math.PI*2;
+    const phi = Math.acos(1 - Math.random()*(1-Math.cos(cone)));
+    const dir = cmeDir.clone()
+      .multiplyScalar(Math.cos(phi))
+      .add(t1.clone().multiplyScalar(Math.sin(phi)*Math.cos(theta)))
+      .add(t2.clone().multiplyScalar(Math.sin(phi)*Math.sin(theta)))
+      .normalize();
+    // color: white-hot core -> orange plume
+    const t = Math.random();
+    let cr,cg,cb;
+    if(t<0.3){ cr=1.0; cg=0.98; cb=0.88; }
+    else if(t<0.7){ cr=1.0; cg=0.82; cb=0.5; }
+    else { cr=0.98; cg=0.55; cb=0.22; }
+    ccol[i*3]=cr; ccol[i*3+1]=cg; ccol[i*3+2]=cb;
+    csize[i] = 3.0 + Math.pow(Math.random(),1.5)*5.5;
+    // start just outside limb
+    cstate.push({
+      dir,
+      r: R*(1.02 + Math.random()*0.06),
+      spd: R*(1.4 + Math.random()*1.2), // units/sec — will scale with release
+      active: false,
+      cr,cg,cb,
+      jitterY: (Math.random()-0.5)*0.15
+    });
+    cpos[i*3]   = dir.x*R*0.5;
+    cpos[i*3+1] = dir.y*R*0.5;
+    cpos[i*3+2] = dir.z*R*0.5;
+  }
+  cmeGeom.setAttribute('position', new THREE.BufferAttribute(cpos,3));
+  cmeGeom.setAttribute('color',    new THREE.BufferAttribute(ccol,3));
+  cmeGeom.setAttribute('psize',    new THREE.BufferAttribute(csize,1));
+  const cmeMat = new THREE.ShaderMaterial({
+    uniforms:{ uTex:{value:cmeTex}, uOpacity:{value:0.0} },
+    vertexShader:`
+      attribute float psize;
+      varying vec3 vColor;
+      void main(){
+        vColor = color;
+        vec4 mv = modelViewMatrix * vec4(position,1.0);
+        gl_PointSize = psize * (300.0 / -mv.z);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader:`
+      uniform sampler2D uTex;
+      uniform float uOpacity;
+      varying vec3 vColor;
+      void main(){
+        vec4 t = texture2D(uTex, gl_PointCoord);
+        gl_FragColor = vec4(vColor * t.rgb * 1.7, t.a * uOpacity);
+      }
+    `,
+    transparent:true,
+    depthWrite:false,
+    depthTest:false,
+    blending: THREE.AdditiveBlending,
+    vertexColors:true
+  });
+  const cmeMesh = new THREE.Points(cmeGeom, cmeMat);
+  cmeMesh.renderOrder = 7;
+  cmeGroup.add(cmeMesh);
+
+  // also add a bright "flare flash" sprite at sun center
+  const flashTex = window.SolarKit.makeGlowTex(256,[
+    [0.0,'rgba(255,255,240,1.0)'],
+    [0.15,'rgba(255,220,150,0.85)'],
+    [0.35,'rgba(255,160,60,0.5)'],
+    [0.7,'rgba(255,100,30,0.15)'],
+    [1.0,'rgba(0,0,0,0)']
+  ]);
+  const flash = new THREE.Sprite(new THREE.SpriteMaterial({
+    map:flashTex, blending:THREE.AdditiveBlending, depthWrite:false, depthTest:false, transparent:true, opacity:0
+  }));
+  flash.scale.set(R*2.0, R*2.0, 1);
+  flash.renderOrder = 8;
+  // place flash slightly biased toward cmeDir so it lights up the active region
+  flash.position.copy(cmeDir.clone().multiplyScalar(R*0.75));
+  sunGroup.add(flash);
+
+  // --- build/release state ---
+  let cmeReleased = false;
+  let cmeT0 = 0;
+  let buildLevel = 0; // 0..1
+  let buildTarget = 0;
+  let flashAlpha = 0;
+
+  // capture the tick loop's animation: we'll piggy-back by adding our own rAF
+  let s2Running = true;
+  let s2Last = performance.now();
+  function s2Tick(now){
+    if(!host.closest(".slide").classList.contains("active")){ s2Last=now; requestAnimationFrame(s2Tick); return; }
+    if(!s2Running) return;
+    const dt = Math.min(0.05,(now-s2Last)/1000); s2Last = now;
+    // ease buildLevel toward target (visual: arches brighten)
+    buildLevel += (buildTarget - buildLevel) * Math.min(1, dt*2.5);
+    if(s2Sun.arches){
+      for(let k=0;k<s2Sun.arches.length;k++){
+        const a = s2Sun.arches[k];
+        // bias some arches to be the "twisted" ones
+        const isMain = (k<4);
+        const boost = isMain ? buildLevel*0.6 : buildLevel*0.15;
+        a.mat.opacity = 0.55 + 0.35*Math.sin(now*0.0008 + a.phase) + boost;
+        if(isMain){
+          // shift color toward white-hot as twist builds
+          const mix = buildLevel;
+          a.mat.color.copy(a.baseColor).lerp(new THREE.Color(1.0,0.98,0.88), mix*0.8);
+        }
+      }
+    }
+    // CME particle motion
+    if(cmeReleased){
+      const sinceRelease = (now - cmeT0)/1000;
+      cmeMat.uniforms.uOpacity.value = Math.min(1.0, sinceRelease*2.5);
+      for(let i=0;i<cmeCount;i++){
+        const s = cstate[i];
+        if(!s.active){
+          // stagger activation
+          if(sinceRelease > (i/cmeCount)*0.6){
+            s.active = true;
+            s.r = R*(1.02 + Math.random()*0.06);
+            s.spd = R*(1.6 + Math.random()*1.4);
+          } else {
+            continue;
+          }
+        }
+        s.r += s.spd * dt;
+        cpos[i*3]   = s.dir.x * s.r;
+        cpos[i*3+1] = s.dir.y * s.r + s.jitterY*s.r*0.05;
+        cpos[i*3+2] = s.dir.z * s.r;
+      }
+      cmeGeom.attributes.position.needsUpdate = true;
+      // flash decay
+      flashAlpha = Math.max(0, 1.0 - sinceRelease*1.2);
+      flash.material.opacity = flashAlpha;
+      // subtle continued glow
+      if(sinceRelease > 1.2){
+        flash.material.opacity = 0.0;
+      }
+    }
+    requestAnimationFrame(s2Tick);
+  }
+  requestAnimationFrame(s2Tick);
+
+  // wire buttons
+  const btnBuild = document.getElementById('s2Build');
+  const btnRel = document.getElementById('s2Release');
+  const btnReset = document.getElementById('s2Reset');
+  const cap = document.getElementById('s2SpeedCap');
+  const spdEl = document.getElementById('s2Spd');
+  if(btnBuild && !btnBuild._wired){
+    btnBuild._wired=true;
+    btnBuild.addEventListener('click',(e)=>{
+      e.stopPropagation();
+      buildTarget = 1.0;
+      btnBuild.classList.add('active');
+    });
+  }
+  if(btnRel && !btnRel._wired){
+    btnRel._wired=true;
+    btnRel.addEventListener('click',(e)=>{
+      e.stopPropagation();
+      if(buildTarget < 0.3) buildTarget = 1.0;
+      cmeReleased = true;
+      cmeT0 = performance.now();
+      flashAlpha = 1.0;
+      cap.style.opacity = '1';
+      // random-ish speed around 1850
+      const spd = 1600 + Math.floor(Math.random()*400);
+      spdEl.textContent = spd.toLocaleString();
+      btnRel.classList.add('active');
+    });
+  }
+  if(btnReset && !btnReset._wired){
+    btnReset._wired=true;
+    btnReset.addEventListener('click',(e)=>{
+      e.stopPropagation();
+      buildTarget = 0;
+      buildLevel = 0;
+      cmeReleased = false;
+      flash.material.opacity = 0;
+      cmeMat.uniforms.uOpacity.value = 0;
+      cap.style.opacity = '0';
+      btnBuild.classList.remove('active');
+      btnRel.classList.remove('active');
+      // reset arches color
+      if(s2Sun.arches){
+        for(const a of s2Sun.arches) a.mat.color.copy(a.baseColor);
+      }
+    });
+  }
+
+  s2CME = { pause:()=>{ s2Running=false; }, resume:()=>{ if(!s2Running){s2Running=true; s2Last=performance.now(); requestAnimationFrame(s2Tick);} } };
+};
+let s1Sun = null;
+window.slideInits[1] = function(){
+  if(initializedSlides.has(1)) return;
+  initializedSlides.add(1);
+  if(s1Sun){ try{ s1Sun.destroy(); }catch(e){} s1Sun=null; }
+  const host = document.getElementById('sunStage1');
+  if(!host || !window.SolarKit) return;
+  s1Sun = window.SolarKit.buildSun(host, {
+    cx:0.71, cy:0.48, R:100, visualDiam:0.60
+  });
+  // wire Pause button
+  const btn = document.getElementById('s1Pause');
+  if(btn && !btn._wired){
+    btn._wired = true;
+    btn.addEventListener('click',(e)=>{
+      e.stopPropagation();
+      if(!s1Sun) return;
+      const nowRunning = s1Sun.toggle();
+      btn.textContent = nowRunning ? 'Pause' : 'Play';
+      btn.classList.toggle('active', nowRunning);
+    });
+  }
+};
+</script>
+
+</body>
+</html>

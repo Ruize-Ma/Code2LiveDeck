@@ -1,0 +1,926 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A Touch of Cobalt, Layers of Light</title>
+<script>window.slideInits = window.slideInits || {};</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Manrope:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F2F5F7;
+  --paper:#F2F5F7;
+  --ink:#17334F;
+  --ink-2:#2A4568;
+  --accent:#315F95;
+  --accent-2:#4A7BB3;
+  --muted:#71818F;
+  --rule:rgba(23,51,79,.14);
+  --safe-x:64px;      /* 5% of 1280 */
+  --safe-r:1216px;    /* 95% */
+  --safe-y:58px;      /* 8% */
+  --safe-by:662px;    /* 92% */
+  --gap-s:12px;
+  --gap-m:24px;
+  --gap-l:48px;
+  --fs-min:16px;
+  --font-display:"Cormorant Garamond","Noto Serif SC",Georgia,serif;
+  --font-body:"Manrope","IBM Plex Sans",system-ui,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:#0b0f14;overflow:hidden;color:var(--ink);font-family:var(--font-body)}
+#bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none;background:var(--bg)}
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+.deck{position:relative;width:1280px;height:720px;overflow:hidden;background:var(--bg);box-shadow:0 30px 80px rgba(0,0,0,.55);transform-origin:center center}
+
+/* slides */
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .28s ease,filter .7s ease,transform .7s ease;filter:blur(6px);transform:translateX(24px)}
+.slide.active{opacity:1;visibility:visible;pointer-events:auto;filter:blur(0);transform:translateX(0)}
+.slide.leaving{opacity:0;filter:blur(6px);transform:translateX(-24px)}
+
+/* HUD */
+.hud{position:absolute;left:0;right:0;bottom:0;height:38px;display:flex;align-items:center;justify-content:space-between;padding:0 32px;z-index:50;pointer-events:none;color:var(--muted);font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+.hud .brand{display:flex;align-items:center;gap:10px}
+.hud .brand::before{content:"";display:inline-block;width:14px;height:1px;background:var(--muted)}
+.hud .pager{display:flex;align-items:center;gap:12px;pointer-events:auto}
+.hud .pager .num{color:var(--ink);font-weight:500}
+.hud .pager .sep{opacity:.5}
+.hud .dots{display:flex;gap:8px}
+.hud .dot{width:16px;height:1px;background:var(--rule);cursor:pointer;transition:background .3s}
+.hud .dot.on{background:var(--ink)}
+.progress{position:absolute;left:0;top:0;height:2px;background:var(--accent);width:0;transition:width .5s ease;z-index:51}
+
+/* typography utilities */
+.eyebrow{font-family:var(--font-mono);font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--muted)}
+.rule{height:1px;background:var(--rule);width:64px}
+.hero-title{font-family:var(--font-display);font-weight:500;color:var(--ink);letter-spacing:-.01em;line-height:1.02}
+.inner-title{font-family:var(--font-display);font-weight:500;color:var(--ink);font-size:34px;line-height:1.1;letter-spacing:-.005em}
+.body-copy{font-family:var(--font-body);font-weight:400;color:var(--ink-2);font-size:20px;line-height:1.5;letter-spacing:.005em}
+.caption{font-family:var(--font-mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+
+/* scrim helper */
+.scrim-left{position:absolute;top:0;bottom:0;pointer-events:none;background:linear-gradient(90deg,rgba(242,245,247,.94) 0%,rgba(242,245,247,.94) 42%,rgba(242,245,247,.7) 68%,rgba(242,245,247,0) 100%);z-index:2}
+.scrim-right{position:absolute;top:0;bottom:0;pointer-events:none;background:linear-gradient(-90deg,rgba(242,245,247,.94) 0%,rgba(242,245,247,.94) 42%,rgba(242,245,247,.7) 68%,rgba(242,245,247,0) 100%);z-index:2}
+
+/* generic reveal */
+.reveal{opacity:0;transform:translateY(14px)}
+.slide.active .reveal{animation:rev .9s cubic-bezier(.2,.7,.2,1) both}
+.slide.active .reveal.d1{animation-delay:.15s}
+.slide.active .reveal.d2{animation-delay:.32s}
+.slide.active .reveal.d3{animation-delay:.5s}
+.slide.active .reveal.d4{animation-delay:.68s}
+.slide.active .reveal.d5{animation-delay:.85s}
+@keyframes rev{to{opacity:1;transform:translateY(0)}}
+
+/* image common */
+.photo{position:absolute;object-fit:cover;filter:saturate(.94) contrast(1.02)}
+
+/* buttons & controls */
+.btn{font-family:var(--font-mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink);background:transparent;border:1px solid var(--ink);padding:9px 14px;cursor:pointer;transition:background .25s,color .25s;user-select:none}
+.btn:hover{background:var(--ink);color:var(--bg)}
+.btn.toggled{background:var(--ink);color:var(--bg)}
+
+/* keyboard hint */
+.kbd-hint{position:absolute;left:32px;bottom:38px;font-family:var(--font-mono);font-size:10px;letter-spacing:.2em;color:var(--muted);opacity:.6;pointer-events:none}
+
+/* -------- SLIDE 1 -------- */
+#s1 .hero-img{left:0;top:0;width:100%;height:100%;object-fit:contain;object-position:center}
+#s1 .scrim-l{left:0;width:44%}
+#s1 .text-block{position:absolute;left:64px;top:110px;width:360px;z-index:5}
+#s1 .hero-title{font-size:56px;margin-top:14px}
+#s1 .subtitle{font-family:var(--font-display);font-style:italic;color:var(--accent);font-size:22px;margin-top:14px;font-weight:400}
+#s1 .body-copy{margin-top:34px;max-width:340px}
+#s1 .controls{margin-top:44px;display:flex;flex-direction:column;gap:14px}
+#s1 .footnote{position:absolute;left:64px;bottom:70px;font-family:var(--font-mono);font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);z-index:5}
+#s1 .pins{position:absolute;left:0;top:0;width:100%;height:100%;z-index:4;pointer-events:none;opacity:0;transition:opacity .5s ease}
+#s1 .pins.on{opacity:1}
+#s1 .pin-label{position:absolute;font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);white-space:nowrap;display:flex;align-items:center;gap:10px}
+#s1 .pin-label .lead{position:relative;display:inline-block;width:60px;height:1px;background:var(--ink);flex-shrink:0}
+#s1 .pin-label .lead::before{content:"";position:absolute;left:-4px;top:50%;transform:translateY(-50%);width:6px;height:6px;border-radius:50%;background:var(--ink)}
+
+/* -------- SLIDE 2 -------- */
+#s2 .text-block{position:absolute;left:64px;top:80px;width:340px;z-index:5}
+#s2 .stage-area{position:absolute;left:400px;top:20px;right:20px;bottom:60px;z-index:3}
+#s2 .img-wrap{position:absolute;inset:0}
+#s2 .img-wrap img{width:100%;height:100%;object-fit:contain;object-position:center;filter:saturate(.94) contrast(1.02)}
+#s2 .caliper-svg{position:absolute;inset:0;width:100%;height:100%;z-index:4}
+#s2 .readout{position:absolute;left:64px;bottom:70px;width:340px;z-index:5;font-family:var(--font-mono)}
+#s2 .readout .row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--rule);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+#s2 .readout .row .val{color:var(--ink);font-weight:500;font-size:14px;letter-spacing:.05em}
+#s2 .readout .ratio{margin-top:14px;padding-top:14px;border-top:1px solid var(--ink)}
+#s2 .readout .ratio .val{font-size:20px;color:var(--accent)}
+
+/* -------- SLIDE 3 -------- */
+#s3 .text-block{position:absolute;left:64px;top:80px;width:340px;z-index:5}
+#s3 .layer-list{margin-top:28px;display:flex;flex-direction:column;gap:14px}
+#s3 .layer{border:1px solid var(--rule);padding:14px 16px;cursor:pointer;transition:background .3s,border-color .3s;background:rgba(255,255,255,.35)}
+#s3 .layer.active{border-color:var(--ink);background:rgba(255,255,255,.7)}
+#s3 .layer .lname{font-family:var(--font-display);font-size:20px;color:var(--ink);font-weight:500}
+#s3 .layer .ldesc{font-family:var(--font-mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+#s3 .layer-num{font-family:var(--font-mono);font-size:10px;color:var(--muted);letter-spacing:.2em}
+#s3 .img-wrap{position:absolute;left:380px;top:60px;right:32px;bottom:180px;z-index:2;overflow:hidden}
+#s3 .img-wrap img{width:100%;height:100%;object-fit:cover;filter:saturate(.94)}
+#s3 .schematic{position:absolute;right:36px;bottom:60px;width:460px;height:170px;z-index:6}
+#s3 .scrim-r3{right:0;width:20%}
+
+/* -------- SLIDE 4 -------- */
+#s4 .img-wrap{position:absolute;left:0;top:0;width:62%;height:100%;z-index:2;overflow:hidden}
+#s4 .img-wrap img{width:100%;height:100%;object-fit:cover;object-position:70% center}
+#s4 .magnifier{position:absolute;width:220px;height:220px;border-radius:50%;border:1.5px solid var(--ink);overflow:hidden;cursor:grab;z-index:6;box-shadow:0 8px 24px rgba(23,51,79,.18);touch-action:none}
+#s4 .magnifier:active{cursor:grabbing}
+#s4 .magnifier img{width:440px;height:440px;object-fit:cover;position:absolute;top:0;left:0;pointer-events:none}
+#s4 .magnifier::after{content:"2×";position:absolute;left:12px;bottom:10px;font-family:var(--font-mono);font-size:10px;letter-spacing:.2em;color:var(--ink);background:rgba(242,245,247,.85);padding:2px 6px}
+#s4 .magnifier .cross{position:absolute;inset:0;pointer-events:none}
+#s4 .magnifier .cross::before,#s4 .magnifier .cross::after{content:"";position:absolute;background:rgba(23,51,79,.35)}
+#s4 .magnifier .cross::before{left:50%;top:35%;bottom:35%;width:1px}
+#s4 .magnifier .cross::after{top:50%;left:35%;right:35%;height:1px}
+#s4 .notes{position:absolute;right:64px;top:80px;width:290px;z-index:5}
+#s4 .anchor-toggles{margin-top:24px;display:flex;flex-direction:column;gap:10px}
+#s4 .anchor{display:flex;align-items:center;gap:10px;cursor:pointer;font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2);padding:6px 0;border-bottom:1px solid var(--rule);user-select:none}
+#s4 .anchor .swatch{width:10px;height:10px;border-radius:50%;background:var(--rule)}
+#s4 .anchor.on .swatch{background:var(--accent)}
+#s4 .anchor.on{color:var(--ink)}
+#s4 .anchor-pin{position:absolute;width:14px;height:14px;border:1.5px solid var(--ink);border-radius:50%;background:rgba(242,245,247,.5);z-index:5;pointer-events:none;opacity:0;transition:opacity .3s}
+#s4 .anchor-pin.on{opacity:1}
+#s4 .anchor-pin::after{content:"";position:absolute;inset:3px;background:var(--accent);border-radius:50%}
+#s4 .anchor-label{position:absolute;font-family:var(--font-mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink);background:rgba(242,245,247,.9);padding:3px 8px;z-index:5;pointer-events:none;opacity:0;transition:opacity .3s}
+#s4 .anchor-label.on{opacity:1}
+
+/* -------- SLIDE 5 -------- */
+#s5 .text-block{position:absolute;left:64px;top:80px;width:340px;z-index:5}
+#s5 .compare{position:absolute;left:400px;top:60px;right:32px;bottom:64px;z-index:3;overflow:hidden}
+#s5 .s5-pane{position:absolute;inset:0;overflow:hidden}
+#s5 .s5-before{clip-path:inset(0 50% 0 0)}
+#s5 .s5-after{clip-path:inset(0 0 0 50%)}
+#s5 .s5-img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.94) contrast(1.02)}
+#s5 .s5-after .s5-img{transition:filter .2s ease}
+#s5 .curtain-label{position:absolute;top:14px;font-family:var(--font-mono);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink);background:rgba(242,245,247,.9);padding:4px 8px;z-index:6}
+#s5 .curtain-divider{position:absolute;top:0;bottom:0;width:1px;background:var(--ink);z-index:5;cursor:ew-resize}
+#s5 .curtain-divider::before{content:"";position:absolute;left:-6px;top:0;bottom:0;width:13px;cursor:ew-resize}
+#s5 .slider-block{margin-top:34px}
+#s5 .slider-row{display:flex;align-items:center;gap:14px;margin-top:12px}
+#s5 .slider{flex:1;position:relative;height:24px;display:flex;align-items:center}
+#s5 .slider-track{position:relative;width:100%;height:1px;background:var(--rule)}
+#s5 .slider-fill{position:absolute;left:0;top:0;height:100%;background:var(--accent);width:50%}
+#s5 .slider-thumb{position:absolute;top:50%;width:14px;height:14px;background:var(--bg);border:1.5px solid var(--ink);border-radius:50%;transform:translate(-50%,-50%);cursor:pointer;left:50%}
+#s5 .slider-val{font-family:var(--font-mono);font-size:12px;color:var(--ink);width:44px;text-align:right;letter-spacing:.05em}
+#s5 .disclaimer{margin-top:24px;font-family:var(--font-mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);line-height:1.6;max-width:320px}
+
+/* -------- SLIDE 6 -------- */
+#s6 .img-wrap{position:absolute;left:0;top:0;width:100%;height:100%;z-index:1}
+#s6 .img-wrap img{width:100%;height:100%;object-fit:cover}
+#s6 .scrim-l6{left:0;width:40%}
+#s6 .text-block{position:absolute;left:64px;top:120px;width:400px;z-index:5}
+#s6 .closing{font-family:var(--font-display);font-style:italic;font-weight:400;color:var(--ink);font-size:36px;line-height:1.24;letter-spacing:-.005em}
+#s6 .lenses{position:absolute;left:64px;bottom:90px;width:400px;display:flex;gap:12px;z-index:5;transition:opacity .3s ease}
+#s6 .lens{flex:1;border:1px solid var(--rule);padding:12px 14px;background:rgba(255,255,255,.35);cursor:default;transition:border-color .3s,background .3s}
+#s6 .lens .ltitle{font-family:var(--font-display);font-size:18px;color:var(--ink);font-weight:500}
+#s6 .lens .ldesc{font-family:var(--font-mono);font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-top:6px;line-height:1.5}
+#s6 .lens.on{border-color:var(--ink);background:rgba(255,255,255,.7)}
+#s6 .toggle-row{position:absolute;left:64px;bottom:200px;z-index:5;display:flex;gap:8px}
+
+/* scrim utility class variant */
+.scrim-left-40{position:absolute;left:0;top:0;bottom:0;width:40%;background:linear-gradient(90deg,rgba(242,245,247,.96) 0%,rgba(242,245,247,.94) 45%,rgba(242,245,247,.6) 78%,rgba(242,245,247,0) 100%);z-index:2;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="bg-layer"></div>
+<div class="stage">
+  <div class="deck" id="deck">
+    <div class="progress" id="progress"></div>
+
+    <!-- SLIDE 1: Cover — Blue Held Inside Light -->
+    <section class="slide active" data-slide="1" id="s1">
+      <img class="photo hero-img" src="assets/porcelain.webp" alt="">
+      <div class="scrim-left scrim-l"></div>
+      <div class="text-block">
+        <div class="eyebrow reveal d1">Material Portrait · No. 01</div>
+        <h1 class="hero-title reveal d2">A Touch of<br>Cobalt,<br>Layers of Light</h1>
+        <div class="subtitle reveal d3">Porcelain, observed at three distances.</div>
+        <p class="body-copy reveal d4">Material character emerges where surface and light meet.</p>
+        <div class="controls reveal d5">
+          <button class="btn" id="s1-toggle" type="button">Show Observation Points</button>
+        </div>
+      </div>
+      <div class="pins" id="s1-pins">
+        <div class="pin-label" style="left:70%;top:26%"><span class="lead"></span>Broad shoulder</div>
+        <div class="pin-label" style="left:70%;top:50%"><span class="lead"></span>Cobalt brushwork</div>
+        <div class="pin-label" style="left:70%;top:80%"><span class="lead"></span>Foot ring</div>
+      </div>
+      <div class="scrim-r" id="s1-scrim-r" style="right:0;width:26%;opacity:0;transition:opacity .4s"></div>
+      <div class="footnote">Museum monograph · Editorial plates 1–6</div>
+    </section>
+
+    <!-- SLIDE 2: Proportions in Dialogue -->
+    <section class="slide" data-slide="2" id="s2">
+      <div class="text-block">
+        <div class="eyebrow reveal d1">Plate 02 · Measurement</div>
+        <h2 class="inner-title reveal d2" style="margin-top:14px">One Silhouette,<br>Proportions in Dialogue.</h2>
+        <div class="rule reveal d3" style="margin-top:20px"></div>
+        <p class="body-copy reveal d4" style="margin-top:22px;max-width:320px">Measure the visible form before naming its rhythm.</p>
+        <p class="body-copy reveal d5" style="margin-top:14px;max-width:320px;font-size:16px;color:var(--muted);font-family:var(--font-mono);letter-spacing:.06em;text-transform:none">Drag the height handles and width caliper to observe how the silhouette's proportions respond. All values are dimensionless image ratios.</p>
+      </div>
+
+      <div class="stage-area">
+        <div class="img-wrap">
+          <img src="assets/porcelain.webp" alt="" id="s2-img">
+        </div>
+        <svg class="caliper-svg" id="s2-svg" viewBox="0 0 900 680" preserveAspectRatio="xMidYMid meet">
+          <!-- height caliper (right side) -->
+          <line id="s2-hline" x1="820" y1="130" x2="820" y2="620" stroke="#17334F" stroke-width="1.2" stroke-dasharray="4 4"/>
+          <line x1="810" y1="130" x2="830" y2="130" stroke="#17334F" stroke-width="1.2"/>
+          <line x1="810" y1="620" x2="830" y2="620" stroke="#17334F" stroke-width="1.2"/>
+          <text x="838" y="128" font-family="IBM Plex Mono" font-size="10" fill="#71818F" letter-spacing="1">TOP</text>
+          <text x="838" y="632" font-family="IBM Plex Mono" font-size="10" fill="#71818F" letter-spacing="1">FOOT</text>
+
+          <!-- width caliper (below vase) -->
+          <line id="s2-wline" x1="380" y1="655" x2="720" y2="655" stroke="#17334F" stroke-width="1.2" stroke-dasharray="4 4"/>
+          <line x1="380" y1="645" x2="380" y2="665" stroke="#17334F" stroke-width="1.2"/>
+          <line x1="720" y1="645" x2="720" y2="665" stroke="#17334F" stroke-width="1.2"/>
+          <text x="530" y="674" font-family="IBM Plex Mono" font-size="10" fill="#71818F" letter-spacing="1" text-anchor="middle">MAX WIDTH</text>
+
+          <!-- draggable handles -->
+          <circle class="s2-handle" data-axis="y" data-end="top" cx="820" cy="130" r="7" fill="#F2F5F7" stroke="#17334F" stroke-width="1.5" style="cursor:ns-resize"/>
+          <circle class="s2-handle" data-axis="y" data-end="bot" cx="820" cy="620" r="7" fill="#F2F5F7" stroke="#17334F" stroke-width="1.5" style="cursor:ns-resize"/>
+          <circle class="s2-handle" data-axis="x" data-end="l" cx="380" cy="655" r="7" fill="#F2F5F7" stroke="#17334F" stroke-width="1.5" style="cursor:ew-resize"/>
+          <circle class="s2-handle" data-axis="x" data-end="r" cx="720" cy="655" r="7" fill="#F2F5F7" stroke="#17334F" stroke-width="1.5" style="cursor:ew-resize"/>
+        </svg>
+      </div>
+
+      <div class="readout">
+        <div class="row reveal d3"><span>Image height (unit)</span><span class="val" id="s2-r-h">490.0</span></div>
+        <div class="row reveal d4"><span>Max width (unit)</span><span class="val" id="s2-r-w">340.0</span></div>
+        <div class="row ratio reveal d5"><span>W / H ratio</span><span class="val" id="s2-r-r">0.694</span></div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: Cobalt Resting Beneath Glass -->
+    <section class="slide" data-slide="3" id="s3">
+      <div class="text-block">
+        <div class="eyebrow reveal d1">Plate 03 · Layer Diagram</div>
+        <h2 class="inner-title reveal d2" style="margin-top:14px">Cobalt Resting<br>Beneath Glass.</h2>
+        <div class="rule reveal d3" style="margin-top:20px"></div>
+        <p class="body-copy reveal d4" style="margin-top:22px;max-width:320px">A transparent coat lets buried brushwork breathe.</p>
+
+        <div class="layer-list reveal d5">
+          <div class="layer" data-layer="body">
+            <div class="layer-num">01 · Substrate</div>
+            <div class="lname">Porcelain Body</div>
+            <div class="ldesc">Vitrified kaolin · white ground</div>
+          </div>
+          <div class="layer active" data-layer="cobalt">
+            <div class="layer-num">02 · Pigment</div>
+            <div class="lname">Underglaze Cobalt</div>
+            <div class="ldesc">Brushwork · fired beneath glaze</div>
+          </div>
+          <div class="layer" data-layer="glaze">
+            <div class="layer-num">03 · Surface</div>
+            <div class="lname">Clear Glaze</div>
+            <div class="ldesc">Transparent silica coat</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="img-wrap">
+        <img src="assets/glaze_macro.webp" alt="">
+      </div>
+
+      <div class="schematic" id="s3-schematic">
+        <svg viewBox="0 0 420 170" width="100%" height="100%" style="overflow:visible">
+          <defs>
+            <linearGradient id="s3-g-glaze" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#F2F5F7" stop-opacity="0.15"/>
+              <stop offset="1" stop-color="#F2F5F7" stop-opacity="0.55"/>
+            </linearGradient>
+          </defs>
+          <!-- three thin refined slabs -->
+          <g id="s3-layer-glaze" style="transition:transform .5s cubic-bezier(.2,.7,.2,1)">
+            <rect x="20" y="30" width="380" height="10" fill="url(#s3-g-glaze)" stroke="#17334F" stroke-width="0.8"/>
+            <text x="30" y="24" font-family="IBM Plex Mono" font-size="9" fill="#17334F" letter-spacing="1">CLEAR GLAZE</text>
+          </g>
+          <g id="s3-layer-cobalt" style="transition:transform .5s cubic-bezier(.2,.7,.2,1)">
+            <rect x="20" y="55" width="380" height="18" fill="#315F95" fill-opacity="0.75" stroke="#17334F" stroke-width="0.8"/>
+            <path d="M40 62 Q80 68 120 64 T200 66 T280 62 T360 65" stroke="#17334F" stroke-width="1" fill="none" opacity="0.5"/>
+            <path d="M50 70 Q100 66 160 72 T260 70 T360 71" stroke="#F2F5F7" stroke-width="0.8" fill="none" opacity="0.4"/>
+            <text x="30" y="49" font-family="IBM Plex Mono" font-size="9" fill="#17334F" letter-spacing="1">UNDERGLAZE COBALT</text>
+          </g>
+          <g id="s3-layer-body" style="transition:transform .5s cubic-bezier(.2,.7,.2,1)">
+            <rect x="20" y="90" width="380" height="30" fill="#EDEFF1" stroke="#17334F" stroke-width="0.8"/>
+            <text x="30" y="112" font-family="IBM Plex Mono" font-size="9" fill="#17334F" letter-spacing="1">PORCELAIN BODY</text>
+          </g>
+          <!-- baseline -->
+          <line x1="20" y1="130" x2="400" y2="130" stroke="#71818F" stroke-width="0.6" stroke-dasharray="3 3"/>
+          <text x="20" y="148" font-family="IBM Plex Mono" font-size="9" fill="#71818F" letter-spacing="1">SCHEMATIC THICKNESS · MATERIAL STUDY, NOT SAME-POINT MICROSCOPY</text>
+        </svg>
+      </div>
+
+      <div class="scrim-right scrim-r3"></div>
+    </section>
+
+    <!-- SLIDE 4: Stepping Into the Brushstroke -->
+    <section class="slide" data-slide="4" id="s4">
+      <div class="img-wrap">
+        <img src="assets/glaze_macro.webp" alt="" id="s4-img">
+      </div>
+
+      <!-- draggable 2x magnifier -->
+      <div class="magnifier" id="s4-mag" style="left:340px;top:220px">
+        <img src="assets/glaze_macro.webp" alt="" id="s4-mag-img">
+        <div class="cross"></div>
+      </div>
+
+      <!-- observation anchor pins on macro (positioned as % of macro img-wrap which is 62% of 1280 = ~794px wide) -->
+      <div class="anchor-pin" data-anchor="pool" style="left:39%;top:38%"></div>
+      <div class="anchor-label" data-anchor="pool" style="left:39%;top:34%;transform:translate(-50%,-100%)">Pooling</div>
+
+      <div class="anchor-pin" data-anchor="edge" style="left:52%;top:62%"></div>
+      <div class="anchor-label" data-anchor="edge" style="left:52%;top:58%;transform:translate(-50%,-100%)">Edge feathering</div>
+
+      <div class="anchor-pin" data-anchor="luster" style="left:66%;top:26%"></div>
+      <div class="anchor-label" data-anchor="luster" style="left:66%;top:22%;transform:translate(-50%,-100%)">Glaze luster</div>
+
+      <!-- right notes panel -->
+      <div class="notes">
+        <div class="eyebrow reveal d1">Plate 04 · Macro Observation</div>
+        <h2 class="inner-title reveal d2" style="margin-top:14px;font-size:30px">Stepping Into the Brushstroke.</h2>
+        <div class="rule reveal d3" style="margin-top:16px"></div>
+        <p class="body-copy reveal d4" style="margin-top:18px;font-size:18px;line-height:1.5">Tonal variation is an observed image feature, not an elemental assay.</p>
+        <p class="reveal d5" style="margin-top:12px;font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;color:var(--muted);line-height:1.6">Drag the loupe across the surface. Toggle the anchors to mark what the eye registers first.</p>
+
+        <div class="anchor-toggles reveal d5">
+          <div class="anchor on" data-anchor="pool"><span class="swatch"></span>Pooling</div>
+          <div class="anchor on" data-anchor="edge"><span class="swatch"></span>Edge feathering</div>
+          <div class="anchor" data-anchor="luster"><span class="swatch"></span>Glaze luster</div>
+        </div>
+      </div>
+
+      <div class="scrim-right" style="right:0;top:0;bottom:0;width:36%;z-index:2"></div>
+    </section>
+
+    <!-- SLIDE 5: A Digital Color Experiment -->
+    <section class="slide" data-slide="5" id="s5">
+      <div class="text-block">
+        <div class="eyebrow reveal d1">Plate 05 · Digital Color Experiment</div>
+        <h2 class="inner-title reveal d2" style="margin-top:14px">A Digital<br>Color Experiment.</h2>
+        <div class="rule reveal d3" style="margin-top:20px"></div>
+        <p class="body-copy reveal d4" style="margin-top:22px;max-width:320px;font-size:18px;line-height:1.5">A post-hoc slider that quietly strengthens the blue channel on cobalt pixels only — the white glaze stays steady.</p>
+
+        <div class="slider-block reveal d5">
+          <div class="caption">Cobalt Saturation</div>
+          <div class="slider-row">
+            <div class="slider" id="s5-slider">
+              <div class="slider-track">
+                <div class="slider-fill" id="s5-fill"></div>
+              </div>
+              <div class="slider-thumb" id="s5-thumb"></div>
+            </div>
+            <div class="slider-val" id="s5-val">1.00</div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:10px;color:var(--muted);letter-spacing:.14em;margin-top:6px">
+            <span>0.50</span><span>1.20</span>
+          </div>
+        </div>
+
+        <div class="disclaimer reveal d5">
+          Digital color experiment · not a kiln parameter,<br>not a pigment assay.
+        </div>
+      </div>
+
+      <div class="compare" id="s5-compare">
+        <div class="s5-pane s5-before">
+          <img src="assets/glaze_macro.webp" alt="" class="s5-img">
+        </div>
+        <div class="s5-pane s5-after">
+          <img src="assets/glaze_macro.webp" alt="" class="s5-img" id="s5-after-img">
+        </div>
+        <div class="curtain-divider" id="s5-divider" style="left:50%"></div>
+        <div class="curtain-label" style="left:14px">Original</div>
+        <div class="curtain-label" style="right:14px">Adjusted</div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: Back to the Whole Vessel -->
+    <section class="slide" data-slide="6" id="s6">
+      <img class="photo" src="assets/porcelain.webp" alt="" style="object-fit:contain;object-position:center;position:absolute;inset:0;width:100%;height:100%">
+      <div class="scrim-left-40"></div>
+
+      <div class="text-block">
+        <div class="eyebrow reveal d1">Plate 06 · Coda</div>
+        <p class="closing reveal d2" style="margin-top:20px">"Notice the craft first, then match every claim to its evidence."</p>
+        <div class="rule reveal d3" style="margin-top:26px"></div>
+        <p class="reveal d4" style="margin-top:24px;font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;color:var(--muted);line-height:1.7;max-width:380px">
+          SIX EDITORIAL PLATES · OBSERVED AT THREE DISTANCES · WHOLE VESSEL / LAYER DIAGRAM / MACRO BRUSHWORK.
+        </p>
+      </div>
+
+      <div class="toggle-row reveal d4">
+        <button class="btn" id="s6-btn-vessel" type="button">Vessel Only</button>
+        <button class="btn toggled" id="s6-btn-lenses" type="button">Show Three Lenses</button>
+      </div>
+
+      <div class="lenses reveal d5">
+        <div class="lens on" data-lens="form">
+          <div class="ltitle">Form</div>
+          <div class="ldesc">Plate 02 · Proportions in dialogue</div>
+        </div>
+        <div class="lens on" data-lens="layers">
+          <div class="ltitle">Layers</div>
+          <div class="ldesc">Plate 03 · Body · cobalt · glaze</div>
+        </div>
+        <div class="lens on" data-lens="light">
+          <div class="ltitle">Light</div>
+          <div class="ldesc">Plate 04 · Brushstroke &amp; luster</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="hud">
+      <div class="brand">A Touch of Cobalt, Layers of Light · Editorial Plates</div>
+      <div class="pager">
+        <div class="dots" id="dots"></div>
+        <span class="num" id="pageNum">01</span>
+        <span class="sep">/</span>
+        <span>06</span>
+      </div>
+    </div>
+    <div class="kbd-hint">← / → to navigate</div>
+  </div>
+</div>
+
+<script>
+/* -------- background layer: slow drifting radial light wash -------- */
+(function(){
+  const c = document.createElement('canvas');
+  c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
+  document.getElementById('bg-layer').appendChild(c);
+  const ctx = c.getContext('2d');
+  function fit(){
+    const dpr = Math.min(window.devicePixelRatio||1, 1.5);
+    c.width = Math.floor(window.innerWidth*dpr);
+    c.height = Math.floor(window.innerHeight*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  fit();
+  window.addEventListener('resize', fit);
+  let t0 = performance.now();
+  function frame(now){
+    const w = window.innerWidth, h = window.innerHeight;
+    const t = (now - t0)/1000;
+    // base
+    ctx.fillStyle = '#F2F5F7';
+    ctx.fillRect(0,0,w,h);
+    // two drifting soft highlights
+    const cx1 = w*(0.35 + 0.05*Math.sin(t*0.08));
+    const cy1 = h*(0.35 + 0.04*Math.cos(t*0.06));
+    const g1 = ctx.createRadialGradient(cx1,cy1,0,cx1,cy1,Math.max(w,h)*0.55);
+    g1.addColorStop(0,'rgba(255,255,255,0.55)');
+    g1.addColorStop(0.5,'rgba(255,255,255,0.12)');
+    g1.addColorStop(1,'rgba(255,255,255,0)');
+    ctx.fillStyle = g1;
+    ctx.fillRect(0,0,w,h);
+    const cx2 = w*(0.72 + 0.04*Math.cos(t*0.05));
+    const cy2 = h*(0.68 + 0.05*Math.sin(t*0.07));
+    const g2 = ctx.createRadialGradient(cx2,cy2,0,cx2,cy2,Math.max(w,h)*0.45);
+    g2.addColorStop(0,'rgba(49,95,149,0.05)');
+    g2.addColorStop(1,'rgba(49,95,149,0)');
+    ctx.fillStyle = g2;
+    ctx.fillRect(0,0,w,h);
+    // faint vignette
+    const gv = ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*0.3,w/2,h/2,Math.max(w,h)*0.75);
+    gv.addColorStop(0,'rgba(0,0,0,0)');
+    gv.addColorStop(1,'rgba(23,51,79,0.06)');
+    ctx.fillStyle = gv;
+    ctx.fillRect(0,0,w,h);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+
+/* -------- deck fit -------- */
+function fitDeck(){
+  const deck = document.getElementById('deck');
+  const s = Math.min(window.innerWidth/1280, window.innerHeight/720);
+  deck.style.transform = `scale(${s})`;
+}
+window.addEventListener('resize', fitDeck);
+window.addEventListener('load', ()=>{ fitDeck(); window.focus(); });
+
+/* -------- navigation -------- */
+const slides = () => document.querySelectorAll('.slide');
+let current = 1;
+const TOTAL = 6;
+
+function updateHUD(n){
+  document.getElementById('pageNum').textContent = String(n).padStart(2,'0');
+  document.getElementById('progress').style.width = (n/TOTAL*100)+'%';
+  const dots = document.getElementById('dots');
+  [...dots.children].forEach((d,i)=>d.classList.toggle('on', i===n-1));
+}
+function initDots(){
+  const dots = document.getElementById('dots');
+  dots.innerHTML = '';
+  for(let i=0;i<TOTAL;i++){
+    const d = document.createElement('div');
+    d.className = 'dot';
+    d.addEventListener('click', (e)=>{ e.stopPropagation(); goto(i+1); });
+    dots.appendChild(d);
+  }
+}
+function goto(n){
+  n = Math.max(1, Math.min(TOTAL, n));
+  if(n === current) return;
+  const cur = document.querySelector(`.slide[data-slide="${current}"]`);
+  const nxt = document.querySelector(`.slide[data-slide="${n}"]`);
+  cur.classList.add('leaving');
+  cur.classList.remove('active');
+  setTimeout(()=>cur.classList.remove('leaving'), 700);
+  nxt.classList.add('active');
+  current = n;
+  updateHUD(n);
+  if(typeof window.slideInits[n] === 'function'){
+    try{ window.slideInits[n](); }catch(e){ console.error(e); }
+  }
+  window.dispatchEvent(new CustomEvent('slidechange',{detail:{n}}));
+}
+document.addEventListener('keydown', (e)=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+  if(e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' '){ e.preventDefault(); goto(current+1); }
+  else if(e.key === 'ArrowLeft' || e.key === 'PageUp'){ e.preventDefault(); goto(current-1); }
+});
+// prevent background click from navigating — deck is a viewer, not a click-through
+document.getElementById('deck').addEventListener('click', (e)=>{
+  // only interactive elements act; blank space does nothing
+});
+
+initDots();
+
+/* URL slide param */
+const urlSlide = parseInt(new URLSearchParams(location.search).get('slide')||'1',10);
+window.addEventListener('load', ()=>{
+  updateHUD(1);
+  if(urlSlide > 1 && urlSlide <= TOTAL){
+    // jump immediately without transition
+    document.querySelectorAll('.slide').forEach(s=>s.classList.remove('active'));
+    document.querySelector(`.slide[data-slide="${urlSlide}"]`).classList.add('active');
+    current = urlSlide;
+    updateHUD(urlSlide);
+    if(typeof window.slideInits[urlSlide] === 'function'){
+      try{ window.slideInits[urlSlide](); }catch(e){ console.error(e); }
+    }
+  } else {
+    if(typeof window.slideInits[1] === 'function'){
+      try{ window.slideInits[1](); }catch(e){ console.error(e); }
+    }
+  }
+});
+
+/* -------- SLIDE 1 init -------- */
+window.slideInits[1] = (function(){
+  let inited = false;
+  return function(){
+    if(inited) return;
+    inited = true;
+    const btn = document.getElementById('s1-toggle');
+    const pins = document.getElementById('s1-pins');
+    const scrim = document.getElementById('s1-scrim-r');
+    btn.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      const on = pins.classList.toggle('on');
+      btn.classList.toggle('toggled', on);
+      btn.textContent = on ? 'Hide Observation Points' : 'Show Observation Points';
+      scrim.style.opacity = on ? '1' : '0';
+    });
+  };
+})();
+
+/* -------- SLIDE 6 init: lens toggle -------- */
+window.slideInits[6] = (function(){
+  let inited = false;
+  return function(){
+    if(inited) return;
+    inited = true;
+    const btnVessel = document.getElementById('s6-btn-vessel');
+    const btnLenses = document.getElementById('s6-btn-lenses');
+    const lenses = document.querySelector('#s6 .lenses');
+    function setMode(mode){
+      const show = mode === 'lenses';
+      btnVessel.classList.toggle('toggled', !show);
+      btnLenses.classList.toggle('toggled', show);
+      lenses.style.opacity = show ? '1' : '0';
+      lenses.style.pointerEvents = show ? 'auto' : 'none';
+    }
+    btnVessel.addEventListener('click', (e)=>{ e.stopPropagation(); setMode('vessel'); });
+    btnLenses.addEventListener('click', (e)=>{ e.stopPropagation(); setMode('lenses'); });
+    setMode('lenses');
+  };
+})();
+window.slideInits[5] = (function(){
+  let inited = false;
+  return function(){
+    if(inited) return;
+    inited = true;
+    const compare = document.getElementById('s5-compare');
+    const before = compare.querySelector('.s5-before');
+    const after = compare.querySelector('.s5-after');
+    const afterImg = document.getElementById('s5-after-img');
+    const divider = document.getElementById('s5-divider');
+    const slider = document.getElementById('s5-slider');
+    const fill = document.getElementById('s5-fill');
+    const thumb = document.getElementById('s5-thumb');
+    const valEl = document.getElementById('s5-val');
+    let satFactor = 1.0;
+    let curtainX = 0.5;
+
+    function apply(){
+      const pct = (satFactor - 0.5) / (1.2 - 0.5) * 100;
+      fill.style.width = pct + '%';
+      thumb.style.left = pct + '%';
+      valEl.textContent = satFactor.toFixed(2);
+      // saturate affects chromatic pixels (cobalt); white glaze stays near-white
+      afterImg.style.filter = `saturate(${satFactor}) contrast(1.02)`;
+    }
+    function setCurtain(x){
+      curtainX = Math.max(0.05, Math.min(0.95, x));
+      divider.style.left = (curtainX*100) + '%';
+      before.style.clipPath = `inset(0 ${100 - curtainX*100}% 0 0)`;
+      after.style.clipPath = `inset(0 0 0 ${curtainX*100}%)`;
+    }
+    apply();
+    setCurtain(0.5);
+
+    function sliderValueFromEvent(e){
+      const rect = slider.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width;
+      return 0.5 + Math.max(0, Math.min(1, x)) * 0.7;
+    }
+    slider.addEventListener('pointerdown', (e)=>{
+      e.stopPropagation();
+      e.preventDefault();
+      satFactor = sliderValueFromEvent(e);
+      apply();
+      function move(ev){ satFactor = sliderValueFromEvent(ev); apply(); }
+      function up(){
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+      }
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    });
+
+    // drag curtain
+    compare.addEventListener('pointerdown', (e)=>{
+      e.stopPropagation();
+      const rect = compare.getBoundingClientRect();
+      function update(ev){
+        const x = (ev.clientX - rect.left) / rect.width;
+        setCurtain(x);
+      }
+      update(e);
+      function up(){
+        window.removeEventListener('pointermove', update);
+        window.removeEventListener('pointerup', up);
+      }
+      window.addEventListener('pointermove', update);
+      window.addEventListener('pointerup', up);
+    });
+  };
+})();
+window.slideInits[4] = (function(){
+  let inited = false;
+  return function(){
+    if(inited) return;
+    inited = true;
+    const mag = document.getElementById('s4-mag');
+    const magImg = document.getElementById('s4-mag-img');
+    const imgWrap = document.querySelector('#s4 .img-wrap');
+    const bigImg = document.getElementById('s4-img');
+
+    // Magnifier logic: shows 2x zoom of whatever region is under the loupe center
+    // The magnifier is 220x220 with an inner <img> at 440x440 (2x)
+    // We shift the inner img so the point under the loupe center is at the loupe center
+    function updateMag(){
+      // loupe center in deck coords
+      const magRect = mag.getBoundingClientRect();
+      // We need position in the deck coordinate system (unscaled)
+      const deck = document.getElementById('deck');
+      const deckRect = deck.getBoundingClientRect();
+      const scale = deckRect.width / 1280;
+      const magCX_deck = (magRect.left + magRect.width/2 - deckRect.left) / scale;
+      const magCY_deck = (magRect.top + magRect.height/2 - deckRect.top) / scale;
+      // image wrap bounds in deck coords
+      const wrapLeft = 0, wrapTop = 0, wrapW = 1280*0.62, wrapH = 720;
+      // The <img> inside img-wrap is object-fit:cover with object-position:70% center
+      // Compute the rendered image dimensions and offset
+      const imgNatW = bigImg.naturalWidth || 1536;
+      const imgNatH = bigImg.naturalHeight || 1024;
+      // object-fit:cover scale
+      const sW = wrapW / imgNatW, sH = wrapH / imgNatH;
+      const s = Math.max(sW, sH);
+      const renderW = imgNatW * s, renderH = imgNatH * s;
+      // object-position:70% center => horizontal offset = (wrapW - renderW) * 0.7
+      const imgLeft = wrapLeft + (wrapW - renderW) * 0.7;
+      const imgTop = wrapTop + (wrapH - renderH) * 0.5;
+      // point in image's rendered space
+      const px = magCX_deck - imgLeft;
+      const py = magCY_deck - imgTop;
+      // magnifier inner img is 440x440 but the source natural is 1536x1024
+      // We display a 2x zoom: magnifier 220x220 shows a 110x110 region of the rendered image, upscaled
+      // The inner img is set to width:440px, height:440px — but the natural image is 1536x1024, so this distorts
+      // Better: use background-image with background-size and background-position
+      // Convert px,py (rendered coords) to fraction of rendered image
+      const fx = px / renderW;
+      const fy = py / renderH;
+      // We want the loupe to show a window of (220/2)=110 rendered pixels across, upscaled 2x to 220 loupe pixels
+      // So the visible window in the inner img (440px wide) is 440 * (110/renderW) = 440*110/renderW px
+      // Simplest: set mag img to renderW*2 wide and renderH*2 tall, then position so (px*2, py*2) is at loupe center
+      magImg.style.width = (renderW * 2) + 'px';
+      magImg.style.height = (renderH * 2) + 'px';
+      magImg.style.left = (110 - px * 2) + 'px';
+      magImg.style.top = (110 - py * 2) + 'px';
+    }
+
+    // clamp loupe inside image wrap bounds (deck coords)
+    function clampMag(){
+      const wrapW = 1280*0.62;
+      const half = 110;
+      let left = parseFloat(mag.style.left) || 340;
+      let top = parseFloat(mag.style.top) || 220;
+      left = Math.max(half, Math.min(wrapW - half, left));
+      top = Math.max(half, Math.min(720 - half, top));
+      mag.style.left = left + 'px';
+      mag.style.top = top + 'px';
+    }
+
+    mag.addEventListener('pointerdown', (e)=>{
+      e.stopPropagation();
+      e.preventDefault();
+      const startX = e.clientX, startY = e.clientY;
+      const deck = document.getElementById('deck');
+      const deckRect = deck.getBoundingClientRect();
+      const scale = deckRect.width / 1280;
+      const startL = parseFloat(mag.style.left);
+      const startT = parseFloat(mag.style.top);
+      function move(ev){
+        const dx = (ev.clientX - startX) / scale;
+        const dy = (ev.clientY - startY) / scale;
+        mag.style.left = (startL + dx) + 'px';
+        mag.style.top = (startT + dy) + 'px';
+        clampMag();
+        updateMag();
+      }
+      function up(){
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+      }
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    });
+
+    // anchor toggles
+    const toggles = document.querySelectorAll('#s4 .anchor');
+    const pins = document.querySelectorAll('#s4 .anchor-pin');
+    const labels = document.querySelectorAll('#s4 .anchor-label');
+    toggles.forEach(t => {
+      t.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        const a = t.getAttribute('data-anchor');
+        const on = t.classList.toggle('on');
+        pins.forEach(p => { if(p.getAttribute('data-anchor') === a) p.classList.toggle('on', on); });
+        labels.forEach(l => { if(l.getAttribute('data-anchor') === a) l.classList.toggle('on', on); });
+      });
+    });
+    // initial state matches markup: pool+edge on, luster off
+    pins.forEach(p => p.classList.toggle('on', ['pool','edge'].includes(p.getAttribute('data-anchor'))));
+    labels.forEach(l => l.classList.toggle('on', ['pool','edge'].includes(l.getAttribute('data-anchor'))));
+
+    // initial magnifier position update after images load
+    setTimeout(updateMag, 100);
+    window.addEventListener('load', ()=> setTimeout(updateMag, 200));
+  };
+})();
+window.slideInits[3] = (function(){
+  let inited = false;
+  return function(){
+    if(inited) return;
+    inited = true;
+    const layers = document.querySelectorAll('#s3 .layer');
+    const glaze = document.getElementById('s3-layer-glaze');
+    const cobalt = document.getElementById('s3-layer-cobalt');
+    const body = document.getElementById('s3-layer-body');
+    function setActive(name){
+      layers.forEach(l => l.classList.toggle('active', l.getAttribute('data-layer') === name));
+      // separation: exploded view with the selected layer gently lifted
+      glaze.style.transform = 'translateY(0)';
+      cobalt.style.transform = 'translateY(0)';
+      body.style.transform = 'translateY(0)';
+      if(name === 'glaze'){
+        glaze.style.transform = 'translateY(-14px)';
+      } else if(name === 'cobalt'){
+        glaze.style.transform = 'translateY(-8px)';
+        cobalt.style.transform = 'translateY(0)';
+        body.style.transform = 'translateY(6px)';
+      } else if(name === 'body'){
+        body.style.transform = 'translateY(14px)';
+      }
+    }
+    layers.forEach(l => {
+      l.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        setActive(l.getAttribute('data-layer'));
+      });
+    });
+    setActive('cobalt');
+  };
+})();
+window.slideInits[2] = (function(){
+  let inited = false;
+  return function(){
+    if(inited) return;
+    inited = true;
+    const svg = document.getElementById('s2-svg');
+    const hline = document.getElementById('s2-hline');
+    const wline = document.getElementById('s2-wline');
+    const rH = document.getElementById('s2-r-h');
+    const rW = document.getElementById('s2-r-w');
+    const rR = document.getElementById('s2-r-r');
+    // state in viewBox coords (0..900 x 0..680)
+    const state = { hTop:130, hBot:620, wL:380, wR:720 };
+    // sync initial text ticks next to hline and wline ticks
+    const tickTop = svg.querySelector('text:nth-of-type(1)'); // TOP
+    const tickBot = svg.querySelector('text:nth-of-type(2)'); // FOOT
+    const tickW   = svg.querySelector('text:nth-of-type(3)'); // MAX WIDTH
+    const hTicks = svg.querySelectorAll('line')[0]; // small h tick at top
+    // Actually easier: rebuild ticks dynamically
+    function update(){
+      hline.setAttribute('y1', state.hTop);
+      hline.setAttribute('y2', state.hBot);
+      wline.setAttribute('x1', state.wL);
+      wline.setAttribute('x2', state.wR);
+      // handles
+      const handles = svg.querySelectorAll('.s2-handle');
+      handles[0].setAttribute('cy', state.hTop);
+      handles[1].setAttribute('cy', state.hBot);
+      handles[2].setAttribute('cx', state.wL);
+      handles[3].setAttribute('cx', state.wR);
+      // tick lines: 2nd/3rd lines are top/bot ticks; 4th/5th are wL/wR ticks
+      const lines = svg.querySelectorAll('line');
+      lines[1].setAttribute('y1', state.hTop); lines[1].setAttribute('y2', state.hTop);
+      lines[2].setAttribute('y1', state.hBot); lines[2].setAttribute('y2', state.hBot);
+      lines[3].setAttribute('x1', state.wL);   lines[3].setAttribute('x2', state.wL);
+      lines[4].setAttribute('x1', state.wR);   lines[4].setAttribute('x2', state.wR);
+      // text positions
+      tickTop.setAttribute('y', state.hTop - 4);
+      tickBot.setAttribute('y', state.hBot + 14);
+      tickW.setAttribute('x', (state.wL + state.wR)/2);
+      // readout
+      const H = state.hBot - state.hTop;
+      const W = state.wR - state.wL;
+      rH.textContent = H.toFixed(1);
+      rW.textContent = W.toFixed(1);
+      rR.textContent = (W/H).toFixed(3);
+    }
+    update();
+    // svg point conversion
+    function svgPoint(clientX, clientY){
+      const pt = svg.createSVGPoint();
+      pt.x = clientX; pt.y = clientY;
+      const ctm = svg.getScreenCTM().inverse();
+      const p = pt.matrixTransform(ctm);
+      return { x: p.x, y: p.y };
+    }
+    svg.addEventListener('pointerdown', (e)=>{
+      const t = e.target;
+      if(!t.classList || !t.classList.contains('s2-handle')) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const axis = t.getAttribute('data-axis');
+      const end = t.getAttribute('data-end');
+      const start = svgPoint(e.clientX, e.clientY);
+      const startState = { ...state };
+      function move(ev){
+        const p = svgPoint(ev.clientX, ev.clientY);
+        const dx = p.x - start.x, dy = p.y - start.y;
+        if(axis === 'y'){
+          if(end === 'top') state.hTop = Math.min(startState.hTop + dy, state.hBot - 40);
+          else state.hBot = Math.max(startState.hBot + dy, state.hTop + 40);
+        } else {
+          if(end === 'l') state.wL = Math.min(startState.wL + dx, state.wR - 40);
+          else state.wR = Math.max(startState.wR + dx, state.wL + 40);
+        }
+        update();
+      }
+      function up(){
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+      }
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    });
+  };
+})();
+</script>
+</body>
+</html>

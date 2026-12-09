@@ -1,0 +1,1672 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<title>恒星的呼吸：从太阳磁绳到极夜绿幕</title>
+<meta name="viewport" content="width=1280,initial-scale=1"/>
+<script>window.slideInits = window.slideInits || {};</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Inter:wght@300;400;600&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script src="../../vendor/three-r128.min.js"></script>
+<style>
+:root{
+  --bg:#070A12;
+  --ink:#F2F5FA;
+  --muted:#9CA8BC;
+  --hot-white:#FFF8E0;
+  --amber:#F6A035;
+  --flare:#E86A28;
+  --corona:#FFB957;
+  --aurora:#4EE09C;
+  --safe-x:5%;
+  --safe-r:95%;
+  --safe-y:8%;
+  --safe-b:92%;
+  --gap-s:12px;
+  --gap-m:24px;
+  --gap-l:48px;
+  --fs-min:16px;
+  --font-display:'Orbitron','Noto Sans SC',sans-serif;
+  --font-body:'Inter','Noto Sans SC',sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:#000;color:var(--ink);
+  font-family:var(--font-body);overflow:hidden;-webkit-font-smoothing:antialiased}
+#bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none;background:var(--bg)}
+#bg-canvas{width:100%;height:100%;display:block}
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+.deck{position:relative;width:1280px;height:720px;overflow:hidden;
+  transform-origin:center center;background:transparent}
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .55s ease, transform .8s cubic-bezier(.6,.05,.2,1),
+             filter .55s ease, visibility 0s linear .55s}
+.slide.active{opacity:1;visibility:visible;pointer-events:auto;transform:none;filter:none;
+  transition:opacity .55s ease, transform .8s cubic-bezier(.6,.05,.2,1),
+             filter .55s ease, visibility 0s linear 0s}
+.slide.leaving{opacity:0;transform:translateX(-24px);filter:blur(6px)}
+
+/* 通用阅读区 scrim 模板 —— 每页可用不同方向 */
+.scrim-l{position:absolute;left:0;top:0;bottom:0;width:52%;pointer-events:none;
+  background:linear-gradient(90deg,
+    rgba(7,10,18,.94) 0%,
+    rgba(7,10,18,.94) 40%,
+    rgba(7,10,18,.85) 55%,
+    rgba(7,10,18,.4) 82%,
+    rgba(7,10,18,0) 100%);
+  z-index:2}
+.scrim-r{position:absolute;right:0;top:0;bottom:0;width:45%;pointer-events:none;
+  background:linear-gradient(270deg,
+    rgba(7,10,18,.94) 0%,
+    rgba(7,10,18,.94) 45%,
+    rgba(7,10,18,.55) 75%,
+    rgba(7,10,18,0) 100%);
+  z-index:2}
+
+/* 文字层级 */
+h1.hero{font-family:var(--font-display);font-weight:900;
+  font-size:56px;line-height:1.08;letter-spacing:.02em;color:var(--ink);
+  text-shadow:0 0 24px rgba(246,160,53,.18)}
+h2.title{font-family:var(--font-display);font-weight:700;
+  font-size:36px;line-height:1.12;letter-spacing:.01em;color:var(--ink)}
+p.sub{font-family:var(--font-body);font-size:22px;line-height:1.55;
+  color:var(--muted);font-weight:400}
+p.body{font-family:var(--font-body);font-size:21px;line-height:1.6;
+  color:var(--ink);font-weight:400}
+.caption{font-size:15px;color:var(--muted);letter-spacing:.05em}
+.eyebrow{font-family:var(--font-mono);font-size:14px;letter-spacing:.24em;
+  color:var(--corona);text-transform:uppercase}
+.param{font-family:var(--font-mono);color:var(--ink)}
+.param b{display:block;font-family:var(--font-body);font-weight:400;
+  font-size:13px;color:var(--muted);letter-spacing:.14em;margin-bottom:6px;
+  text-transform:uppercase}
+.param span{font-size:22px;font-weight:600;color:var(--hot-white);
+  letter-spacing:.01em}
+
+/* HUD */
+.hud{position:absolute;left:0;right:0;bottom:0;height:36px;z-index:50;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 24px;pointer-events:none;font-family:var(--font-mono);
+  font-size:12px;color:var(--muted);letter-spacing:.18em}
+.hud .brand{color:var(--muted);opacity:.7}
+.hud .pager{display:flex;align-items:center;gap:12px}
+.hud .pager .num{color:var(--hot-white)}
+.progress{position:absolute;left:0;right:0;bottom:0;height:2px;z-index:49;
+  background:rgba(255,255,255,.05)}
+.progress .bar{height:100%;background:linear-gradient(90deg,
+  var(--corona),var(--amber),var(--flare));transition:width .5s ease}
+
+/* 按钮/控件通用 */
+.btn{font-family:var(--font-mono);font-size:12px;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--ink);
+  background:rgba(242,245,250,.06);border:1px solid rgba(242,245,250,.22);
+  padding:10px 18px;border-radius:2px;cursor:pointer;
+  transition:background .3s,border-color .3s,color .3s;user-select:none}
+.btn:hover{background:rgba(246,160,53,.14);border-color:rgba(246,160,53,.5);
+  color:var(--hot-white)}
+.btn.on{background:rgba(246,160,53,.2);border-color:var(--amber);
+  color:var(--hot-white)}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap}
+
+/* 入场编排 */
+.slide.active .reveal{animation:rev .9s cubic-bezier(.2,.7,.2,1) both}
+.slide.active .reveal.d1{animation-delay:.1s}
+.slide.active .reveal.d2{animation-delay:.25s}
+.slide.active .reveal.d3{animation-delay:.4s}
+.slide.active .reveal.d4{animation-delay:.55s}
+.slide.active .reveal.d5{animation-delay:.7s}
+@keyframes rev{
+  from{opacity:0;transform:translateY(18px);filter:blur(6px)}
+  to{opacity:1;transform:translateY(0);filter:none}
+}
+
+/* 页 1 具体样式 */
+#s1 .col-left{position:absolute;left:var(--safe-x);top:var(--safe-y);
+  width:32%;height:calc(var(--safe-b) - var(--safe-y));z-index:3;
+  display:flex;flex-direction:column;justify-content:space-between}
+#s1 .top-tag{margin-top:6px}
+#s1 h1.hero{margin-top:12px}
+#s1 .lead{margin-top:22px;font-size:22px;color:var(--muted);line-height:1.55;
+  max-width:36ch}
+#s1 .params{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;
+  margin-bottom:24px}
+#s1 .controls{display:flex;gap:10px;margin-bottom:18px}
+
+/* 页 2 */
+#s2 .s2-col{position:absolute;left:var(--safe-x);top:var(--safe-y);
+  width:27%;height:calc(var(--safe-b) - var(--safe-y));z-index:3;
+  display:flex;flex-direction:column;justify-content:space-between}
+#s2 .s2-controls{display:flex;flex-direction:column;gap:10px;
+  margin-bottom:20px;align-items:flex-start}
+#s2 .s2-controls .btn{width:180px;text-align:center}
+
+/* 页 3 */
+@keyframes s3wind{
+  0%{transform:translateX(-120px);opacity:0}
+  15%{opacity:1}
+  75%{opacity:0.9}
+  100%{transform:translateX(560px);opacity:0}
+}
+@keyframes s3ej{
+  0%{opacity:0}
+  20%{opacity:1}
+  100%{opacity:0;transform:translateY(80px)}
+}
+#s3 .s3-col{position:absolute;left:var(--safe-x);top:var(--safe-y);
+  width:27%;height:calc(var(--safe-b) - var(--safe-y));z-index:4;
+  display:flex;flex-direction:column;justify-content:space-between}
+#s3 .s3-controls{margin-bottom:24px}
+#s3 .s3-legend{position:absolute;right:24px;bottom:44px;z-index:4;
+  display:flex;flex-direction:column;gap:6px;
+  font-family:var(--font-mono);font-size:12px;color:var(--muted);
+  letter-spacing:.08em}
+#s3 .s3-legend .dot{display:inline-block;width:9px;height:9px;
+  border-radius:50%;margin-right:8px;vertical-align:middle;
+  box-shadow:0 0 6px currentColor}
+
+/* 页 4 */
+#s4 .s4-col{position:absolute;right:var(--safe-x);top:var(--safe-y);
+  width:30%;height:calc(var(--safe-b) - var(--safe-y));z-index:3;
+  display:flex;flex-direction:column;justify-content:flex-start;
+  padding-right:0}
+#s4 .s4-tabs{margin-top:24px;display:flex;flex-direction:column;gap:10px}
+#s4 .s4-tab{
+  font-family:var(--font-body);text-align:left;
+  background:rgba(242,245,250,.05);
+  border:1px solid rgba(242,245,250,.18);
+  padding:12px 14px;border-radius:2px;cursor:pointer;color:var(--ink);
+  transition:background .3s,border-color .3s;position:relative;font-size:16px}
+#s4 .s4-tab b{font-family:var(--font-body);font-weight:600;font-size:17px;
+  color:var(--hot-white);margin-right:6px}
+#s4 .s4-tab .caption{color:var(--muted);font-size:12px}
+#s4 .s4-tab .dot{display:inline-block;width:10px;height:10px;border-radius:50%;
+  margin-right:8px;vertical-align:middle;box-shadow:0 0 8px currentColor}
+#s4 .s4-tab.on{background:rgba(246,160,53,.14);border-color:rgba(246,160,53,.55)}
+#s4 .s4-tab:hover{background:rgba(246,160,53,.1)}
+@keyframes s4beam{
+  0%{transform:translateY(-40px);opacity:0}
+  15%{opacity:1}
+  85%{opacity:0.9}
+  100%{transform:translateY(0);opacity:0}
+}
+@keyframes s4spark{
+  0%{transform:scale(0.3);opacity:0}
+  30%{opacity:1;transform:scale(1.4)}
+  100%{transform:scale(0.6);opacity:0}
+}
+
+/* 页 5 */
+#s5 .s5-col{position:absolute;left:var(--safe-x);top:var(--safe-y);
+  width:30%;height:calc(var(--safe-b) - var(--safe-y));z-index:4;
+  display:flex;flex-direction:column;justify-content:space-between}
+#s5 .s5-console{margin-bottom:24px}
+#s5 .s5-kp-head{display:flex;justify-content:space-between;align-items:baseline;
+  margin-bottom:10px}
+#s5 .s5-kp-val{font-family:var(--font-mono);font-size:44px;font-weight:600;
+  color:var(--hot-white);text-shadow:0 0 12px rgba(246,160,53,.4)}
+#s5 .s5-slider{-webkit-appearance:none;appearance:none;width:100%;height:6px;
+  background:linear-gradient(90deg,#4EE09C 0%,#FFB957 60%,#E86A28 100%);
+  border-radius:3px;outline:none;cursor:pointer}
+#s5 .s5-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;
+  width:18px;height:18px;border-radius:50%;background:#F2F5FA;
+  border:2px solid #F6A035;cursor:pointer;
+  box-shadow:0 0 12px rgba(246,160,53,.6)}
+#s5 .s5-slider::-moz-range-thumb{width:18px;height:18px;border-radius:50%;
+  background:#F2F5FA;border:2px solid #F6A035;cursor:pointer;
+  box-shadow:0 0 12px rgba(246,160,53,.6)}
+#s5 .s5-scale{display:flex;justify-content:space-between;margin-top:6px;
+  font-family:var(--font-mono);font-size:11px;color:var(--muted);
+  letter-spacing:.15em}
+@keyframes s5ribbon{
+  0%,100%{transform:translateY(0) skewX(-8deg);opacity:0.85}
+  50%{transform:translateY(-14px) skewX(-5deg);opacity:1}
+}
+@keyframes s5dust{
+  0%{transform:translateY(30px);opacity:0}
+  30%{opacity:1}
+  100%{transform:translateY(-160px);opacity:0}
+}
+
+/* 页 6 */
+#s6 .s6-top{position:absolute;left:var(--safe-x);top:var(--safe-y);
+  width:38%;z-index:4}
+#s6 .s6-slider-wrap{position:absolute;left:5%;top:82%;width:66%;
+  z-index:4;display:flex;align-items:center;gap:16px}
+#s6 .s6-slider-wrap .caption{white-space:nowrap}
+#s6 #s6-year-slider{-webkit-appearance:none;appearance:none;flex:1;height:5px;
+  background:linear-gradient(90deg,#4EE09C 0%,#FFB957 40%,#F6A035 60%,#E86A28 100%);
+  border-radius:3px;outline:none;cursor:pointer}
+#s6 #s6-year-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;
+  width:16px;height:16px;border-radius:50%;background:#FFF8E0;
+  border:2px solid #F6A035;cursor:pointer;
+  box-shadow:0 0 12px rgba(246,160,53,.7)}
+#s6 #s6-year-slider::-moz-range-thumb{width:16px;height:16px;border-radius:50%;
+  background:#FFF8E0;border:2px solid #F6A035;cursor:pointer;
+  box-shadow:0 0 12px rgba(246,160,53,.7)}
+#s6 .s6-caption{position:absolute;left:5%;top:87%;width:66%;
+  z-index:4;font-family:var(--font-body);font-size:15px;
+  line-height:1.6;color:var(--muted)}
+
+</style>
+</head>
+<body>
+
+<div id="bg-layer"><canvas id="bg-canvas"></canvas></div>
+
+<div class="stage">
+  <div class="deck" id="deck">
+
+    <!-- SLIDE 1: 封面 · 恒星的呼吸 -->
+    <section class="slide active" data-slide="1" id="s1">
+      <div class="scrim-l"></div>
+      <div class="col-left">
+        <div>
+          <div class="eyebrow reveal d1">SOLAR BREATH · 太阳磁绳到极夜绿幕</div>
+          <h1 class="hero reveal d2">恒星的呼吸</h1>
+          <p class="lead reveal d3">一次磁场重排，可能点亮另一颗星球。</p>
+        </div>
+        <div>
+          <div class="params reveal d4">
+            <div class="param"><b>日核温度</b><span>1,500 万 K</span></div>
+            <div class="param"><b>喷发极速</b><span>2,000 km/s</span></div>
+            <div class="param"><b>日地距离</b><span>1.5 亿 km</span></div>
+          </div>
+          <div class="controls reveal d5">
+            <button class="btn on" id="s1-pause">静观 · 暂停</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: 扭结、释放、出发 -->
+    <section class="slide" data-slide="2" id="s2">
+      <div class="scrim-l"></div>
+      <div class="s2-col">
+        <div>
+          <div class="eyebrow reveal d1">CHAPTER 02 · 磁扭结释放</div>
+          <h2 class="title reveal d2">扭结、释放、出发</h2>
+          <p class="body reveal d3">磁力线在日面下越缠越紧，<br>直到突然重联、爆发出耀斑。</p>
+          <p class="caption reveal d3" style="margin-top:10px">
+            一次 X 级耀斑可在 30 秒内释放 10<sup>25</sup> 焦耳能量。
+          </p>
+        </div>
+        <div class="s2-controls reveal d4">
+          <button class="btn" id="s2-store">积蓄</button>
+          <button class="btn on" id="s2-release">释放耀斑</button>
+          <button class="btn" id="s2-reset">重置</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: 风遇上磁盾 -->
+    <section class="slide" data-slide="3" id="s3">
+      <div class="scrim-l"></div>
+      <div class="s3-col">
+        <div>
+          <div class="eyebrow reveal d1">CHAPTER 03 · 太阳风 · 磁层</div>
+          <h2 class="title reveal d2">风遇上磁盾</h2>
+          <p class="body reveal d3">
+            以每秒 400–800 公里奔袭的太阳风，<br>
+            撞上一颗蓝色星球的偶极磁盾。
+          </p>
+          <p class="caption reveal d3" style="margin-top:10px;max-width:32ch">
+            南向 IMF 打开磁重联通道，<br>高能粒子沿极尖倾泻至两极。
+          </p>
+          <p class="caption reveal d3" style="margin-top:14px;opacity:.6">
+            图示为原理示意，尺寸非按比例。
+          </p>
+        </div>
+        <div class="s3-controls reveal d4">
+          <span class="caption" style="margin-bottom:8px;display:block;color:var(--corona)">
+            IMF 方向
+          </span>
+          <div class="btn-row">
+            <button class="btn" id="s3-north">北向</button>
+            <button class="btn on" id="s3-south">南向 · 重联</button>
+          </div>
+        </div>
+      </div>
+      <!-- 磁盾 SVG 层 -->
+      <svg id="s3-svg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet"
+           style="position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none">
+        <defs>
+          <radialGradient id="s3-earth" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#4EA8DE"/>
+            <stop offset="60%" stop-color="#1B4A78"/>
+            <stop offset="100%" stop-color="#050C18"/>
+          </radialGradient>
+          <radialGradient id="s3-mag" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="rgba(78,224,156,0)"/>
+            <stop offset="60%" stop-color="rgba(78,224,156,0.1)"/>
+            <stop offset="90%" stop-color="rgba(78,224,156,0.35)"/>
+            <stop offset="100%" stop-color="rgba(78,224,156,0)"/>
+          </radialGradient>
+          <linearGradient id="s3-shock" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="rgba(246,160,53,0)"/>
+            <stop offset="50%" stop-color="rgba(246,160,53,0.45)"/>
+            <stop offset="100%" stop-color="rgba(232,106,40,0)"/>
+          </linearGradient>
+        </defs>
+        <!-- 磁层外层（右侧拉长，左侧压缩） -->
+        <g id="s3-magnet" transform="translate(820,360)">
+          <!-- 日侧压缩弓激波 -->
+          <path d="M -260,-180 Q -340,0 -260,180" fill="none"
+                stroke="url(#s3-shock)" stroke-width="3" opacity="0.9"/>
+          <!-- 磁层顶 -->
+          <path d="M -190,-160 Q -240,0 -190,160 L 190,140 Q 260,0 190,-140 Z"
+                fill="url(#s3-mag)" stroke="rgba(78,224,156,0.65)" stroke-width="1.5"/>
+          <!-- 磁尾（右侧拉长） -->
+          <path d="M 190,80 L 420,140 L 420,-140 L 190,-80 Z"
+                fill="rgba(78,224,156,0.08)"
+                stroke="rgba(78,224,156,0.35)" stroke-width="1"/>
+          <!-- 极尖漏斗 -->
+          <g id="s3-funnels" opacity="1">
+            <path d="M -30,-160 L 0,-90 L 30,-160 Z"
+                  fill="rgba(78,224,156,0.35)" stroke="rgba(78,224,156,0.9)" stroke-width="1"/>
+            <path d="M -30,160 L 0,90 L 30,160 Z"
+                  fill="rgba(78,224,156,0.35)" stroke="rgba(78,224,156,0.9)" stroke-width="1"/>
+          </g>
+          <!-- 地球 -->
+          <circle cx="0" cy="0" r="46" fill="url(#s3-earth)"/>
+          <!-- 地球极区极光带 -->
+          <circle cx="0" cy="-40" r="8" fill="rgba(78,224,156,0.85)"/>
+          <circle cx="0" cy="40" r="8" fill="rgba(78,224,156,0.85)"/>
+        </g>
+        <!-- 太阳风金色粒子流（从画布左侧来） -->
+        <g id="s3-wind"></g>
+      </svg>
+      <div class="s3-legend">
+        <div><span class="dot" style="background:#F6A035"></span>太阳风（质子/电子）</div>
+        <div><span class="dot" style="background:#4EE09C"></span>地球磁层顶 / 极尖</div>
+        <div><span class="dot" style="background:#E86A28"></span>弓激波</div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: 颜色来自跃迁 -->
+    <section class="slide" data-slide="4" id="s4">
+      <div class="scrim-r"></div>
+      <!-- 左侧：大气剖面 SVG -->
+      <svg id="s4-svg" viewBox="0 0 780 720" preserveAspectRatio="xMidYMid meet"
+           style="position:absolute;left:0;top:0;width:60%;height:100%;z-index:2;pointer-events:none">
+        <defs>
+          <linearGradient id="s4-sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="rgba(7,10,18,1)"/>
+            <stop offset="45%" stop-color="rgba(10,15,30,1)"/>
+            <stop offset="80%" stop-color="rgba(15,25,55,1)"/>
+            <stop offset="100%" stop-color="rgba(20,40,80,1)"/>
+          </linearGradient>
+          <radialGradient id="s4-nitrogen" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="rgba(190,80,220,0.9)"/>
+            <stop offset="100%" stop-color="rgba(190,80,220,0)"/>
+          </radialGradient>
+          <radialGradient id="s4-ogreen" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="rgba(78,224,156,0.95)"/>
+            <stop offset="100%" stop-color="rgba(78,224,156,0)"/>
+          </radialGradient>
+          <radialGradient id="s4-ored" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="rgba(232,90,40,0.9)"/>
+            <stop offset="100%" stop-color="rgba(232,90,40,0)"/>
+          </radialGradient>
+        </defs>
+        <rect x="0" y="0" width="780" height="720" fill="url(#s4-sky)"/>
+        <!-- 高度层带（80/120/200/300/400 km） -->
+        <g id="s4-layers">
+          <!-- 氮紫红 100 km -->
+          <ellipse cx="390" cy="580" rx="280" ry="70" fill="url(#s4-nitrogen)" opacity="0.7" class="s4-band" data-key="nitrogen"/>
+          <!-- 氧绿 557.7 nm · 100–150 km -->
+          <ellipse cx="390" cy="440" rx="330" ry="80" fill="url(#s4-ogreen)" opacity="0.85" class="s4-band" data-key="ogreen"/>
+          <!-- 氧红 630 nm · 200–300 km -->
+          <ellipse cx="390" cy="260" rx="360" ry="90" fill="url(#s4-ored)" opacity="0.8" class="s4-band" data-key="ored"/>
+        </g>
+        <!-- 高度刻度线 -->
+        <g stroke="rgba(156,168,188,0.25)" stroke-width="1" font-family="JetBrains Mono" font-size="11" fill="rgba(156,168,188,0.7)">
+          <line x1="60" y1="120" x2="720" y2="120" stroke-dasharray="3 6"/>
+          <text x="66" y="115">400 km</text>
+          <line x1="60" y1="220" x2="720" y2="220" stroke-dasharray="3 6"/>
+          <text x="66" y="215">300 km</text>
+          <line x1="60" y1="320" x2="720" y2="320" stroke-dasharray="3 6"/>
+          <text x="66" y="315">200 km</text>
+          <line x1="60" y1="420" x2="720" y2="420" stroke-dasharray="3 6"/>
+          <text x="66" y="415">150 km</text>
+          <line x1="60" y1="520" x2="720" y2="520" stroke-dasharray="3 6"/>
+          <text x="66" y="515">100 km</text>
+          <line x1="60" y1="620" x2="720" y2="620" stroke-dasharray="3 6"/>
+          <text x="66" y="615">80 km</text>
+        </g>
+        <!-- 电子束（从上方垂直落下） -->
+        <g id="s4-beams"></g>
+        <!-- 撞击火花 -->
+        <g id="s4-sparks"></g>
+      </svg>
+      <!-- 右侧阅读区 -->
+      <div class="s4-col">
+        <div class="eyebrow reveal d1">CHAPTER 04 · 大气光谱</div>
+        <h2 class="title reveal d2">颜色来自跃迁</h2>
+        <p class="body reveal d3">
+          高能电子撞击高层大气，<br>
+          把氧、氮原子激发到更高能级，<br>
+          回落时发出特定波长的光。
+        </p>
+        <div class="s4-tabs reveal d4">
+          <button class="s4-tab on" data-key="ogreen">
+            <span class="dot" style="background:#4EE09C"></span>
+            <b>氧绿</b> 557.7 nm<br>
+            <span class="caption">100–150 km</span>
+          </button>
+          <button class="s4-tab" data-key="ored">
+            <span class="dot" style="background:#E86A28"></span>
+            <b>氧红</b> 630.0 nm<br>
+            <span class="caption">200–300 km</span>
+          </button>
+          <button class="s4-tab" data-key="nitrogen">
+            <span class="dot" style="background:#BE50DC"></span>
+            <b>氮紫红</b> 427.8 nm<br>
+            <span class="caption">100 km 以下</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: 极夜里的回声 -->
+    <section class="slide" data-slide="5" id="s5">
+      <!-- 极光底图 -->
+      <img id="s5-bg" src="assets/aurora.webp" alt=""
+        style="position:absolute;inset:0;width:100%;height:100%;
+        object-fit:cover;z-index:1;filter:saturate(1.05) contrast(1.02);
+        -webkit-mask-image:linear-gradient(90deg,#000 5%,#000 95%);
+        mask-image:linear-gradient(90deg,#000 5%,#000 95%)">
+      <!-- 天空遮罩层：光幕 & 光尘只在此 -->
+      <svg id="s5-sky" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet"
+           style="position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none">
+        <defs>
+          <linearGradient id="s5-curtain" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="rgba(78,224,156,0)"/>
+            <stop offset="30%" stop-color="rgba(78,224,156,0.4)"/>
+            <stop offset="70%" stop-color="rgba(78,224,156,0.2)"/>
+            <stop offset="100%" stop-color="rgba(78,224,156,0)"/>
+          </linearGradient>
+          <clipPath id="s5-skyclip">
+            <rect x="500" y="0" width="780" height="380"/>
+          </clipPath>
+        </defs>
+        <g clip-path="url(#s5-skyclip)">
+          <g id="s5-ribbons"></g>
+          <g id="s5-dust"></g>
+        </g>
+      </svg>
+      <!-- 左 scrim -->
+      <div class="scrim-l" style="width:52%"></div>
+      <!-- 卵圈边界（低纬扩展环） -->
+      <svg id="s5-oval" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet"
+           style="position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none">
+        <ellipse id="s5-oval-shape" cx="920" cy="500" rx="200" ry="60"
+          fill="none" stroke="rgba(78,224,156,0.55)" stroke-width="1.5"
+          stroke-dasharray="4 4"/>
+        <text x="920" y="580" text-anchor="middle" fill="rgba(78,224,156,0.75)"
+          font-family="JetBrains Mono" font-size="12" letter-spacing="1">
+          <tspan id="s5-oval-lat">地磁纬度 ≈ 62°</tspan>
+        </text>
+      </svg>
+      <!-- 左区内容 -->
+      <div class="s5-col">
+        <div>
+          <div class="eyebrow reveal d1">CHAPTER 05 · 极光边界</div>
+          <h2 class="title reveal d2">极夜里的回声</h2>
+          <p class="body reveal d3">
+            Kp 每升高一级，<br>
+            极光卵圈向低纬扩张约 2°。
+          </p>
+        </div>
+        <div class="s5-console reveal d4">
+          <div class="s5-kp-head">
+            <span class="caption" style="color:var(--corona)">Kp 指数</span>
+            <span class="s5-kp-val" id="s5-kp-val">3</span>
+          </div>
+          <input type="range" id="s5-kp" min="0" max="9" step="1" value="3"
+                 class="s5-slider">
+          <div class="s5-scale">
+            <span>0</span><span>3</span><span>6</span><span>9</span>
+          </div>
+          <p class="caption" style="margin-top:14px;color:var(--muted);max-width:32ch">
+            平均边界示意：地磁纬度 ≈ 66° − 2° × Kp
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: 从瞬间到周期 -->
+    <section class="slide" data-slide="6" id="s6">
+      <div class="scrim-l" style="width:55%"></div>
+      <div class="s6-top">
+        <div class="eyebrow reveal d1">CHAPTER 06 · 11 年周期</div>
+        <h2 class="title reveal d2">从瞬间到周期</h2>
+        <p class="body reveal d3">
+          观测让我们欣赏极光，<br>
+          也为技术社会争取预警时间。
+        </p>
+      </div>
+      <!-- 周期曲线 SVG -->
+      <svg id="s6-curve" viewBox="0 0 1180 300" preserveAspectRatio="none"
+           style="position:absolute;left:5%;top:44%;width:66%;height:38%;z-index:3;pointer-events:none">
+        <defs>
+          <linearGradient id="s6-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="rgba(246,160,53,0.35)"/>
+            <stop offset="100%" stop-color="rgba(246,160,53,0)"/>
+          </linearGradient>
+          <linearGradient id="s6-line" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#FFB957"/>
+            <stop offset="50%" stop-color="#F6A035"/>
+            <stop offset="100%" stop-color="#E86A28"/>
+          </linearGradient>
+        </defs>
+        <!-- 轴 -->
+        <line x1="40" y1="260" x2="1160" y2="260" stroke="rgba(156,168,188,0.35)" stroke-width="1"/>
+        <line x1="40" y1="30" x2="40" y2="260" stroke="rgba(156,168,188,0.35)" stroke-width="1"/>
+        <!-- 轴标签 -->
+        <g font-family="JetBrains Mono" font-size="11" fill="rgba(156,168,188,0.75)">
+          <text x="30" y="25" text-anchor="end">高</text>
+          <text x="30" y="265" text-anchor="end">低</text>
+          <text x="40" y="285" text-anchor="middle">1996</text>
+          <text x="250" y="285" text-anchor="middle">2001</text>
+          <text x="460" y="285" text-anchor="middle">2008</text>
+          <text x="670" y="285" text-anchor="middle">2014</text>
+          <text x="880" y="285" text-anchor="middle">2020</text>
+          <text x="1090" y="285" text-anchor="middle">2026</text>
+        </g>
+        <!-- 归一化标注 -->
+        <text x="55" y="45" font-family="JetBrains Mono" font-size="11"
+              fill="rgba(156,168,188,0.6)" letter-spacing="1">
+          归一化示意曲线 · 太阳黑子数
+        </text>
+        <!-- 双峰钟形曲线（余弦包络）-->
+        <path id="s6-path-fill" d="" fill="url(#s6-fill)"/>
+        <path id="s6-path" d="" fill="none" stroke="url(#s6-line)"
+              stroke-width="2.5" stroke-linecap="round"
+              style="filter:drop-shadow(0 0 6px rgba(246,160,53,0.6))"/>
+        <!-- 游标 -->
+        <line id="s6-cursor" x1="550" y1="30" x2="550" y2="260"
+              stroke="#FFF8E0" stroke-width="1.5" stroke-dasharray="4 4"
+              style="filter:drop-shadow(0 0 5px #FFF8E0)"/>
+        <circle id="s6-dot" cx="550" cy="145" r="6" fill="#FFF8E0"
+                style="filter:drop-shadow(0 0 8px #FFF8E0)"/>
+        <text id="s6-year" x="550" y="18" text-anchor="middle"
+              font-family="JetBrains Mono" font-size="14" fill="#FFF8E0"
+              letter-spacing="1">2014</text>
+      </svg>
+      <div class="s6-slider-wrap">
+        <span class="caption" style="color:var(--corona)">拖动年份游标</span>
+        <input type="range" id="s6-year-slider" min="1996" max="2026" step="1" value="2014">
+      </div>
+      <div class="s6-caption">
+        太阳活动约每 11 年循环一次，<br>
+        极大期的地磁暴与极光边界明显南扩。
+      </div>
+    </section>
+
+    <div class="hud">
+      <div class="brand">恒星的呼吸 · Stellar Breath</div>
+      <div class="pager"><span class="num" id="pgNow">01</span>
+        <span>/</span>
+        <span id="pgAll">06</span></div>
+    </div>
+    <div class="progress"><div class="bar" id="pgBar" style="width:16.6%"></div></div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// 全局 3D 场景：单一常驻 WebGLRenderer
+// ============================================================
+const BG = {
+  renderer:null, scene:null, camera:null,
+  stars:null, sunGroup:null, earthGroup:null, auroraGroup:null,
+  photonSystem:null, flareSystem:null, magArcs:[], magPearls:null,
+  running:true, currentSlide:1,
+  clock:null, lastT:0,
+  init(){
+    const canvas = document.getElementById('bg-canvas');
+    this.renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:false});
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.renderer.setClearColor(0x070A12, 1);
+    this.scene = new THREE.Scene();
+    this.scene.fog = new THREE.FogExp2(0x070A12, 0.0006);
+    this.camera = new THREE.PerspectiveCamera(42,
+      window.innerWidth/window.innerHeight, 0.1, 3000);
+    this.camera.position.set(0, 0, 460);
+    this.clock = new THREE.Clock();
+
+    // ---------- 深空繁星 4000 颗 ----------
+    this.stars = this.makeStars(4000, 1400);
+    this.scene.add(this.stars);
+
+    // ---------- 太阳 ----------
+    this.sunGroup = new THREE.Group();
+    this.sunGroup.position.set(0,0,0);
+    const sun = this.makeSun(100);
+    this.sunGroup.add(sun.mesh);
+    this.sunMesh = sun.mesh;
+    this.sunUniforms = sun.uniforms;
+
+    // ---------- 日冕 Sprite（无硬边） ----------
+    const corona = this.makeCoronaSprite(100);
+    this.sunGroup.add(corona);
+    this.coronaSprite = corona;
+
+    // ---------- 磁弧 + 等离子光珠 ----------
+    const arcs = this.makeMagArcs(12, 100);
+    this.sunGroup.add(arcs.group);
+    this.magArcs = arcs;
+
+    // ---------- 光子粒子海 7000 ----------
+    this.photonSystem = this.makePhotons(7000, 100);
+    this.sunGroup.add(this.photonSystem.points);
+    this.photonPoints = this.photonSystem.points;
+
+    // ---------- 太阳风外喷 2000（页 2 用）----------
+    this.flareSystem = this.makeFlare(2400);
+    this.flareSystem.visible = false;
+    this.sunGroup.add(this.flareSystem);
+
+    // 默认相机（页 1 视角）
+    this.setSunPosition(0, 0, 0);   // 太阳世界坐标 (0,0,0)，通过相机定位视觉位置
+    this.setCameraForSlide(1);
+
+    this.scene.add(this.sunGroup);
+
+    // ---------- 事件 ----------
+    window.addEventListener('resize', ()=>this.onResize());
+    this.animate();
+  },
+  onResize(){
+    const w = window.innerWidth, h = window.innerHeight;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w/h;
+    this.camera.updateProjectionMatrix();
+  },
+
+  // 让太阳在屏幕上的投影位置 = 目标 (px, py)（画布百分比）
+  // 通过把 sunGroup 移到世界坐标偏移；相机在 z=460 沿 Z 轴看向原点
+  setSunScreenPosition(sx, sy){
+    // sx, sy 是 0-1 归一化屏幕坐标（左下原点）
+    // 相机 z=460, fov=42, 世界 y 半高 = 460*tan(21°) ≈ 175.5
+    // 世界 x 半宽 = 175.5 * aspect
+    const aspect = this.camera.aspect;
+    const halfH = Math.tan(this.camera.fov*Math.PI/360) * 460;
+    const halfW = halfH * aspect;
+    // 屏幕归一化 (0-1) → NDC (-1..1)
+    const ndcX = sx*2 - 1;
+    const ndcY = sy*2 - 1;
+    // 但注意：bg-canvas 是全屏的，与 deck 1280x720 的 aspect 可能不同
+    // 我们的 sx sy 是相对 1280x720 的百分比，需按 deck aspect 换算
+    // 这里以 deck aspect=16/9 计算世界坐标
+    const deckAspect = 1280/720;
+    const worldHalfH = Math.tan(this.camera.fov*Math.PI/360) * 460;
+    const worldHalfW = worldHalfH * deckAspect;
+    // 相机实际 aspect 可能不同，但 sun 世界位置在场景里，投影会随相机变化
+    // 简化：直接用 deck aspect 计算目标世界坐标，然后相机 fitDeck 时会等比缩放
+    this.sunGroup.position.x = ndcX * worldHalfW;
+    this.sunGroup.position.y = ndcY * worldHalfH;
+  },
+  setSunPosition(x,y,z){ this.sunGroup.position.set(x,y,z); },
+
+  setCameraForSlide(n){
+    // 保持相机在 z=460 看向原点，通过移动 sunGroup 定位
+    // 页 1: 太阳在 (71%, 48%) → NDC
+    const map = {
+      1:{sx:0.71, sy:0.48, scale:1.0},
+      2:{sx:0.54, sy:0.54, scale:0.76},   // 直径 44% → scale 44/60
+      3:{sx:1.5, sy:0.5, scale:0.0},     // 磁层页：隐藏太阳，SVG 画地球
+      4:{sx:1.2, sy:0.5, scale:0.0},      // 隐藏太阳
+      5:{sx:1.2, sy:0.5, scale:0.0},
+      6:{sx:0.86, sy:0.82, scale:0.42},   // 远景太阳 24% 直径
+    };
+    const m = map[n] || map[1];
+    if (m.scale === 0){
+      this.sunGroup.visible = false;
+    } else {
+      this.sunGroup.visible = true;
+      // 直径缩放通过 group.scale
+      this.sunGroup.scale.setScalar(m.scale);
+      this.setSunScreenPosition(m.sx, m.sy);
+    }
+    // 磁弧可见性：页 1,2 显；页 6 半显
+    if (this.magArcs && this.magArcs.group){
+      if (n===1 || n===2) this.magArcs.group.visible = true;
+      else if (n===6) this.magArcs.group.visible = true;
+      else this.magArcs.group.visible = false;
+    }
+    // 光子粒子：页 1,2,6 显；页 3,4,5 隐（页 5 有自己的光幕）
+    if (this.photonPoints){
+      this.photonPoints.visible = (n===1||n===2||n===6);
+    }
+    // flare 系统：页 2 释放时打开
+    if (this.flareSystem) this.flareSystem.visible = (n===2 && this._flareOn);
+  },
+
+  // ---------- 工厂：恒星（5 层 fBM shader） ----------
+  makeSun(R){
+    const geo = new THREE.SphereGeometry(R, 96, 64);
+    const uniforms = {
+      uTime:{value:0},
+      uIntensity:{value:1.0},
+    };
+    const mat = new THREE.ShaderMaterial({
+      uniforms,
+      vertexShader:`
+        varying vec3 vPos;
+        varying vec3 vNormal;
+        void main(){
+          vPos = position;
+          vNormal = normalize(normalMatrix*normal);
+          gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);
+        }`,
+      fragmentShader:`
+        precision highp float;
+        uniform float uTime;
+        uniform float uIntensity;
+        varying vec3 vPos;
+        varying vec3 vNormal;
+
+        // Simplex 3D noise (Ashima)
+        vec3 mod289(vec3 x){return x - floor(x*(1.0/289.0))*289.0;}
+        vec4 mod289(vec4 x){return x - floor(x*(1.0/289.0))*289.0;}
+        vec4 permute(vec4 x){return mod289(((x*34.0)+1.0)*x);}
+        vec4 taylorInvSqrt(vec4 r){return 1.79284291400159 - 0.85373472095314*r;}
+        float snoise(vec3 v){
+          const vec2 C = vec2(1.0/6.0, 1.0/3.0);
+          const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+          vec3 i  = floor(v + dot(v, C.yyy) );
+          vec3 x0 = v - i + dot(i, C.xxx) ;
+          vec3 g = step(x0.yzx, x0.xyz);
+          vec3 l = 1.0 - g;
+          vec3 i1 = min(g.xyz, l.zxy);
+          vec3 i2 = max(g.xyz, l.zxy);
+          vec3 x1 = x0 - i1 + C.xxx;
+          vec3 x2 = x0 - i2 + C.yyy;
+          vec3 x3 = x0 - D.yyy;
+          i = mod289(i);
+          vec4 p = permute( permute( permute(
+                    i.z + vec4(0.0, i1.z, i2.z, 1.0 ))
+                  + i.y + vec4(0.0, i1.y, i2.y, 1.0 ))
+                  + i.x + vec4(0.0, i1.x, i2.x, 1.0 ));
+          float n_ = 0.142857142857;
+          vec3 ns = n_ * D.wyz - D.xzx;
+          vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+          vec4 x_ = floor(j * ns.z);
+          vec4 y_ = floor(j - 7.0 * x_);
+          vec4 x = x_ *ns.x + ns.yyyy;
+          vec4 y = y_ *ns.x + ns.yyyy;
+          vec4 h = 1.0 - abs(x) - abs(y);
+          vec4 b0 = vec4( x.xy, y.xy );
+          vec4 b1 = vec4( x.zw, y.zw );
+          vec4 s0 = floor(b0)*2.0 + 1.0;
+          vec4 s1 = floor(b1)*2.0 + 1.0;
+          vec4 sh = -step(h, vec4(0.0));
+          vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy ;
+          vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww ;
+          vec3 p0 = vec3(a0.xy,h.x);
+          vec3 p1 = vec3(a0.zw,h.y);
+          vec3 p2 = vec3(a1.xy,h.z);
+          vec3 p3 = vec3(a1.zw,h.w);
+          vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2,p2), dot(p3,p3)));
+          p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+          vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+          m = m*m;
+          return 42.0 * dot( m*m, vec4( dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3) ) );
+        }
+        float fbm(vec3 p){
+          float v = 0.0;
+          float a = 0.5;
+          for(int i=0;i<5;i++){
+            v += a * snoise(p);
+            p *= 2.0;
+            a *= 0.5;
+          }
+          return v;
+        }
+        void main(){
+          vec3 n = normalize(vPos);
+          float t = uTime * 0.10;
+          // 米粒对流（高频）+ 中频湍流 + 低频暗带
+          float g1 = fbm(n*4.0 + vec3(t,0.0,t*0.5));
+          float g2 = fbm(n*10.0 - vec3(0.0,t,t*0.3));
+          float g3 = fbm(n*22.0 + vec3(t*0.7,t*0.2,0.0));
+          float v = 0.55*g1 + 0.30*g2 + 0.20*g3;
+          v = smoothstep(-0.55, 0.65, v);
+          // 色标：深赤铜 → 灼热亮金 → 白热核
+          vec3 cDeep  = vec3(0.24, 0.06, 0.015); // 深赤铜 #7A2406
+          vec3 cHot   = vec3(0.96, 0.55, 0.15);  // 灼热琥珀金 #F59C32
+          vec3 cWhite = vec3(1.0, 0.96, 0.83);   // 白热核 #FFF6D4
+          vec3 col = mix(cDeep, cHot, smoothstep(0.15, 0.65, v));
+          col = mix(col, cWhite, smoothstep(0.72, 0.92, v));
+          // 小尺度黑子群（局部暗斑，不居中）
+          float spots = fbm(n*8.0 + vec3(3.7, 1.2, 2.1) + t*0.15);
+          spots = smoothstep(0.55, 0.75, spots);
+          // 只在特定区域出现（用另一噪声门控）
+          float mask = smoothstep(0.2, 0.5, fbm(n*3.0 + vec3(-1.2, 4.4, 0.8)));
+          spots *= mask;
+          col = mix(col, vec3(0.09, 0.02, 0.005), spots * 0.85); // 黑子暗核 #220802
+          // 临边昏暗（limb darkening）
+          float mu = clamp(dot(vNormal, vec3(0.0,0.0,1.0)), 0.0, 1.0);
+          float limb = pow(mu, 0.55);
+          col *= (0.35 + 0.75*limb);
+          // 边缘细亮色球弧光
+          float rim = smoothstep(0.10, 0.02, 1.0-mu);
+          col += vec3(1.0, 0.65, 0.25) * rim * 0.6;
+          col *= uIntensity;
+          gl_FragColor = vec4(col, 1.0);
+        }`
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    return {mesh, uniforms};
+  },
+
+  // ---------- 工厂：无硬边日冕 Sprite ----------
+  makeCoronaSprite(R){
+    const size = 512;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = size;
+    const ctx = cv.getContext('2d');
+    const g = ctx.createRadialGradient(size/2, size/2, 0, size/2, size/2, size/2);
+    g.addColorStop(0.00, 'rgba(255, 200, 110, 0.55)');
+    g.addColorStop(0.36, 'rgba(255, 145, 45, 0.32)');
+    g.addColorStop(0.56, 'rgba(225,  90, 20, 0.10)');
+    g.addColorStop(0.78, 'rgba(180,  50, 10, 0.00)');
+    g.addColorStop(1.00, 'rgba(0, 0, 0, 0.00)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,size,size);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.needsUpdate = true;
+    const mat = new THREE.SpriteMaterial({
+      map:tex,
+      blending:THREE.AdditiveBlending,
+      depthWrite:false,
+      depthTest:true,
+      transparent:true,
+    });
+    const sp = new THREE.Sprite(mat);
+    sp.scale.set(R*3.1, R*3.1, 1);
+    sp.renderOrder = -1;
+    return sp;
+  },
+
+  // ---------- 工厂：磁力线拱弧 + 等离子光珠 ----------
+  makeMagArcs(count, R){
+    const group = new THREE.Group();
+    const arcCurves = [];
+    const colors = [
+      new THREE.Color(1.0, 0.96, 0.83),
+      new THREE.Color(1.0, 0.75, 0.35),
+      new THREE.Color(0.98, 0.55, 0.15),
+    ];
+    for (let i=0; i<count; i++){
+      // 随机起点方位（赤道带附近）
+      const phi = Math.random()*Math.PI*2;
+      const archH = R*(0.30 + Math.random()*0.42);
+      // 起终点偏移
+      const span = R*(0.12 + Math.random()*0.20);
+      const p0 = new THREE.Vector3(
+        Math.cos(phi)*R*1.02,
+        Math.sin(phi)*R*0.15 + (Math.random()-0.5)*R*0.15,
+        Math.sin(phi)*R*1.02
+      );
+      const p1 = new THREE.Vector3(
+        Math.cos(phi+0.35)*R*1.02,
+        Math.sin(phi+0.35)*R*0.15 + (Math.random()-0.5)*R*0.15,
+        Math.sin(phi+0.35)*R*1.02
+      );
+      // 控制点在太阳上方
+      const mid = p0.clone().add(p1).multiplyScalar(0.5);
+      mid.y += archH;
+      mid.x *= (1 + (Math.random()-0.5)*0.15);
+      mid.z *= (1 + (Math.random()-0.5)*0.15);
+      const curve = new THREE.CatmullRomCurve3([p0, mid, p1], false, 'catmullrom', 0.5);
+      arcCurves.push(curve);
+      const tubeGeo = new THREE.TubeGeometry(curve, 64, R*0.011, 8, false);
+      const col = colors[i%3];
+      const tubeMat = new THREE.MeshBasicMaterial({
+        color:col,
+        transparent:true,
+        opacity:0.72,
+        blending:THREE.AdditiveBlending,
+        depthWrite:false,
+      });
+      const tube = new THREE.Mesh(tubeGeo, tubeMat);
+      tube.userData.baseColor = col.clone();
+      tube.userData.phase = Math.random()*Math.PI*2;
+      group.add(tube);
+    }
+    // 等离子光珠：100 颗沿曲线运动
+    const pearlCount = 100;
+    const pearlGeo = new THREE.BufferGeometry();
+    const pearlPos = new Float32Array(pearlCount*3);
+    const pearlCol = new Float32Array(pearlCount*3);
+    const pearlProg = new Float32Array(pearlCount);
+    const pearlSpeed = new Float32Array(pearlCount);
+    const pearlArc = new Int32Array(pearlCount);
+    const pearlSize = new Float32Array(pearlCount);
+    for (let i=0;i<pearlCount;i++){
+      pearlProg[i] = Math.random();
+      pearlSpeed[i] = 0.25 + Math.random()*0.55;
+      pearlArc[i] = Math.floor(Math.random()*arcCurves.length);
+      pearlSize[i] = 3 + Math.random()*4;
+      pearlPos[i*3]=0; pearlPos[i*3+1]=-9999; pearlPos[i*3+2]=0;
+      const hot = Math.random();
+      if (hot<0.5){ pearlCol[i*3]=1.0; pearlCol[i*3+1]=0.98; pearlCol[i*3+2]=0.88;}
+      else if (hot<0.85){ pearlCol[i*3]=1.0; pearlCol[i*3+1]=0.78; pearlCol[i*3+2]=0.36;}
+      else { pearlCol[i*3]=0.98; pearlCol[i*3+1]=0.5; pearlCol[i*3+2]=0.15;}
+    }
+    pearlGeo.setAttribute('position', new THREE.BufferAttribute(pearlPos, 3));
+    pearlGeo.setAttribute('color', new THREE.BufferAttribute(pearlCol, 3));
+    pearlGeo.setAttribute('size', new THREE.BufferAttribute(pearlSize, 1));
+    const pearlTex = this.makeGlowTexture();
+    const pearlMat = new THREE.ShaderMaterial({
+      uniforms:{ uTex:{value:pearlTex} },
+      vertexShader:`
+        attribute float size;
+        varying vec3 vColor;
+        void main(){
+          vColor = color;
+          vec4 mv = modelViewMatrix*vec4(position,1.0);
+          gl_PointSize = size * (300.0/-mv.z);
+          gl_Position = projectionMatrix*mv;
+        }`,
+      fragmentShader:`
+        uniform sampler2D uTex;
+        varying vec3 vColor;
+        void main(){
+          vec4 t = texture2D(uTex, gl_PointCoord);
+          gl_FragColor = vec4(vColor*1.4, 1.0) * t;
+        }`,
+      transparent:true,
+      depthWrite:false,
+      blending:THREE.AdditiveBlending,
+      vertexColors:true,
+    });
+    const pearls = new THREE.Points(pearlGeo, pearlMat);
+    pearls.userData = {prog:pearlProg, speed:pearlSpeed, arc:pearlArc, curves:arcCurves};
+    group.add(pearls);
+    return {group, curves:arcCurves, tubes:group.children.slice(0,count), pearls};
+  },
+
+  // ---------- 工厂：光子粒子海 7000 ----------
+  makePhotons(count, R){
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(count*3);
+    const col = new Float32Array(count*3);
+    const size = new Float32Array(count);
+    const vel = new Float32Array(count*3);
+    const life = new Float32Array(count);
+    const maxLife = new Float32Array(count);
+    const palette = [
+      [1.0, 0.99, 0.91],  // 白热 #FFFCE8
+      [1.0, 0.77, 0.36],  // 亮金 #FFC45C
+      [0.96, 0.51, 0.20], // 暖橙 #F58232
+      [0.35, 0.91, 0.67], // 极光翡翠 #58E8AA
+    ];
+    for (let i=0;i<count;i++){
+      this._respawnPhoton(i, pos, vel, life, maxLife, R, true);
+      const c = palette[Math.floor(Math.random()*palette.length)];
+      col[i*3]=c[0]; col[i*3+1]=c[1]; col[i*3+2]=c[2];
+      size[i] = 4 + Math.random()*7;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('size', new THREE.BufferAttribute(size, 1));
+    const tex = this.makeGlowTexture();
+    const mat = new THREE.ShaderMaterial({
+      uniforms:{ uTex:{value:tex} },
+      vertexShader:`
+        attribute float size;
+        varying vec3 vColor;
+        void main(){
+          vColor = color;
+          vec4 mv = modelViewMatrix*vec4(position,1.0);
+          gl_PointSize = size * (260.0/-mv.z);
+          gl_Position = projectionMatrix*mv;
+        }`,
+      fragmentShader:`
+        uniform sampler2D uTex;
+        varying vec3 vColor;
+        void main(){
+          vec4 t = texture2D(uTex, gl_PointCoord);
+          gl_FragColor = vec4(vColor*1.15, 0.92) * t;
+        }`,
+      transparent:true,
+      depthWrite:false,
+      blending:THREE.AdditiveBlending,
+      vertexColors:true,
+    });
+    const pts = new THREE.Points(geo, mat);
+    pts.userData = {vel, life, maxLife, R, count};
+    return {points:pts};
+  },
+  _respawnPhoton(i, pos, vel, life, maxLife, R, initial){
+    // 从太阳球面附近随机点出发，向外飞
+    const th = Math.random()*Math.PI*2;
+    const ph = Math.acos(2*Math.random()-1);
+    const rr = R*(1.02 + Math.random()*0.15);
+    const x = Math.sin(ph)*Math.cos(th);
+    const y = Math.sin(ph)*Math.sin(th);
+    const z = Math.cos(ph);
+    pos[i*3]=x*rr; pos[i*3+1]=y*rr; pos[i*3+2]=z*rr;
+    const spd = 25 + Math.random()*70;
+    // 向右上偏向（避免糊掉左侧文字）
+    const bias = 0.35;
+    vel[i*3]   = (x + bias*0.6)*(spd);
+    vel[i*3+1] = (y + bias*0.3)*(spd*0.7);
+    vel[i*3+2] = z*(spd*0.6);
+    if (initial){
+      life[i] = Math.random()*8;
+      maxLife[i] = 4 + Math.random()*8;
+    } else {
+      life[i] = 0;
+      maxLife[i] = 4 + Math.random()*8;
+    }
+  },
+
+  // ---------- 工厂：耀斑洪流（页 2 用） ----------
+  makeFlare(count){
+    const group = new THREE.Group();
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(count*3);
+    const col = new Float32Array(count*3);
+    const size = new Float32Array(count);
+    // 定向：从 (0,0,0) 朝 (1, 0.5, 0) 方向（右上）
+    const dir = new THREE.Vector3(0.9, 0.5, 0.1).normalize();
+    for (let i=0;i<count;i++){
+      pos[i*3]=0; pos[i*3+1]=0; pos[i*3+2]=0;
+      const hot = Math.random();
+      if (hot<0.4){ col[i*3]=1.0; col[i*3+1]=0.96; col[i*3+2]=0.83;}
+      else if (hot<0.75){ col[i*3]=1.0; col[i*3+1]=0.7; col[i*3+2]=0.2;}
+      else { col[i*3]=0.95; col[i*3+1]=0.35; col[i*3+2]=0.08;}
+      size[i] = 3 + Math.random()*6;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('size', new THREE.BufferAttribute(size, 1));
+    const tex = this.makeGlowTexture();
+    const mat = new THREE.ShaderMaterial({
+      uniforms:{ uTex:{value:tex} },
+      vertexShader:`
+        attribute float size;
+        varying vec3 vColor;
+        void main(){
+          vColor = color;
+          vec4 mv = modelViewMatrix*vec4(position,1.0);
+          gl_PointSize = size * (280.0/-mv.z);
+          gl_Position = projectionMatrix*mv;
+        }`,
+      fragmentShader:`
+        uniform sampler2D uTex;
+        varying vec3 vColor;
+        void main(){
+          vec4 t = texture2D(uTex, gl_PointCoord);
+          gl_FragColor = vec4(vColor*1.4, 1.0) * t;
+        }`,
+      transparent:true, depthWrite:false,
+      blending:THREE.AdditiveBlending, vertexColors:true,
+    });
+    const pts = new THREE.Points(geo, mat);
+    group.add(pts);
+    group.userData = {dir, count, t:0, playing:false,
+      vel:new Float32Array(count)};
+    for (let i=0;i<count;i++) group.userData.vel[i] = 180 + Math.random()*240;
+    return group;
+  },
+
+  // ---------- 工厂：深空星 ----------
+  makeStars(count, spread){
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(count*3);
+    const col = new Float32Array(count*3);
+    const size = new Float32Array(count);
+    for (let i=0;i<count;i++){
+      pos[i*3]   = (Math.random()-0.5)*spread;
+      pos[i*3+1] = (Math.random()-0.5)*spread;
+      pos[i*3+2] = -Math.random()*spread*1.4 - 100;
+      const mag = Math.pow(Math.random(), 2.5);
+      const bright = 0.3 + mag*0.7;
+      // 大部分冷白，少量蓝白，少量暖黄
+      const t = Math.random();
+      if (t<0.7){ col[i*3]=bright; col[i*3+1]=bright; col[i*3+2]=bright;}
+      else if (t<0.9){ col[i*3]=bright*0.85; col[i*3+1]=bright*0.9; col[i*3+2]=bright;}
+      else { col[i*3]=bright; col[i*3+1]=bright*0.85; col[i*3+2]=bright*0.6;}
+      size[i] = 0.6 + Math.pow(Math.random(),3)*3.5;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('size', new THREE.BufferAttribute(size, 1));
+    const tex = this.makeGlowTexture();
+    const mat = new THREE.ShaderMaterial({
+      uniforms:{uTex:{value:tex}, uTime:{value:0}},
+      vertexShader:`
+        attribute float size;
+        varying vec3 vColor;
+        varying float vRand;
+        uniform float uTime;
+        void main(){
+          vColor = color;
+          vRand = fract(sin(dot(position.xyz, vec3(12.9898,78.233,37.719)))*43758.5453);
+          vec4 mv = modelViewMatrix*vec4(position,1.0);
+          float twk = 0.75 + 0.25*sin(uTime*2.0 + vRand*6.28);
+          gl_PointSize = size * twk * (500.0/-mv.z);
+          gl_Position = projectionMatrix*mv;
+        }`,
+      fragmentShader:`
+        uniform sampler2D uTex;
+        varying vec3 vColor;
+        void main(){
+          vec4 t = texture2D(uTex, gl_PointCoord);
+          gl_FragColor = vec4(vColor, 1.0) * t;
+        }`,
+      transparent:true, depthWrite:false,
+      blending:THREE.AdditiveBlending, vertexColors:true,
+    });
+    const pts = new THREE.Points(geo, mat);
+    pts.userData.mat = mat;
+    return pts;
+  },
+
+  // ---------- 圆形发光精灵纹理 ----------
+  makeGlowTexture(){
+    const s = 128;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = s;
+    const ctx = cv.getContext('2d');
+    const g = ctx.createRadialGradient(s/2,s/2,0, s/2,s/2,s/2);
+    g.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+    g.addColorStop(0.25,'rgba(255,255,255,0.65)');
+    g.addColorStop(0.55,'rgba(255,255,255,0.22)');
+    g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,s,s);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.needsUpdate = true;
+    return tex;
+  },
+
+  // ---------- 主循环 ----------
+  animate(){
+    requestAnimationFrame(()=>this.animate());
+    if (!this.renderer) return;
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const t = this.clock.elapsedTime;
+    if (!this.running) { this.renderer.render(this.scene, this.camera); return; }
+
+    // 太阳 shader
+    if (this.sunUniforms) this.sunUniforms.uTime.value = t;
+    // 太阳自转
+    if (this.sunMesh) this.sunMesh.rotation.y += dt*0.06;
+
+    // 星闪烁
+    if (this.stars && this.stars.userData.mat)
+      this.stars.userData.mat.uniforms.uTime.value = t;
+
+    // 磁弧脉动
+    if (this.magArcs && this.magArcs.group.visible){
+      const tubes = this.magArcs.tubes;
+      for (let i=0;i<tubes.length;i++){
+        const tb = tubes[i];
+        tb.material.opacity = 0.55 + 0.25*Math.sin(t*1.2 + tb.userData.phase);
+      }
+      // 等离子光珠沿曲线运动
+      const pearls = this.magArcs.pearls;
+      const prog = pearls.userData.prog;
+      const speed = pearls.userData.speed;
+      const arcIdx = pearls.userData.arc;
+      const curves = pearls.userData.curves;
+      const posArr = pearls.geometry.attributes.position.array;
+      const n = prog.length;
+      for (let i=0;i<n;i++){
+        prog[i] += dt*speed[i];
+        if (prog[i] > 1) prog[i] -= 1.0;
+        const p = curves[arcIdx[i]].getPoint(prog[i]);
+        posArr[i*3]   = p.x;
+        posArr[i*3+1] = p.y;
+        posArr[i*3+2] = p.z;
+      }
+      pearls.geometry.attributes.position.needsUpdate = true;
+    }
+
+    // 光子海
+    if (this.photonPoints && this.photonPoints.visible){
+      const ud = this.photonPoints.userData;
+      const pos = this.photonPoints.geometry.attributes.position.array;
+      const {vel, life, maxLife, R, count} = ud;
+      for (let i=0;i<count;i++){
+        life[i] += dt;
+        if (life[i] > maxLife[i] ||
+            Math.abs(pos[i*3])>700 || Math.abs(pos[i*3+1])>500){
+          this._respawnPhoton(i, pos, vel, life, maxLife, R, false);
+        } else {
+          pos[i*3]   += vel[i*3]*dt;
+          pos[i*3+1] += vel[i*3+1]*dt;
+          pos[i*3+2] += vel[i*3+2]*dt;
+          // 轻微阻尼
+          vel[i*3]   *= 0.999;
+          vel[i*3+1] *= 0.999;
+          vel[i*3+2] *= 0.999;
+        }
+      }
+      this.photonPoints.geometry.attributes.position.needsUpdate = true;
+    }
+
+    // 耀斑
+    if (this.flareSystem && this.flareSystem.visible && this.flareSystem.userData.playing){
+      const ud = this.flareSystem.userData;
+      ud.t += dt;
+      const pts = this.flareSystem.children[0];
+      const pos = pts.geometry.attributes.position.array;
+      const {dir, count, vel} = ud;
+      for (let i=0;i<count;i++){
+        const d = ud.t * vel[i];
+        // 从太阳表面 (R=100) 开始
+        const r0 = 100;
+        const spread = (i%3)*0.15;
+        pos[i*3]   = dir.x*(r0+d) + Math.sin(i*1.3)*spread*40;
+        pos[i*3+1] = dir.y*(r0+d) + Math.cos(i*1.7)*spread*40;
+        pos[i*3+2] = dir.z*(r0+d) + Math.sin(i*0.9)*spread*30;
+      }
+      pts.geometry.attributes.position.needsUpdate = true;
+      if (ud.t > 3) { ud.t = 0; }
+    }
+
+    this.renderer.render(this.scene, this.camera);
+  },
+};
+
+// 启动 3D
+BG.init();
+
+// ============================================================
+// deck 缩放 + 导航
+// ============================================================
+const deck = document.getElementById('deck');
+function fitDeck(){
+  const s = Math.min(window.innerWidth/1280, window.innerHeight/720);
+  deck.style.transform = `scale(${s})`;
+}
+window.addEventListener('resize', fitDeck);
+fitDeck();
+
+const slides = Array.from(document.querySelectorAll('.slide'));
+const total = slides.length;
+document.getElementById('pgAll').textContent = String(total).padStart(2,'0');
+let current = 1;
+
+function goto(n, dir){
+  n = Math.max(1, Math.min(total, n));
+  if (n === current) return;
+  const from = slides[current-1];
+  const to = slides[n-1];
+  from.classList.add('leaving');
+  from.classList.remove('active');
+  setTimeout(()=>from.classList.remove('leaving'), 600);
+  to.classList.add('active');
+  current = n;
+  document.getElementById('pgNow').textContent = String(n).padStart(2,'0');
+  document.getElementById('pgBar').style.width = (n/total*100)+'%';
+  BG.currentSlide = n;
+  BG.setCameraForSlide(n);
+  if (window.slideInits[n]) window.slideInits[n]();
+  window.dispatchEvent(new CustomEvent('slidechange',{detail:{slide:n}}));
+}
+
+// 键盘
+window.addEventListener('keydown', e=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+  if (e.key==='ArrowRight' || e.key===' ' || e.key==='PageDown'){ goto(current+1); e.preventDefault();}
+  else if (e.key==='ArrowLeft' || e.key==='PageUp'){ goto(current-1); e.preventDefault();}
+});
+
+// URL 参数直跳
+window.addEventListener('load', ()=>{
+  window.focus();
+  const q = new URLSearchParams(location.search).get('slide');
+  if (q){
+    const n = parseInt(q,10);
+    if (!isNaN(n) && n>=1 && n<=total){
+      slides.forEach(s=>s.classList.remove('active'));
+      slides[n-1].classList.add('active');
+      current = n;
+      document.getElementById('pgNow').textContent = String(n).padStart(2,'0');
+      document.getElementById('pgBar').style.width = (n/total*100)+'%';
+      BG.currentSlide = n;
+      BG.setCameraForSlide(n);
+      if (window.slideInits[n]) window.slideInits[n]();
+    }
+  } else {
+    BG.setCameraForSlide(1);
+    if (window.slideInits[1]) window.slideInits[1]();
+  }
+});
+
+// ============================================================
+// 页 2
+window.slideInits[2] = function(){
+  const btnStore = document.getElementById('s2-store');
+  const btnRel   = document.getElementById('s2-release');
+  const btnReset = document.getElementById('s2-reset');
+  if (!btnStore._bound){
+    btnStore._bound = true;
+    const setMode = (m)=>{
+      [btnStore,btnRel,btnReset].forEach(b=>b.classList.remove('on'));
+      if (m==='store') btnStore.classList.add('on');
+      else if (m==='release') btnRel.classList.add('on');
+      else btnReset.classList.add('on');
+      BG._flareOn = (m==='release');
+      if (BG.flareSystem){
+        BG.flareSystem.visible = BG._flareOn;
+        BG.flareSystem.userData.playing = BG._flareOn;
+        BG.flareSystem.userData.t = 0;
+      }
+      // 磁弧扭结：store 时增粗加亮
+      if (BG.magArcs && BG.magArcs.tubes){
+        BG.magArcs.tubes.forEach(tb=>{
+          tb.material.opacity = (m==='store') ? 0.95 : 0.72;
+        });
+      }
+      // 重新应用当前页可见性
+      BG.setCameraForSlide(BG.currentSlide);
+    };
+    btnStore.addEventListener('click', e=>{e.stopPropagation(); setMode('store');});
+    btnRel.addEventListener('click',  e=>{e.stopPropagation(); setMode('release');});
+    btnReset.addEventListener('click',e=>{e.stopPropagation(); setMode('reset');});
+  }
+  // 进页默认：释放
+  BG._flareOn = true;
+  if (BG.flareSystem){
+    BG.flareSystem.visible = true;
+    BG.flareSystem.userData.playing = true;
+    BG.flareSystem.userData.t = 0;
+  }
+};
+
+// 页 3
+window.slideInits[3] = function(){
+  const svg = document.getElementById('s3-svg');
+  const wind = document.getElementById('s3-wind');
+  const funnels = document.getElementById('s3-funnels');
+  const btnN = document.getElementById('s3-north');
+  const btnS = document.getElementById('s3-south');
+  if (!svg._bound){
+    svg._bound = true;
+    // 生成太阳风粒子（DOM 圆点 + CSS 动画）
+    const N = 140;
+    for (let i=0;i<N;i++){
+      const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+      const y = 40 + Math.random()*640;
+      const r = 1.5 + Math.random()*2.8;
+      c.setAttribute('cx', 100);
+      c.setAttribute('cy', y);
+      c.setAttribute('r', r);
+      const col = Math.random()<0.55 ? '#FFC45C' : (Math.random()<0.5?'#F6A035':'#FFF8E0');
+      c.setAttribute('fill', col);
+      c.setAttribute('opacity', 0.85);
+      c.style.filter = `drop-shadow(0 0 ${3+r*2}px ${col})`;
+      const dur = 2.0 + Math.random()*1.6;
+      const delay = -Math.random()*dur;
+      c.style.animation = `s3wind ${dur}s linear ${delay}s infinite`;
+      wind.appendChild(c);
+    }
+    // IMF 切换
+    const setImf = (south)=>{
+      btnN.classList.toggle('on', !south);
+      btnS.classList.toggle('on', south);
+      if (south){
+        funnels.setAttribute('opacity','1');
+        funnels.style.filter='drop-shadow(0 0 8px #4EE09C)';
+        // 增加粒子倾泻效果（额外加绿点）
+        document.querySelectorAll('#s3-ej').forEach(e=>e.remove());
+        for (let i=0;i<28;i++){
+          const e = document.createElementNS('http://www.w3.org/2000/svg','circle');
+          e.setAttribute('id','s3-ej');
+          const top = Math.random()<0.5;
+          const startY = top ? 200 : 520;
+          const endY = top ? 320 : 400;
+          e.setAttribute('cx', 820 + (Math.random()-0.5)*30);
+          e.setAttribute('cy', startY);
+          e.setAttribute('r', 1.5 + Math.random()*2);
+          e.setAttribute('fill', '#4EE09C');
+          e.style.filter = 'drop-shadow(0 0 6px #4EE09C)';
+          const dur = 1.2 + Math.random()*0.8;
+          e.style.animation = `s3ej ${dur}s linear ${-Math.random()*dur}s infinite`;
+          e.setAttribute('data-end', endY);
+          svg.appendChild(e);
+        }
+      } else {
+        funnels.setAttribute('opacity','0.25');
+        funnels.style.filter='none';
+        document.querySelectorAll('#s3-ej').forEach(e=>e.remove());
+      }
+    };
+    btnN.addEventListener('click', e=>{e.stopPropagation(); setImf(false);});
+    btnS.addEventListener('click', e=>{e.stopPropagation(); setImf(true);});
+    svg._setImf = setImf;
+  }
+  // 进页默认南向
+  svg._setImf(true);
+};
+
+// 页 4
+window.slideInits[4] = function(){
+  const svg = document.getElementById('s4-svg');
+  const beams = document.getElementById('s4-beams');
+  const sparks = document.getElementById('s4-sparks');
+  if (!svg._bound){
+    svg._bound = true;
+    // 生成 40 条电子束
+    const N = 40;
+    for (let i=0;i<N;i++){
+      const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+      const x = 120 + Math.random()*560;
+      line.setAttribute('x1', x);
+      line.setAttribute('y1', 20);
+      line.setAttribute('x2', x);
+      line.setAttribute('y2', 80);
+      line.setAttribute('stroke', '#FFF8E0');
+      line.setAttribute('stroke-width', 1 + Math.random()*1.5);
+      line.setAttribute('stroke-linecap', 'round');
+      line.style.filter = 'drop-shadow(0 0 3px #FFF8E0)';
+      const dur = 1.4 + Math.random()*1.2;
+      line.style.animation = `s4beam ${dur}s linear ${-Math.random()*dur}s infinite`;
+      beams.appendChild(line);
+      // 撞击火花
+      const sp = document.createElementNS('http://www.w3.org/2000/svg','circle');
+      const targetY = [260, 440, 580][Math.floor(Math.random()*3)];
+      sp.setAttribute('cx', x);
+      sp.setAttribute('cy', targetY);
+      sp.setAttribute('r', 3 + Math.random()*3);
+      const col = targetY<300 ? '#E86A28' : (targetY<500 ? '#4EE09C' : '#BE50DC');
+      sp.setAttribute('fill', col);
+      sp.style.filter = `drop-shadow(0 0 8px ${col})`;
+      sp.style.animation = `s4spark ${dur}s linear ${-Math.random()*dur}s infinite`;
+      sparks.appendChild(sp);
+    }
+    // 标签高亮切换
+    const tabs = document.querySelectorAll('#s4 .s4-tab');
+    const bands = document.querySelectorAll('#s4 .s4-band');
+    const setKey = (k)=>{
+      tabs.forEach(t=>t.classList.toggle('on', t.dataset.key===k));
+      bands.forEach(b=>{
+        if (b.dataset.key===k){
+          b.setAttribute('opacity', b.dataset.key==='ogreen' ? '1' : (b.dataset.key==='ored'?'1':'0.95'));
+          b.style.filter = 'drop-shadow(0 0 30px currentColor)';
+        } else {
+          b.setAttribute('opacity', '0.4');
+          b.style.filter = 'none';
+        }
+      });
+    };
+    tabs.forEach(t=>{
+      t.addEventListener('click', e=>{e.stopPropagation(); setKey(t.dataset.key);});
+    });
+    svg._setKey = setKey;
+  }
+  svg._setKey('ogreen');
+};
+
+// 页 5
+window.slideInits[5] = function(){
+  const svg = document.getElementById('s5-sky');
+  const ribbons = document.getElementById('s5-ribbons');
+  const dust = document.getElementById('s5-dust');
+  const slider = document.getElementById('s5-kp');
+  const kpVal = document.getElementById('s5-kp-val');
+  const oval = document.getElementById('s5-oval-shape');
+  const lat = document.getElementById('s5-oval-lat');
+  if (!svg._bound){
+    svg._bound = true;
+    // 极光光幕条带（在天空右上区域 x=500-1280, y=0-380）
+    for (let i=0;i<8;i++){
+      const r = document.createElementNS('http://www.w3.org/2000/svg','path');
+      const y = 40 + i*40 + Math.random()*20;
+      const x0 = 500 + Math.random()*80;
+      const x1 = 1280 - Math.random()*40;
+      const amp = 30 + Math.random()*30;
+      const d = `M ${x0} ${y} Q ${(x0+x1)/2} ${y-amp} ${x1} ${y+15}`;
+      r.setAttribute('d', d);
+      r.setAttribute('fill', 'none');
+      const op = 0.35 + Math.random()*0.35;
+      r.setAttribute('stroke', 'url(#s5-curtain)');
+      r.setAttribute('stroke-width', 22 + Math.random()*30);
+      r.setAttribute('stroke-linecap', 'round');
+      r.setAttribute('opacity', op);
+      r.style.filter = 'drop-shadow(0 0 20px rgba(78,224,156,0.7))';
+      const dur = 4 + Math.random()*3;
+      r.style.animation = `s5ribbon ${dur}s ease-in-out ${-Math.random()*dur}s infinite`;
+      ribbons.appendChild(r);
+    }
+    // 光尘
+    for (let i=0;i<50;i++){
+      const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+      const x = 520 + Math.random()*740;
+      const y = 100 + Math.random()*280;
+      c.setAttribute('cx', x);
+      c.setAttribute('cy', y);
+      c.setAttribute('r', 1 + Math.random()*2.5);
+      c.setAttribute('fill', '#4EE09C');
+      c.style.filter = 'drop-shadow(0 0 5px #4EE09C)';
+      const dur = 3 + Math.random()*4;
+      c.style.animation = `s5dust ${dur}s linear ${-Math.random()*dur}s infinite`;
+      dust.appendChild(c);
+    }
+    // Kp 拖动
+    const update = ()=>{
+      const kp = parseInt(slider.value,10);
+      kpVal.textContent = kp;
+      const borderLat = 66 - 2*kp;
+      lat.textContent = `地磁纬度 ≈ ${borderLat}°`;
+      // 卵圈半径：Kp 0 → 200, Kp 9 → 340
+      const rx = 200 + kp*15;
+      const ry = 55 + kp*8;
+      oval.setAttribute('rx', rx);
+      oval.setAttribute('ry', ry);
+      oval.setAttribute('opacity', 0.35 + kp*0.06);
+      // 光幕强度
+      ribbons.style.opacity = 0.5 + kp*0.06;
+      dust.style.opacity = 0.5 + kp*0.06;
+    };
+    slider.addEventListener('input', update);
+    slider.addEventListener('click', e=>e.stopPropagation());
+    slider.addEventListener('mousedown', e=>e.stopPropagation());
+    svg._update = update;
+  }
+  svg._update();
+};
+
+// 页 6
+window.slideInits[6] = function(){
+  const svg = document.getElementById('s6-curve');
+  const path = document.getElementById('s6-path');
+  const pathFill = document.getElementById('s6-path-fill');
+  const cursor = document.getElementById('s6-cursor');
+  const dot = document.getElementById('s6-dot');
+  const yearLbl = document.getElementById('s6-year');
+  const slider = document.getElementById('s6-year-slider');
+  if (!svg._bound){
+    svg._bound = true;
+    // 生成平滑双峰余弦包络：1996-2026, 周期 ~11 年
+    // 两个极大值：2001-2002 (峰值高), 2013-2014 (峰值中), 2024-2025 (新峰，中等)
+    const x0 = 40, x1 = 1160;
+    const y0 = 260, y1 = 40; // 底部到顶部
+    const yearMin = 1996, yearMax = 2026;
+    const yrToX = y => x0 + (y-yearMin)/(yearMax-yearMin)*(x1-x0);
+    // 三峰包络
+    function activity(y){
+      const peaks = [
+        {c:2002.4, w:4.5, h:1.0},
+        {c:2013.9, w:4.8, h:0.75},
+        {c:2024.9, w:5.0, h:0.7},
+      ];
+      let v = 0;
+      for (const p of peaks){
+        const t = (y - p.c) / p.w;
+        v += p.h * Math.exp(-t*t*2.2);
+      }
+      // 加小抖动（噪声，模拟真实波动）
+      v += 0.04*Math.sin((y-1996)*1.7) + 0.02*Math.sin((y-1996)*3.3);
+      return Math.max(0, Math.min(1.05, v));
+    }
+    // 构造路径
+    const N = 240;
+    let d = '';
+    for (let i=0;i<=N;i++){
+      const t = i/N;
+      const yr = yearMin + t*(yearMax-yearMin);
+      const v = activity(yr);
+      const px = yrToX(yr);
+      const py = y0 - v*(y0-y1);
+      d += (i===0?'M':'L') + px.toFixed(1) + ' ' + py.toFixed(1) + ' ';
+    }
+    path.setAttribute('d', d);
+    // 填充路径
+    const dFill = d + `L ${x1} ${y0} L ${x0} ${y0} Z`;
+    pathFill.setAttribute('d', dFill);
+
+    const update = ()=>{
+      const yr = parseInt(slider.value,10);
+      const px = yrToX(yr);
+      const v = activity(yr);
+      const py = y0 - v*(y0-y1);
+      cursor.setAttribute('x1', px);
+      cursor.setAttribute('x2', px);
+      dot.setAttribute('cx', px);
+      dot.setAttribute('cy', py);
+      yearLbl.setAttribute('x', px);
+      yearLbl.textContent = yr;
+      // 联动：远景太阳亮度 & 磁弧活跃度
+      const intensity = 0.6 + v*0.7;
+      if (window.BG && BG.sunUniforms){
+        BG.sunUniforms.uIntensity.value = intensity;
+      }
+    };
+    slider.addEventListener('input', update);
+    slider.addEventListener('click', e=>e.stopPropagation());
+    slider.addEventListener('mousedown', e=>e.stopPropagation());
+    svg._update = update;
+  }
+  svg._update();
+};
+
+// ============================================================
+// 页 1 初始化
+// ============================================================
+window.slideInits[1] = function(){
+  const btn = document.getElementById('s1-pause');
+  if (btn && !btn._bound){
+    btn._bound = true;
+    btn.addEventListener('click', e=>{
+      e.stopPropagation();
+      BG.running = !BG.running;
+      btn.classList.toggle('on', BG.running);
+      btn.textContent = BG.running ? '静观 · 暂停' : '继续 · 播放';
+    });
+  }
+};
+</script>
+</body>
+</html>

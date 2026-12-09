@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>一粒参数，两个世界：复平面的边界</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,300;8..60,400;8..60,500;8..60,600&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+SC:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+<script>window.slideInits = window.slideInits || {};</script>
+<style>
+:root{
+  --bg:#F4F1E9;
+  --paper:#FBF8F0;
+  --ink:#243137;
+  --ink-2:#6B7075;
+  --ink-3:#8A8F94;
+  --accent:#B08557;      /* 铜金 */
+  --accent-2:#4A6B7A;    /* 灰蓝 */
+  --set:#10131A;         /* 集合内部墨黑 */
+  --rule:rgba(36,49,55,0.14);
+  --rule-strong:rgba(36,49,55,0.32);
+
+  --safe-x:64px;
+  --safe-y:56px;
+  --gap-s:12px;
+  --gap-m:24px;
+  --gap-l:48px;
+  --fs-min:18px;
+
+  --font-display:"Cormorant Garamond","Noto Serif SC","Songti SC",serif;
+  --font-body:"Source Serif 4","Noto Serif SC","Songti SC",serif;
+  --font-mono:"JetBrains Mono","SFMono-Regular",Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--ink);
+  font-family:var(--font-body);overflow:hidden;
+  -webkit-font-smoothing:antialiased;text-rendering:geometricPrecision}
+
+/* -------- 全局背景层 -------- */
+#bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none;background:var(--bg)}
+#bg-grain{position:absolute;inset:0;opacity:.55;mix-blend-mode:multiply}
+#bg-blobs{position:absolute;inset:0}
+.bg-blob{position:absolute;border-radius:50%;filter:blur(120px);opacity:.32;pointer-events:none;
+  will-change:transform}
+.bg-blob.b1{width:640px;height:640px;background:radial-gradient(circle,#D9C49B 0%,transparent 65%);
+  top:-160px;left:-120px;animation:drift1 68s ease-in-out infinite}
+.bg-blob.b2{width:520px;height:520px;background:radial-gradient(circle,#7A95A3 0%,transparent 65%);
+  bottom:-140px;right:-100px;animation:drift2 82s ease-in-out infinite}
+.bg-blob.b3{width:420px;height:420px;background:radial-gradient(circle,#C7B08A 0%,transparent 65%);
+  top:38%;left:52%;opacity:.20;animation:drift3 96s ease-in-out infinite}
+@keyframes drift1{0%,100%{transform:translate(0,0)}50%{transform:translate(80px,60px)}}
+@keyframes drift2{0%,100%{transform:translate(0,0)}50%{transform:translate(-90px,-50px)}}
+@keyframes drift3{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-40px,40px) scale(1.06)}}
+
+/* -------- 舞台与画布 -------- */
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+.deck{position:relative;width:1280px;height:720px;overflow:hidden;background:transparent;
+  transform-origin:center center;
+  box-shadow:0 40px 100px -30px rgba(20,25,35,.30), 0 0 0 1px rgba(36,49,55,.06)}
+
+/* -------- Slide 基础 -------- */
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;
+  transform:translateX(24px);filter:blur(6px);
+  transition:opacity .7s ease, filter .7s ease, transform .7s ease, visibility 0s linear .7s}
+.slide.active{opacity:1;visibility:visible;pointer-events:auto;
+  transform:none;filter:none;
+  transition:opacity .7s ease, filter .7s ease, transform .7s ease, visibility 0s linear 0s}
+.slide.prev{transform:translateX(-24px)}
+
+/* 通用 reveal */
+.slide .reveal{opacity:0;transform:translateY(14px)}
+.slide.active .reveal{animation:rev .8s cubic-bezier(.2,.7,.2,1) both}
+.slide.active .reveal.d1{animation-delay:.15s}
+.slide.active .reveal.d2{animation-delay:.30s}
+.slide.active .reveal.d3{animation-delay:.45s}
+.slide.active .reveal.d4{animation-delay:.60s}
+.slide.active .reveal.d5{animation-delay:.75s}
+@keyframes rev{to{opacity:1;transform:none}}
+
+/* 页码 & HUD */
+.hud{position:absolute;left:0;right:0;bottom:0;height:44px;z-index:50;pointer-events:none;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 var(--safe-x);color:var(--ink-2);font-family:var(--font-mono);font-size:12px;
+  letter-spacing:.14em;text-transform:uppercase}
+.hud .title-tag{opacity:.7}
+.hud .pager{display:flex;align-items:center;gap:12px;pointer-events:auto}
+.hud .pager .num{font-variant-numeric:tabular-nums;color:var(--ink)}
+.hud .pager .sep{opacity:.4}
+.progress{position:absolute;left:0;right:0;bottom:0;height:2px;background:transparent;z-index:51}
+.progress .bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));
+  width:0%;transition:width .7s cubic-bezier(.2,.7,.2,1)}
+
+/* 通用工具类 */
+.scrim-left{position:absolute;top:0;bottom:0;left:0;width:40%;pointer-events:none;
+  background:linear-gradient(90deg, rgba(244,241,233,.94) 0%, rgba(244,241,233,.94) 55%, rgba(244,241,233,0) 100%);
+  z-index:2}
+.scrim-bottom{position:absolute;left:0;right:0;bottom:0;height:22%;pointer-events:none;
+  background:linear-gradient(0deg, rgba(244,241,233,.94) 0%, rgba(244,241,233,.94) 55%, rgba(244,241,233,0) 100%);
+  z-index:2}
+.mono{font-family:var(--font-mono)}
+.serif{font-family:var(--font-display)}
+
+/* 通用控件 */
+.btn{font-family:var(--font-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;
+  padding:8px 14px;border:1px solid var(--rule-strong);background:rgba(251,248,240,.7);
+  color:var(--ink);cursor:pointer;border-radius:2px;transition:all .2s ease;
+  backdrop-filter:blur(6px)}
+.btn:hover{background:rgba(251,248,240,.95);border-color:var(--ink);transform:translateY(-1px)}
+.btn.active{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.btn-group{display:inline-flex;gap:0}
+.btn-group .btn{border-right-width:0}
+.btn-group .btn:last-child{border-right-width:1px}
+
+.chip{display:inline-flex;align-items:center;gap:8px;padding:5px 10px;border:1px solid var(--rule);
+  border-radius:2px;font-family:var(--font-mono);font-size:11px;color:var(--ink-2);
+  letter-spacing:.08em;background:rgba(251,248,240,.6)}
+.chip .dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+
+/* 通用 canvas 容器 */
+.fr-canvas{display:block;width:100%;height:100%;image-rendering:auto}
+.fr-window{position:relative;background:var(--paper);border:1px solid var(--rule);
+  box-shadow:0 8px 40px -20px rgba(20,25,35,.20);overflow:hidden}
+.fr-window::after{content:"";position:absolute;inset:0;pointer-events:none;
+  box-shadow:inset 0 0 0 1px rgba(36,49,55,.04)}
+
+/* 通用坐标刻度（用于分形窗口） */
+.axis-label{position:absolute;font-family:var(--font-mono);font-size:10px;
+  color:var(--ink-2);letter-spacing:.1em;pointer-events:none;z-index:3}
+
+/* 分形图上覆盖的 c / 迭代读数 */
+.fr-readout{position:absolute;font-family:var(--font-mono);font-size:11px;
+  color:var(--paper);letter-spacing:.08em;z-index:3;
+  background:rgba(16,19,26,.72);padding:6px 10px;border-radius:2px;
+  backdrop-filter:blur(4px);pointer-events:none;
+  border:1px solid rgba(255,255,255,.08)}
+
+/* ============ 页面级样式（占位；逐页填充时补充） ============ */
+
+/* SLIDE 1 */
+#s1{color:var(--ink)}
+#s1 .col-l{position:absolute;left:var(--safe-x);top:var(--safe-y);
+  width:calc(28% - var(--safe-x));z-index:5}
+#s1 .col-r{position:absolute;left:36%;right:var(--safe-x);top:17%;bottom:17%;z-index:4}
+#s1 h1{font-family:var(--font-display);font-weight:500;color:var(--ink);
+  font-size:56px;line-height:1.05;letter-spacing:-.01em}
+#s1 h1 em{font-style:italic;color:var(--accent);font-weight:400}
+#s1 .kicker{font-family:var(--font-mono);font-size:11px;letter-spacing:.24em;
+  text-transform:uppercase;color:var(--ink-2);margin-bottom:22px}
+#s1 .kicker::before{content:"";display:inline-block;width:24px;height:1px;
+  background:var(--accent);vertical-align:middle;margin-right:10px}
+#s1 .formula{margin-top:28px;padding:18px 20px;background:rgba(251,248,240,.55);
+  border-left:2px solid var(--accent);font-family:var(--font-mono);font-size:16px;
+  color:var(--ink);line-height:1.6}
+#s1 .formula b{color:var(--accent);font-weight:600}
+#s1 .tagline{margin-top:20px;font-family:var(--font-display);font-style:italic;
+  font-size:22px;color:var(--ink-2);line-height:1.4;max-width:300px}
+#s1 .iter-ctrl{margin-top:36px;display:flex;gap:0;z-index:6}
+#s1 .readout-c{position:absolute;top:14px;left:14px;z-index:5}
+#s1 .readout-n{position:absolute;top:14px;right:14px;z-index:5}
+#s1 .caption{position:absolute;left:14px;bottom:14px;z-index:5;
+  font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;
+  color:rgba(251,248,240,.7);text-transform:uppercase}
+#s1 .corner-mark{position:absolute;font-family:var(--font-mono);font-size:10px;
+  color:var(--ink-3);letter-spacing:.14em;z-index:5}
+
+/* SLIDE 2 */
+#s2 .s2-head{position:absolute;top:var(--safe-y);left:var(--safe-x);right:var(--safe-x);z-index:5}
+#s2 .s2-kicker{font-family:var(--font-mono);font-size:11px;letter-spacing:.24em;
+  text-transform:uppercase;color:var(--accent);margin-bottom:10px}
+#s2 h2{font-family:var(--font-display);font-weight:500;font-size:38px;
+  color:var(--ink);line-height:1.15;letter-spacing:-.005em}
+#s2 h2 em{font-style:italic;color:var(--accent-2);font-weight:400}
+#s2 .s2-lede{margin-top:8px;font-family:var(--font-display);font-style:italic;
+  font-size:19px;color:var(--ink-2)}
+#s2 .s2-scrim{position:absolute;left:0;right:0;bottom:0;height:16%;
+  background:linear-gradient(0deg, rgba(244,241,233,.94), rgba(244,241,233,0));
+  pointer-events:none;z-index:2}
+#s2 .s2-body{position:absolute;left:var(--safe-x);right:var(--safe-x);
+  top:200px;bottom:150px;display:grid;grid-template-columns:1fr 1fr;gap:32px;z-index:3;
+  align-items:stretch}
+#s2 .s2-panel{display:flex;flex-direction:column;gap:10px;min-width:0;height:100%}
+#s2 .s2-panel-head{display:flex;justify-content:space-between;align-items:center;
+  font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;color:var(--ink-2)}
+#s2 .s2-panel-head .s2-tag.mono{color:var(--accent)}
+#s2 .s2-fr{flex:1;min-height:0}
+#s2 .s2-presets{position:absolute;left:var(--safe-x);bottom:100px;
+  display:flex;gap:6px;z-index:5}
+#s2 .s2-presets .btn{padding:5px 10px;font-size:10px}
+#s2 .s2-footer{position:absolute;left:var(--safe-x);right:var(--safe-x);bottom:56px;
+  display:grid;grid-template-columns:repeat(4,1fr);gap:24px;z-index:5;
+  padding:14px 0 0;border-top:1px solid var(--rule)}
+#s2 .s2-read{display:flex;flex-direction:column;gap:3px}
+#s2 .s2-k{font-family:var(--font-mono);font-size:10px;letter-spacing:.16em;
+  color:var(--ink-3);text-transform:uppercase}
+#s2 .s2-v{font-family:var(--font-mono);font-size:14px;color:var(--ink);
+  font-variant-numeric:tabular-nums}
+
+/* SLIDE 3 */
+#s3 .s3-scrim{position:absolute;top:0;bottom:0;left:0;width:36%;
+  background:linear-gradient(90deg, rgba(244,241,233,.94) 0%, rgba(244,241,233,.94) 78%, rgba(244,241,233,0) 100%);
+  pointer-events:none;z-index:2}
+#s3 .s3-col-l{position:absolute;left:var(--safe-x);top:var(--safe-y);
+  width:calc(28% - var(--safe-x));z-index:5}
+#s3 .s3-kicker{font-family:var(--font-mono);font-size:11px;letter-spacing:.24em;
+  text-transform:uppercase;color:var(--accent);margin-bottom:12px}
+#s3 h2{font-family:var(--font-display);font-weight:500;font-size:38px;
+  color:var(--ink);line-height:1.1;letter-spacing:-.005em}
+#s3 h2 em{font-style:italic;color:var(--accent);font-weight:400}
+#s3 .s3-lede{margin-top:14px;font-family:var(--font-display);font-style:italic;
+  font-size:19px;color:var(--ink-2);line-height:1.45}
+#s3 .s3-state{margin-top:26px;padding:14px 16px;background:rgba(251,248,240,.65);
+  border-left:2px solid var(--accent);font-family:var(--font-mono);
+  display:flex;flex-direction:column;gap:8px}
+#s3 .s3-row{display:flex;justify-content:space-between;gap:16px;font-size:13px;
+  font-variant-numeric:tabular-nums}
+#s3 .s3-k{color:var(--ink-3);letter-spacing:.14em;text-transform:uppercase;font-size:10px;
+  align-self:center}
+#s3 .s3-v{color:var(--ink);font-weight:500}
+#s3 .s3-ctrl{margin-top:22px;display:flex;gap:6px;flex-wrap:wrap}
+#s3 .s3-hint{margin-top:14px;font-family:var(--font-mono);font-size:10px;
+  color:var(--ink-3);letter-spacing:.1em}
+#s3 .s3-col-r{position:absolute;left:36%;right:var(--safe-x);top:8%;bottom:8%;z-index:3}
+#s3 .s3-fr{width:100%;height:100%}
+#s3 .s3-axes{position:absolute;inset:0;pointer-events:none;z-index:5}
+#s3 .s3-axis{position:absolute;font-family:var(--font-mono);font-size:11px;
+  color:rgba(251,248,240,.6);letter-spacing:.16em;
+  background:rgba(16,19,26,.55);padding:3px 8px;border-radius:2px}
+#s3 .s3-ax-r{bottom:12px;right:12px}
+#s3 .s3-ax-i{top:60px;left:12px}
+
+/* SLIDE 4 */
+#s4 .s4-scrim{position:absolute;top:0;bottom:0;left:0;width:37%;
+  background:linear-gradient(90deg, rgba(244,241,233,.94) 0%, rgba(244,241,233,.94) 78%, rgba(244,241,233,0) 100%);
+  pointer-events:none;z-index:2}
+#s4 .s4-col-l{position:absolute;left:var(--safe-x);top:var(--safe-y);
+  width:calc(29% - var(--safe-x));z-index:5}
+#s4 .s4-kicker{font-family:var(--font-mono);font-size:11px;letter-spacing:.24em;
+  text-transform:uppercase;color:var(--accent);margin-bottom:12px}
+#s4 h2{font-family:var(--font-display);font-weight:500;font-size:38px;
+  color:var(--ink);line-height:1.1;letter-spacing:-.005em}
+#s4 h2 em{font-style:italic;color:var(--accent);font-weight:400}
+#s4 .s4-lede{margin-top:14px;font-family:var(--font-display);font-style:italic;
+  font-size:18px;color:var(--ink-2);line-height:1.45;max-width:280px}
+#s4 .s4-slider-wrap{margin-top:26px}
+#s4 .s4-slider-head{display:flex;justify-content:space-between;
+  font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;
+  color:var(--ink-2);text-transform:uppercase;margin-bottom:8px}
+#s4 .s4-slider-head .mono{color:var(--accent);font-size:14px;font-weight:500}
+#s4 #s4-slider{width:100%;-webkit-appearance:none;appearance:none;
+  height:2px;background:var(--rule-strong);outline:none;margin:12px 0 6px}
+#s4 #s4-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;
+  width:14px;height:14px;background:var(--accent);border:2px solid var(--paper);
+  border-radius:50%;cursor:pointer;box-shadow:0 0 0 1px var(--accent)}
+#s4 #s4-slider::-moz-range-thumb{width:14px;height:14px;background:var(--accent);
+  border:2px solid var(--paper);border-radius:50%;cursor:pointer}
+#s4 .s4-scale{display:flex;justify-content:space-between;
+  font-family:var(--font-mono);font-size:9px;color:var(--ink-3);letter-spacing:.1em}
+#s4 .s4-probe{margin-top:26px;padding:12px 14px;background:rgba(251,248,240,.65);
+  border-left:2px solid var(--accent);font-family:var(--font-mono);
+  display:flex;flex-direction:column;gap:6px;font-size:12px}
+#s4 .s4-row{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}
+#s4 .s4-k{color:var(--ink-3);letter-spacing:.1em;font-size:10px;text-transform:uppercase;align-self:center}
+#s4 .s4-v{color:var(--ink);font-weight:500}
+#s4 .s4-col-r{position:absolute;left:37%;right:var(--safe-x);top:8%;bottom:8%;z-index:3}
+#s4 .s4-fr{width:100%;height:100%}
+#s4 .s4-zoom-frame{position:absolute;right:16px;top:16px;width:180px;height:130px;z-index:6;
+  border:1px solid var(--accent);border-radius:2px}
+#s4 .s4-zoom-inner{width:100%;height:100%}
+#s4 .s4-zoom-label{position:absolute;bottom:-22px;right:0;
+  font-family:var(--font-mono);font-size:10px;color:var(--paper);
+  background:var(--accent);padding:2px 8px;letter-spacing:.1em;border-radius:2px}
+#s4 .s4-marker{position:absolute;width:24px;height:24px;
+  left:calc(50% - 12px);top:calc(50% - 12px);pointer-events:none;z-index:5;
+  filter:drop-shadow(0 0 6px rgba(176,133,87,.7))}
+
+/* SLIDE 5 */
+#s5 .s5-scrim{position:absolute;top:0;bottom:0;left:0;width:37%;
+  background:linear-gradient(90deg, rgba(244,241,233,.94) 0%, rgba(244,241,233,.94) 78%, rgba(244,241,233,0) 100%);
+  pointer-events:none;z-index:2}
+#s5 .s5-col-l{position:absolute;left:var(--safe-x);top:var(--safe-y);
+  width:calc(29% - var(--safe-x));z-index:5}
+#s5 .s5-kicker{font-family:var(--font-mono);font-size:11px;letter-spacing:.24em;
+  text-transform:uppercase;color:var(--accent);margin-bottom:12px}
+#s5 h2{font-family:var(--font-display);font-weight:500;font-size:38px;
+  color:var(--ink);line-height:1.1;letter-spacing:-.005em}
+#s5 h2 em{font-style:italic;color:var(--accent);font-weight:400}
+#s5 .s5-lede{margin-top:14px;font-family:var(--font-display);font-style:italic;
+  font-size:18px;color:var(--ink-2);line-height:1.45;max-width:280px}
+#s5 .s5-ctrl{margin-top:26px}
+#s5 .s5-ctrl .btn-group{display:flex}
+#s5 .s5-ctrl .btn{padding:8px 12px;font-size:11px}
+#s5 .s5-ctrl .s5-reset{margin-left:8px}
+#s5 .s5-hint{margin-top:10px;font-family:var(--font-mono);font-size:10px;
+  color:var(--ink-3);letter-spacing:.1em}
+#s5 .s5-info{margin-top:24px;padding:12px 14px;background:rgba(251,248,240,.65);
+  border-left:2px solid var(--accent);font-family:var(--font-mono);
+  display:flex;flex-direction:column;gap:6px;font-size:12px}
+#s5 .s5-row{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}
+#s5 .s5-k{color:var(--ink-3);letter-spacing:.1em;font-size:10px;text-transform:uppercase;align-self:center}
+#s5 .s5-v{color:var(--ink);font-weight:500}
+#s5 .s5-col-r{position:absolute;left:37%;right:var(--safe-x);top:8%;bottom:8%;z-index:3}
+#s5 .s5-fr{width:100%;height:100%}
+
+/* SLIDE 6 */
+#s6 .s6-col-l{position:absolute;left:var(--safe-x);top:var(--safe-y);
+  width:calc(32% - var(--safe-x));z-index:5;display:flex;flex-direction:column;
+  height:calc(100% - 2*var(--safe-y))}
+#s6 .s6-kicker{font-family:var(--font-mono);font-size:11px;letter-spacing:.24em;
+  text-transform:uppercase;color:var(--accent);margin-bottom:12px}
+#s6 h2{font-family:var(--font-display);font-weight:500;font-size:38px;
+  color:var(--ink);line-height:1.1;letter-spacing:-.005em}
+#s6 h2 em{font-style:italic;color:var(--accent);font-weight:400}
+#s6 .s6-lede{margin-top:14px;font-family:var(--font-display);font-style:italic;
+  font-size:18px;color:var(--ink-2);line-height:1.45}
+#s6 .s6-bookmarks{margin-top:28px;display:flex;flex-direction:column}
+#s6 .s6-bm-head{display:flex;justify-content:space-between;
+  font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;
+  color:var(--ink-2);text-transform:uppercase;margin-bottom:10px}
+#s6 .s6-bm-head .mono{color:var(--accent);font-size:12px}
+#s6 .s6-bm-list{min-height:80px;max-height:180px;overflow:hidden;
+  display:flex;flex-direction:column;gap:6px;
+  padding:12px;background:rgba(251,248,240,.6);border-left:2px solid var(--accent);
+  margin-bottom:12px}
+#s6 .s6-bm-empty{font-family:var(--font-mono);font-size:11px;color:var(--ink-3);
+  letter-spacing:.1em;font-style:italic}
+#s6 .s6-bm-item{display:flex;justify-content:space-between;align-items:center;
+  font-family:var(--font-mono);font-size:12px;padding:5px 8px;
+  border:1px solid var(--rule);background:rgba(244,241,233,.5);cursor:pointer;
+  transition:all .2s ease;letter-spacing:.02em}
+#s6 .s6-bm-item:hover{border-color:var(--accent);background:rgba(251,248,240,.9)}
+#s6 .s6-bm-item .bm-label{color:var(--ink)}
+#s6 .s6-bm-item .bm-val{color:var(--ink-2);font-size:10px}
+#s6 .s6-save{align-self:flex-start;padding:8px 14px}
+#s6 .s6-signature{margin-top:20px;display:flex;align-items:center;gap:12px;
+  font-family:var(--font-mono);font-size:10px;color:var(--ink-3);letter-spacing:.1em}
+#s6 .s6-sig-line{flex:0 0 24px;height:1px;background:var(--accent)}
+#s6 .s6-col-r{position:absolute;left:32%;right:var(--safe-x);
+  top:var(--safe-y);bottom:var(--safe-y);z-index:3;display:flex;flex-direction:column}
+#s6 .s6-grid{flex:1;min-height:0;display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
+#s6 .s6-panel{display:flex;flex-direction:column;gap:8px;min-width:0}
+#s6 .s6-panel-head{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;
+  color:var(--ink-2)}
+#s6 .s6-panel-head .s6-tag{color:var(--accent)}
+#s6 .s6-fr{flex:1;min-height:0}
+#s6 .s6-fr-small{flex:1;min-height:0}
+#s6 .s6-readout{margin-top:12px;padding:10px 14px;
+  background:rgba(16,19,26,.85);color:var(--paper);
+  font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;
+  display:flex;align-items:center;gap:6px;justify-content:center;border-radius:2px}
+#s6 .s6-readout .mono{color:var(--accent);font-weight:500}
+#s6 .s6-readout .s6-sep{color:var(--ink-3);margin:0 8px}
+#s6 .s6-connector{position:absolute;inset:0;pointer-events:none;z-index:2}
+
+</style>
+</head>
+<body>
+
+<div id="bg-layer">
+  <canvas id="bg-grain"></canvas>
+  <div id="bg-blobs">
+    <div class="bg-blob b1"></div>
+    <div class="bg-blob b2"></div>
+    <div class="bg-blob b3"></div>
+  </div>
+</div>
+
+<div class="stage">
+  <div class="deck" id="deck">
+
+    <section class="slide active" id="s1" data-slide="1">
+      <!-- SLIDE 1: 封面 — 重复一条规则 -->
+      <div class="col-l">
+        <div class="kicker reveal d1">Mandelbrot · Julia · 复平面</div>
+        <h1 class="reveal d2">一粒参数，<br/>两个<em>世界</em></h1>
+        <div class="formula reveal d3">
+          z<sub>n+1</sub> = z<sub>n</sub><sup>2</sup> + <b>c</b><br/>
+          <span style="color:var(--ink-2);font-size:12px">逃逸阈值 |z| &gt; 2</span>
+        </div>
+        <div class="tagline reveal d4">复杂，来自同一条规则<br/>反复发生。</div>
+        <div class="iter-ctrl reveal d5">
+          <div class="btn-group">
+            <button class="btn iter-btn" data-n="96">96 次</button>
+            <button class="btn iter-btn active" data-n="256">256 次</button>
+            <button class="btn iter-btn" data-n="512">512 次</button>
+          </div>
+        </div>
+      </div>
+      <div class="col-r reveal d3">
+        <div class="fr-window" style="width:100%;height:100%">
+          <canvas id="s1-canvas" class="fr-canvas"></canvas>
+        </div>
+        <div class="fr-readout readout-c">c = −0.745 + 0.186i</div>
+        <div class="fr-readout readout-n" id="s1-n">max iter · 256</div>
+        <div class="caption">Julia Set · z₀ = pixel</div>
+      </div>
+    </section>
+
+    <section class="slide" id="s2" data-slide="2">
+      <!-- SLIDE 2: 对比 — 左 Mandelbrot 选参数，右 Julia 看世界 -->
+      <div class="s2-head reveal d1">
+        <div class="s2-kicker">02 · 联动视图</div>
+        <h2>左边选参数，<em>右边</em>看世界</h2>
+        <p class="s2-lede">一个平面装参数，另一个装初始条件。</p>
+      </div>
+      <div class="s2-scrim"></div>
+      <div class="s2-body">
+        <div class="s2-panel s2-left reveal d2">
+          <div class="s2-panel-head">
+            <span class="s2-tag">Mandelbrot · c = pixel</span>
+            <span class="s2-tag mono" id="s2-c-val">c = -0.745 + 0.186i</span>
+          </div>
+          <div class="fr-window s2-fr">
+            <canvas id="s2-mandel" class="fr-canvas"></canvas>
+            <svg id="s2-cursor" style="position:absolute;inset:0;pointer-events:none;z-index:4" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <circle id="s2-cursor-dot" cx="50" cy="50" r="1.2" fill="#B08557" stroke="#F4F1E9" stroke-width="0.3"/>
+              <circle id="s2-cursor-halo" cx="50" cy="50" r="2.4" fill="none" stroke="#B08557" stroke-width="0.2" opacity=".5"/>
+            </svg>
+          </div>
+        </div>
+        <div class="s2-panel s2-right reveal d3">
+          <div class="s2-panel-head">
+            <span class="s2-tag">Julia · z₀ = pixel</span>
+            <span class="s2-tag mono" id="s2-jul-n">max iter · 256</span>
+          </div>
+          <div class="fr-window s2-fr">
+            <canvas id="s2-julia" class="fr-canvas"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="s2-presets reveal d3">
+        <button class="btn s2-preset" data-re="0" data-im="0">c = 0</button>
+        <button class="btn s2-preset" data-re="-1" data-im="0">c = −1</button>
+        <button class="btn s2-preset" data-re="-0.745" data-im="0.186">c = −0.745+0.186i</button>
+      </div>
+      <div class="s2-footer reveal d4">
+        <div class="s2-read"><span class="s2-k">re(c)</span><span class="s2-v" id="s2-re">0.0000</span></div>
+        <div class="s2-read"><span class="s2-k">im(c)</span><span class="s2-v" id="s2-im">0.0000</span></div>
+        <div class="s2-read"><span class="s2-k">状态</span><span class="s2-v" id="s2-status">拖动左图选择 c</span></div>
+        <div class="s2-read"><span class="s2-k">迭代</span><span class="s2-v" id="s2-iter">快速 96 · 停止后细化 512</span></div>
+      </div>
+    </section>
+
+    <section class="slide" id="s3" data-slide="3">
+      <!-- SLIDE 3: 流程 — 单点迭代轨迹 -->
+      <div class="s3-scrim"></div>
+      <div class="s3-col-l">
+        <div class="s3-kicker reveal d1">03 · 一次迭代</div>
+        <h2 class="reveal d2">看一次<em>迭代</em><br/>如何走</h2>
+        <p class="s3-lede reveal d3">给定 z₀ 与 c，反复施加<br/>z → z² + c。</p>
+        <div class="s3-state reveal d4">
+          <div class="s3-row"><span class="s3-k">n</span><span class="s3-v" id="s3-n">0</span></div>
+          <div class="s3-row"><span class="s3-k">z</span><span class="s3-v" id="s3-z">0.60 + 0.20i</span></div>
+          <div class="s3-row"><span class="s3-k">|z|</span><span class="s3-v" id="s3-abs">0.632</span></div>
+          <div class="s3-row"><span class="s3-k">c</span><span class="s3-v">−0.40 + 0.60i</span></div>
+        </div>
+        <div class="s3-ctrl reveal d5">
+          <button class="btn s3-btn" id="s3-step">单步</button>
+          <button class="btn s3-btn" id="s3-play">▶ 播放</button>
+          <button class="btn s3-btn" id="s3-reset">重置</button>
+        </div>
+        <div class="s3-hint reveal d5">点击右侧图像选择起点 z₀</div>
+      </div>
+      <div class="s3-col-r reveal d3">
+        <div class="fr-window s3-fr">
+          <canvas id="s3-julia" class="fr-canvas"></canvas>
+          <canvas id="s3-traj" class="fr-canvas" style="position:absolute;inset:0"></canvas>
+        </div>
+        <div class="fr-readout" style="top:14px;left:14px">c = −0.400 + 0.600i</div>
+        <div class="fr-readout" style="top:14px;right:14px" id="s3-status">已逃逸 · n=7</div>
+        <div class="s3-axes">
+          <span class="s3-axis s3-ax-r">Re</span>
+          <span class="s3-axis s3-ax-i">Im</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" id="s4" data-slide="4">
+      <!-- SLIDE 4: 观点 — 迭代上限改变边界 -->
+      <div class="s4-scrim"></div>
+      <div class="s4-col-l">
+        <div class="s4-kicker reveal d1">04 · 边界附近的慢答案</div>
+        <h2 class="reveal d2">边界附近，<br/><em>答案变慢</em></h2>
+        <p class="s4-lede reveal d3">计算预算，会改变我们暂时看见的边界。</p>
+        <div class="s4-slider-wrap reveal d4">
+          <div class="s4-slider-head">
+            <span>迭代上限</span>
+            <span class="mono" id="s4-max">512</span>
+          </div>
+          <input type="range" id="s4-slider" min="64" max="1024" step="32" value="512" />
+          <div class="s4-scale">
+            <span>64</span><span>256</span><span>512</span><span>768</span><span>1024</span>
+          </div>
+        </div>
+        <div class="s4-probe reveal d5">
+          <div class="s4-row"><span class="s4-k">探测点 c</span><span class="s4-v">−0.7450 + 0.1130i</span></div>
+          <div class="s4-row"><span class="s4-k">已迭代</span><span class="s4-v" id="s4-iter">214</span></div>
+          <div class="s4-row"><span class="s4-k">状态</span><span class="s4-v" id="s4-state">已逃逸</span></div>
+        </div>
+      </div>
+      <div class="s4-col-r reveal d3">
+        <div class="fr-window s4-fr">
+          <canvas id="s4-main" class="fr-canvas"></canvas>
+          <div class="s4-zoom-frame" id="s4-zoom-frame">
+            <div class="fr-window s4-zoom-inner">
+              <canvas id="s4-zoom" class="fr-canvas"></canvas>
+            </div>
+            <div class="s4-zoom-label">局部放大 · ×4</div>
+          </div>
+          <div class="s4-marker" id="s4-marker">
+            <svg viewBox="0 0 20 20" width="100%" height="100%">
+              <circle cx="10" cy="10" r="7" fill="none" stroke="#B08557" stroke-width="1.5"/>
+              <circle cx="10" cy="10" r="2" fill="#B08557"/>
+            </svg>
+          </div>
+        </div>
+        <div class="fr-readout" style="top:14px;left:14px">Mandelbrot · 局部 c ≈ −0.75</div>
+        <div class="fr-readout" style="top:14px;right:14px" id="s4-read">max iter · 512</div>
+      </div>
+    </section>
+
+    <section class="slide" id="s5" data-slide="5">
+      <!-- SLIDE 5: 观点 — 缩放也有边界 -->
+      <div class="s5-scrim"></div>
+      <div class="s5-col-l">
+        <div class="s5-kicker reveal d1">05 · 数值精度的墙</div>
+        <h2 class="reveal d2">缩放也有<em>边界</em></h2>
+        <p class="s5-lede reveal d3">float64 只有约 16 位有效数字；<br/>越过这条线，细节开始瓦解。</p>
+        <div class="s5-ctrl reveal d4">
+          <div class="btn-group">
+            <button class="btn s5-zoom-btn" data-op="out">− 缩小</button>
+            <button class="btn s5-zoom-btn" data-op="in">+ 放大</button>
+            <button class="btn s5-reset">重置</button>
+          </div>
+          <div class="s5-hint">滚轮缩放 · 拖拽平移 · 光标为锚点</div>
+        </div>
+        <div class="s5-info reveal d5">
+          <div class="s5-row"><span class="s5-k">缩放</span><span class="s5-v" id="s5-scale">×1</span></div>
+          <div class="s5-row"><span class="s5-k">中心 Re</span><span class="s5-v" id="s5-cx">-0.600000</span></div>
+          <div class="s5-row"><span class="s5-k">中心 Im</span><span class="s5-v" id="s5-cy">0.000000</span></div>
+          <div class="s5-row"><span class="s5-k">视野宽</span><span class="s5-v" id="s5-w">2.400000</span></div>
+          <div class="s5-row"><span class="s5-k">状态</span><span class="s5-v" id="s5-state">正常</span></div>
+        </div>
+      </div>
+      <div class="s5-col-r reveal d3">
+        <div class="fr-window s5-fr">
+          <canvas id="s5-canvas" class="fr-canvas"></canvas>
+        </div>
+        <div class="fr-readout" style="top:14px;left:14px">Mandelbrot · 交互视图</div>
+        <div class="fr-readout" style="top:14px;right:14px" id="s5-iter">max iter · 512</div>
+      </div>
+    </section>
+
+    <section class="slide" id="s6" data-slide="6">
+      <!-- SLIDE 6: 总结 — 两个世界重新对齐 -->
+      <div class="s6-col-l">
+        <div class="s6-kicker reveal d1">06 · 结语</div>
+        <h2 class="reveal d2">把两个世界<br/>重新<em>对齐</em></h2>
+        <p class="s6-lede reveal d3">参数、初值、迭代次数——<br/>三个问题，三种不同的选择。</p>
+        <div class="s6-bookmarks reveal d4">
+          <div class="s6-bm-head">
+            <span>已收藏 · 参数书签</span>
+            <span class="mono" id="s6-bm-count">0 / 3</span>
+          </div>
+          <div class="s6-bm-list" id="s6-bm-list">
+            <div class="s6-bm-empty">尚无收藏 · 点击右侧"收藏当前"</div>
+          </div>
+          <button class="btn s6-save reveal d5" id="s6-save">＋ 收藏当前参数</button>
+        </div>
+        <div class="s6-signature reveal d5">
+          <span class="s6-sig-line"></span>
+          <span class="s6-sig-text">z<sub>n+1</sub> = z<sub>n</sub><sup>2</sup> + c · 一粒参数，两个世界</span>
+        </div>
+      </div>
+      <div class="s6-col-r reveal d3">
+        <div class="s6-grid">
+          <div class="s6-panel">
+            <div class="s6-panel-head">
+              <span class="s6-tag">Mandelbrot · 参数平面</span>
+            </div>
+            <div class="fr-window s6-fr">
+              <canvas id="s6-mandel" class="fr-canvas"></canvas>
+              <svg id="s6-cursor" style="position:absolute;inset:0;pointer-events:none;z-index:4" viewBox="0 0 100 100" preserveAspectRatio="none">
+                <circle id="s6-cursor-dot" cx="50" cy="50" r="1.2" fill="#B08557" stroke="#F4F1E9" stroke-width="0.3"/>
+              </svg>
+            </div>
+          </div>
+          <div class="s6-panel">
+            <div class="s6-panel-head">
+              <span class="s6-tag">Julia · 初值平面</span>
+            </div>
+            <div class="fr-window s6-fr-small">
+              <canvas id="s6-julia" class="fr-canvas"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="s6-readout">
+          <span>当前 c = </span>
+          <span class="mono" id="s6-c-val">−0.745 + 0.186i</span>
+          <span class="s6-sep">·</span>
+          <span>max iter = </span>
+          <span class="mono" id="s6-iter-val">256</span>
+        </div>
+        <svg class="s6-connector" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <path id="s6-conn" d="" fill="none" stroke="#B08557" stroke-width="0.15" stroke-dasharray="0.4 0.4" opacity="0.6"/>
+        </svg>
+      </div>
+    </section>
+
+    <div class="hud">
+      <div class="title-tag">A Particle of Parameter · Two Worlds</div>
+      <div class="pager">
+        <span class="num" id="pg-cur">01</span>
+        <span class="sep">/</span>
+        <span class="num" id="pg-tot">06</span>
+      </div>
+    </div>
+    <div class="progress"><div class="bar" id="pg-bar"></div></div>
+
+  </div>
+</div>
+
+<script>
+/* ==============================================================
+   全局背景：极浅的纸面 grain（一次性绘制）
+   ============================================================== */
+(function initGrain(){
+  const cv=document.getElementById('bg-grain');
+  const w=window.innerWidth, h=window.innerHeight;
+  cv.width=w; cv.height=h;
+  const ctx=cv.getContext('2d');
+  const img=ctx.createImageData(w,h);
+  const d=img.data;
+  for(let i=0;i<d.length;i+=4){
+    const n=(Math.random()*22)|0;
+    d[i]=n; d[i+1]=n; d[i+2]=n; d[i+3]=14;
+  }
+  ctx.putImageData(img,0,0);
+  window.addEventListener('resize',()=>{
+    cv.width=window.innerWidth; cv.height=window.innerHeight;
+    // 简单重绘一次
+    const c2=cv.getContext('2d');
+    const im=c2.createImageData(cv.width,cv.height);
+    const dd=im.data;
+    for(let i=0;i<dd.length;i+=4){
+      const n=(Math.random()*22)|0;
+      dd[i]=n; dd[i+1]=n; dd[i+2]=n; dd[i+3]=14;
+    }
+    c2.putImageData(im,0,0);
+  });
+})();
+
+/* ==============================================================
+   分形计算工具（招牌视觉）
+   - 分块（按行条带）计算
+   - 代次编号防过期帧
+   - 铜金→灰蓝→纸白外部渐变，内部近墨黑
+   ============================================================== */
+const Fractal = (function(){
+  // 外部着色：t in [0,1] — t=0 远端（纸白）→ 灰蓝过渡 → 铜金 → 深棕 → t=1 边界墨黑
+  // 让"墨色主体感"来自近边界的深棕-墨黑宽过渡带（因为该 c 的 Julia 集测度为零，
+  // 内部像素极少；视觉重量必须靠外部近边界的深色带提供）
+  const stops = [
+    [0.00, 251, 248, 240],    // 纸白 --paper（远端）
+    [0.15, 226, 220, 205],    // 淡暖灰
+    [0.35, 175, 190, 195],    // 灰蓝过渡
+    [0.55, 176, 133, 87],     // 铜金 --accent
+    [0.75, 130, 90, 55],      // 深铜
+    [0.88, 70, 55, 45],       // 深棕
+    [0.97, 30, 32, 40],       // 深墨
+    [1.00, 16, 19, 26],       // 边界 --set
+  ];
+  function shade(t){
+    t = Math.max(0, Math.min(1, t));
+    for(let i=1;i<stops.length;i++){
+      if(t<=stops[i][0]){
+        const a=stops[i-1], b=stops[i];
+        const k=(t-a[0])/(b[0]-a[0]);
+        return [
+          a[1]+(b[1]-a[1])*k|0,
+          a[2]+(b[2]-a[2])*k|0,
+          a[3]+(b[3]-a[3])*k|0
+        ];
+      }
+    }
+    return [16,19,26];
+  }
+
+  // 一个可复用的 renderer 实例
+  function makeRenderer(canvas, opts){
+    const state = {
+      canvas,
+      ctx: canvas.getContext('2d'),
+      // 视口：复平面矩形（cx + i*cy, halfW, halfH）
+      view: { cx: opts.cx||0, cy: opts.cy||0, halfW: opts.halfW||1.2, halfH: opts.halfH||0.9 },
+      // Julia 模式下固定 c；Mandelbrot 模式下 c=像素
+      mode: opts.mode||'julia',      // 'julia' | 'mandelbrot'
+      c: { re: opts.cRe||-0.745, im: opts.cIm||0.186 },
+      maxIter: opts.maxIter||256,
+      running: false,
+      genId: 0,
+      onFrame: opts.onFrame||null,
+      onDone: opts.onDone||null,
+      dpr: Math.min(window.devicePixelRatio||1, 1.5),
+    };
+
+    function resize(){
+      // 用 offsetWidth/Height（不受父级 CSS transform scale 影响）
+      let w = canvas.offsetWidth, h = canvas.offsetHeight;
+      // 若为 0（未 layout），从父容器读
+      if(!w || !h){
+        const p = canvas.parentElement;
+        w = p.offsetWidth; h = p.offsetHeight;
+      }
+      w = Math.max(2, Math.round(w));
+      h = Math.max(2, Math.round(h));
+      if(canvas.width !== w*state.dpr || canvas.height !== h*state.dpr){
+        canvas.width = w*state.dpr;
+        canvas.height = h*state.dpr;
+      }
+      return { w: w*state.dpr, h: h*state.dpr };
+    }
+
+    // 分块计算：每次处理一个 y 行条带
+    function compute(startRow=0, endRow=null){
+      const { w, h } = resize();
+      endRow = endRow==null ? h : endRow;
+      // 为了性能，我们使用一个持久的 imageData
+      if(!state._img || state._img.width!==w || state._img.height!==h){
+        state._img = state.ctx.createImageData(w, h);
+      }
+      const data = state._img.data;
+      const { cx, cy, halfW, halfH } = state.view;
+      const maxIter = state.maxIter;
+      const cr = state.c.re, ci = state.c.im;
+      const isJulia = state.mode==='julia';
+
+      for(let y=startRow; y<endRow; y++){
+        const vIm = cy + halfH * (1 - 2*y/h);
+        for(let x=0; x<w; x++){
+          const uRe = cx + halfW * (2*x/w - 1);
+          let zr, zi, crl, cim;
+          if(isJulia){
+            zr = uRe; zi = vIm; crl = cr; cim = ci;
+          } else {
+            zr = 0; zi = 0; crl = uRe; cim = vIm;
+          }
+          let n = 0;
+          let zr2 = zr*zr, zi2 = zi*zi;
+          while(zr2+zi2 <= 4 && n < maxIter){
+            zi = 2*zr*zi + cim;
+            zr = zr2 - zi2 + crl;
+            zr2 = zr*zr; zi2 = zi*zi;
+            n++;
+          }
+          const idx = (y*w + x)*4;
+          let r,g,b;
+          if(n >= maxIter){
+            // 集合内部：近墨黑
+            r=16; g=19; b=26;
+          } else {
+            // 平滑着色：外部大部分应偏亮（纸白），仅近边界处显铜金
+            const logz = Math.log(zr2+zi2)*0.5;
+            const smooth = n + 1 - Math.log2(Math.max(1e-9, logz));
+            let t = Math.max(0, Math.min(1, smooth / maxIter));
+            // t 大 = 近边界（慢逃逸），t 小 = 远端（快逃逸）
+            // 我们要：远端（t小）→ 纸白；近边界（t大）→ 铜金细纹
+            // 用 pow 让远端（大多数像素）快速接近纸白
+            const t2 = Math.pow(t, 0.85);
+            const c3 = shade(t2);
+            r=c3[0]; g=c3[1]; b=c3[2];
+          }
+          data[idx]=r; data[idx+1]=g; data[idx+2]=b; data[idx+3]=255;
+        }
+      }
+      return { w, h };
+    }
+
+    // 一次性计算（小图 / 快速）
+    function computeAll(){
+      state.genId++;
+      state.running = true;
+      const { w, h } = resize();
+      compute(0, h);
+      state.ctx.putImageData(state._img, 0, 0);
+      if(state.onFrame) state.onFrame({gen: state.genId, partial:false});
+      if(state.onDone) state.onDone({gen: state.genId});
+    }
+
+    // 分块异步计算（大图 / 细化）
+    let _anim = null;
+    let _pending = null; // { startRow, endRow, gen }
+    function computeChunked(rowSize=32){
+      const gen = ++state.genId;
+      const { h } = resize();
+      let row = 0;
+      function step(){
+        if(!state.running){ _anim=null; return; }
+        if(state.genId !== gen){ _anim=null; return; } // 有更新的计算覆盖
+        const end = Math.min(row + rowSize, h);
+        compute(row, end);
+        // 只 put 已计算的部分
+        // putImageData 全量放（未计算行是 0，会闪黑）—— 改为只 put 已算的行
+        // 用 drawImage 通过 offscreen 更麻烦，简单做法：全量 put，未算行会透明
+        // 我们改为：只 put 已算的行区间
+        // putImageData 不支持区域，但可以构造临时 imageData
+        const sub = state.ctx.createImageData(state._img.width, end);
+        sub.data.set(state._img.data.subarray(0, end*state._img.width*4));
+        state.ctx.putImageData(sub, 0, 0);
+
+        row = end;
+        if(state.onFrame) state.onFrame({gen, partial: row<h, progress: row/h});
+        if(row < h){
+          _anim = requestAnimationFrame(step);
+        } else {
+          if(state.onDone) state.onDone({gen});
+          _anim = null;
+        }
+      }
+      if(_anim) cancelAnimationFrame(_anim);
+      _anim = requestAnimationFrame(step);
+    }
+
+    return {
+      start(opts2){
+        if(opts2){
+          if(opts2.c!=null){ state.c.re=opts2.c.re; state.c.im=opts2.c.im; }
+          if(opts2.view!=null) state.view=Object.assign(state.view, opts2.view);
+          if(opts2.maxIter!=null) state.maxIter=opts2.maxIter;
+          if(opts2.mode!=null) state.mode=opts2.mode;
+        }
+        state.running=true;
+      },
+      stop(){ state.running=false; state.genId++; if(_anim){cancelAnimationFrame(_anim); _anim=null;} },
+      computeAll,
+      computeChunked,
+      resize,
+      state,
+      // 便捷 setter
+      setView(cx,cy,halfW,halfH){ state.view={cx,cy,halfW,halfH}; },
+      setC(re,im){ state.c.re=re; state.c.im=im; },
+      setMaxIter(n){ state.maxIter=n; },
+    };
+  }
+  return { makeRenderer };
+})();
+
+/* ==============================================================
+   导航控制器
+   ============================================================== */
+const slides = Array.from(document.querySelectorAll('.slide'));
+const total = slides.length;
+document.getElementById('pg-tot').textContent = String(total).padStart(2,'0');
+let current = 0;
+
+function goto(n, opts={}){
+  n = Math.max(0, Math.min(total-1, n));
+  if(n === current && !opts.force) return;
+  const prev = current;
+  slides.forEach((s,i)=>{
+    s.classList.remove('active','prev');
+    if(i===n) s.classList.add('active');
+    else if(i<n) s.classList.add('prev');
+  });
+  current = n;
+  document.getElementById('pg-cur').textContent = String(n+1).padStart(2,'0');
+  document.getElementById('pg-bar').style.width = ((n+1)/total*100)+'%';
+  // 触发页初始化
+  const initFn = window.slideInits[n+1];
+  if(typeof initFn === 'function'){
+    try{ initFn({ first: prev===n || opts.first, prev }); }catch(e){ console.error(e); }
+  }
+  window.dispatchEvent(new CustomEvent('slidechange',{detail:{index:n, prev}}));
+}
+
+document.addEventListener('keydown', e=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+  if(['ArrowRight','PageDown',' '].includes(e.key)){ e.preventDefault(); goto(current+1); }
+  else if(['ArrowLeft','PageUp'].includes(e.key)){ e.preventDefault(); goto(current-1); }
+  else if(e.key === 'Home'){ e.preventDefault(); goto(0); }
+  else if(e.key === 'End'){ e.preventDefault(); goto(total-1); }
+});
+
+// 点击 deck 空白翻页？—— 题目要求"禁止自动翻页"，且控件要阻止冒泡。
+// 我们不加整屏点击翻页，只用键盘/按钮。
+
+// 页码按钮（HUD 里加）——题目要求"页码按钮"支持
+(function addPagerBtns(){
+  const pager = document.querySelector('.hud .pager');
+  const wrap = document.createElement('div');
+  wrap.style.cssText='display:flex;gap:4px;margin-right:14px';
+  for(let i=0;i<total;i++){
+    const b=document.createElement('button');
+    b.className='btn pg-btn'+(i===0?' active':'');
+    b.style.cssText='padding:5px 10px;font-size:10px;letter-spacing:.1em;'+
+      'background:'+(i===0?'var(--ink)':'rgba(251,248,240,.5)')+
+      ';color:'+(i===0?'var(--paper)':'var(--ink-2)')+
+      ';border:1px solid var(--rule);cursor:pointer;border-radius:2px;'+
+      'font-family:var(--font-mono);transition:all .2s ease';
+    b.textContent = String(i+1).padStart(2,'0');
+    b.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      goto(i);
+      // 更新所有 pg-btn 样式
+      wrap.querySelectorAll('.pg-btn').forEach((bb,j)=>{
+        bb.style.background = j===i ? 'var(--ink)' : 'rgba(251,248,240,.5)';
+        bb.style.color = j===i ? 'var(--paper)' : 'var(--ink-2)';
+        bb.classList.toggle('active', j===i);
+      });
+    });
+    wrap.appendChild(b);
+  }
+  pager.insertBefore(wrap, pager.firstChild);
+})();
+
+/* ==============================================================
+   Fit deck to viewport
+   ============================================================== */
+function fitDeck(){
+  const s = Math.min(window.innerWidth/1280, window.innerHeight/720);
+  document.getElementById('deck').style.transform = `scale(${s})`;
+}
+window.addEventListener('resize', fitDeck);
+window.addEventListener('load', ()=>{ fitDeck(); window.focus(); });
+
+/* ==============================================================
+   SLIDE 1 初始化：Julia 集 c=-0.745+0.186i，迭代切换
+   ============================================================== */
+window.slideInits[1] = function(ctx){
+  const cv = document.getElementById('s1-canvas');
+  if(!window._s1_renderer){
+    const r = Fractal.makeRenderer(cv, {
+      mode:'julia', cRe:-0.745, cIm:0.186, maxIter:256,
+      cx:0, cy:0, halfW:1.5, halfH:1.0,
+    });
+    window._s1_renderer = r;
+    // 迭代按钮
+    document.querySelectorAll('#s1 .iter-btn').forEach(b=>{
+      b.onclick = (e)=>{
+        e.stopPropagation();
+        document.querySelectorAll('#s1 .iter-btn').forEach(x=>x.classList.remove('active'));
+        b.classList.add('active');
+        const n = +b.dataset.n;
+        r.setMaxIter(n);
+        document.getElementById('s1-n').textContent = 'max iter · '+n;
+        r.computeAll();
+      };
+    });
+    // 初次缓推至 1.06 倍
+    const colR = document.querySelector('#s1 .col-r');
+    colR.style.transition = 'transform 3.2s cubic-bezier(.25,.6,.2,1)';
+    colR.style.transform = 'scale(1)';
+    requestAnimationFrame(()=>{ colR.style.transform = 'scale(1.06)'; });
+  }
+  window._s1_renderer.start();
+  window._s1_renderer.computeAll();
+};
+
+/* ==============================================================
+   SLIDE 2 初始化：左 Mandelbrot + 右 Julia 联动
+   ============================================================== */
+window.slideInits[2] = function(ctx){
+  const mandelCv = document.getElementById('s2-mandel');
+  const juliaCv  = document.getElementById('s2-julia');
+  if(!window._s2){
+    const mandel = Fractal.makeRenderer(mandelCv, {
+      mode:'mandelbrot', cx:-0.55, cy:0, halfW:0.75, halfH:0.55, maxIter:256,
+    });
+    const julia = Fractal.makeRenderer(juliaCv, {
+      mode:'julia', cRe:-0.745, cIm:0.186, maxIter:256,
+      cx:0, cy:0, halfW:1.5, halfH:1.0,
+    });
+    window._s2 = { mandel, julia, curC:{re:-0.745, im:0.186}, dragging:false, refineTimer:null };
+
+    // 绘制 Mandelbrot（一次性，静态）
+    mandel.start();
+    mandel.computeAll();
+
+    // 绘制 Julia
+    julia.start();
+    julia.computeAll();
+
+    // 交互：在 Mandelbrot 上拖/点选 c
+    const mWrap = mandelCv.parentElement;
+    window._s2.eventToC = function(e){
+      const rect = mWrap.getBoundingClientRect();
+      const cx = (e.clientX - rect.left) / rect.width;
+      const cy = (e.clientY - rect.top) / rect.height;
+      const v = mandel.state.view;
+      return {
+        re: v.cx + v.halfW * (2*cx - 1),
+        im: v.cy + v.halfH * (1 - 2*cy)
+      };
+    };
+    window._s2.updateCursor = function(c){
+      const v = mandel.state.view;
+      const cx = ((c.re - v.cx) / v.halfW * 0.5 + 0.5) * 100;
+      const cy = (0.5 - (c.im - v.cy) / v.halfH * 0.5) * 100;
+      ['s2-cursor-dot','s2-cursor-halo'].forEach(id=>{
+        const el = document.getElementById(id);
+        if(el){ el.setAttribute('cx', cx.toFixed(2)); el.setAttribute('cy', cy.toFixed(2)); }
+      });
+    };
+    window._s2.applyC = function(c, refine){
+      if(refine==null) refine=true;
+      window._s2.curC = {re:c.re, im:c.im};
+      document.getElementById('s2-c-val').textContent =
+        'c = '+c.re.toFixed(3)+' '+(c.im>=0?'+':'−')+' '+Math.abs(c.im).toFixed(3)+'i';
+      document.getElementById('s2-re').textContent = c.re.toFixed(4);
+      document.getElementById('s2-im').textContent = c.im.toFixed(4);
+      window._s2.updateCursor(c);
+      julia.setC(c.re, c.im);
+      julia.setMaxIter(96);
+      julia.computeAll();
+      document.getElementById('s2-status').textContent = '计算中…';
+      if(refine){
+        clearTimeout(window._s2.refineTimer);
+        window._s2.refineTimer = setTimeout(()=>{
+          julia.setMaxIter(512);
+          julia.computeAll();
+          document.getElementById('s2-status').textContent = '已细化 · 512 次';
+          document.getElementById('s2-jul-n').textContent = 'max iter · 512';
+        }, 500);
+      }
+    };
+
+    let dragging = false;
+    mWrap.style.cursor = 'crosshair';
+    mWrap.addEventListener('pointerdown', e=>{
+      e.stopPropagation();
+      dragging = true;
+      try{ mWrap.setPointerCapture(e.pointerId); }catch(_){}
+      window._s2.applyC(window._s2.eventToC(e), false);
+      document.getElementById('s2-status').textContent = '拖动中';
+    });
+    mWrap.addEventListener('pointermove', e=>{
+      if(!dragging) return;
+      e.stopPropagation();
+      window._s2.applyC(window._s2.eventToC(e), false);
+    });
+    function endDrag(e){
+      if(!dragging) return;
+      dragging = false;
+      clearTimeout(window._s2.refineTimer);
+      window._s2.refineTimer = setTimeout(()=>{
+        julia.setMaxIter(512);
+        julia.computeAll();
+        document.getElementById('s2-status').textContent = '已细化 · 512 次';
+        document.getElementById('s2-jul-n').textContent = 'max iter · 512';
+      }, 300);
+    }
+    mWrap.addEventListener('pointerup', endDrag);
+    mWrap.addEventListener('pointercancel', endDrag);
+    mWrap.addEventListener('wheel', e=>e.stopPropagation(), {passive:true});
+
+    document.querySelectorAll('#s2 .s2-preset').forEach(b=>{
+      b.addEventListener('click', e=>{
+        e.stopPropagation();
+        window._s2.applyC({re:+b.dataset.re, im:+b.dataset.im}, true);
+      });
+    });
+  }
+  // 首次或重进：设置默认 c 并同步读数、游标
+  const c0 = {re:-0.745, im:0.186};
+  window._s2.curC = c0;
+  document.getElementById('s2-c-val').textContent = 'c = -0.745 + 0.186i';
+  document.getElementById('s2-re').textContent = c0.re.toFixed(4);
+  document.getElementById('s2-im').textContent = c0.im.toFixed(4);
+  document.getElementById('s2-jul-n').textContent = 'max iter · 256';
+  document.getElementById('s2-status').textContent = '拖动左图选择 c';
+  window._s2.updateCursor(c0);
+  // 重绘（尺寸可能变了）
+  window._s2.mandel.start();
+  window._s2.mandel.computeAll();
+  window._s2.julia.setC(c0.re, c0.im);
+  window._s2.julia.setMaxIter(256);
+  window._s2.julia.start();
+  window._s2.julia.computeAll();
+};
+
+/* ==============================================================
+   SLIDE 3 初始化：单点迭代轨迹
+   ============================================================== */
+window.slideInits[3] = function(ctx){
+  const juliaCv = document.getElementById('s3-julia');
+  const trajCv  = document.getElementById('s3-traj');
+  const C = {re:-0.4, im:0.6};
+  const VIEW = {cx:0, cy:0, halfW:1.5, halfH:1.0};
+
+  if(!window._s3){
+    // Julia 底图（低对比，作为背景层）
+    const julia = Fractal.makeRenderer(juliaCv, {
+      mode:'julia', cRe:C.re, cIm:C.im, maxIter:256,
+      cx:VIEW.cx, cy:VIEW.cy, halfW:VIEW.halfW, halfH:VIEW.halfH,
+    });
+    julia.start();
+    julia.computeAll();
+    // 降对比：给底图 canvas 加 CSS filter
+    juliaCv.style.filter = 'opacity(0.35) saturate(0.6)';
+
+    window._s3 = { julia, C, VIEW, z0:{re:0.6, im:0.2}, traj:[], playing:false, timer:null, escaped:false };
+
+    // 轨迹 canvas 交互：点击选 z0
+    trajCv.style.cursor = 'crosshair';
+    trajCv.addEventListener('pointerdown', e=>{
+      e.stopPropagation();
+      const rect = trajCv.parentElement.getBoundingClientRect();
+      const px = (e.clientX - rect.left) / rect.width;
+      const py = (e.clientY - rect.top) / rect.height;
+      const v = VIEW;
+      window._s3.z0 = {
+        re: v.cx + v.halfW * (2*px - 1),
+        im: v.cy + v.halfH * (1 - 2*py)
+      };
+      window._s3.traj = [];
+      window._s3.escaped = false;
+      stepOnce(true); // 立即画第一步
+      drawTraj();
+      updateReadout();
+      document.getElementById('s3-status').textContent = '已重置 · n=0';
+    });
+    trajCv.addEventListener('wheel', e=>e.stopPropagation(), {passive:true});
+
+    // 单步
+    document.getElementById('s3-step').addEventListener('click', e=>{
+      e.stopPropagation();
+      stepOnce(false);
+      drawTraj();
+      updateReadout();
+    });
+    // 播放
+    const playBtn = document.getElementById('s3-play');
+    playBtn.addEventListener('click', e=>{
+      e.stopPropagation();
+      if(window._s3.playing){
+        window._s3.playing = false;
+        clearInterval(window._s3.timer);
+        playBtn.textContent = '▶ 播放';
+      } else {
+        window._s3.playing = true;
+        playBtn.textContent = '⏸ 暂停';
+        window._s3.timer = setInterval(()=>{
+          if(!stepOnce(false)){
+            clearInterval(window._s3.timer);
+            window._s3.playing = false;
+            playBtn.textContent = '▶ 播放';
+          }
+          drawTraj();
+          updateReadout();
+        }, 220);
+      }
+    });
+    // 重置
+    document.getElementById('s3-reset').addEventListener('click', e=>{
+      e.stopPropagation();
+      if(window._s3.playing){
+        window._s3.playing = false;
+        clearInterval(window._s3.timer);
+        document.getElementById('s3-play').textContent = '▶ 播放';
+      }
+      window._s3.traj = [];
+      window._s3.escaped = false;
+      // 把当前 z 重置为 z0
+      window._s3.cur = {re:window._s3.z0.re, im:window._s3.z0.im};
+      drawTraj();
+      updateReadout();
+      document.getElementById('s3-status').textContent = '已重置 · n=0';
+    });
+
+    // 初始化 cur
+    window._s3.cur = {re:window._s3.z0.re, im:window._s3.z0.im};
+  }
+
+  // 每次进入重画底图 & 清空轨迹
+  window._s3.julia.start();
+  window._s3.julia.computeAll();
+  window._s3.traj = [];
+  window._s3.cur = {re:window._s3.z0.re, im:window._s3.z0.im};
+  window._s3.escaped = false;
+  // 自动跑几步让截图有内容
+  for(let i=0;i<5;i++){
+    if(!stepOnce_i(i===0)) break;
+  }
+  function stepOnce_i(init){
+    const s = window._s3;
+    if(init) s.traj = [{re:s.cur.re, im:s.cur.im}];
+    if(s.escaped) return false;
+    const zr = s.cur.re, zi = s.cur.im;
+    const nr = zr*zr - zi*zi + s.C.re;
+    const ni = 2*zr*zi + s.C.im;
+    s.cur = {re:nr, im:ni};
+    s.traj.push({re:nr, im:ni});
+    if(nr*nr + ni*ni > 4){
+      s.escaped = true;
+      document.getElementById('s3-status').textContent = '已逃逸 · n='+s.traj.length;
+    } else {
+      document.getElementById('s3-status').textContent = '迭代中 · n='+s.traj.length;
+    }
+    return !s.escaped;
+  }
+  drawTraj();
+  updateReadout();
+
+  // ============ 辅助函数 ============
+  function stepOnce(init){
+    const s = window._s3;
+    if(init){
+      s.traj = [{re:s.cur.re, im:s.cur.im}];
+    }
+    if(s.escaped) return false;
+    const zr = s.cur.re, zi = s.cur.im;
+    const nr = zr*zr - zi*zi + s.C.re;
+    const ni = 2*zr*zi + s.C.im;
+    s.cur = {re:nr, im:ni};
+    s.traj.push({re:nr, im:ni});
+    if(nr*nr + ni*ni > 4){
+      s.escaped = true;
+      document.getElementById('s3-status').textContent = '已逃逸 · n='+s.traj.length;
+    } else {
+      document.getElementById('s3-status').textContent = '迭代中 · n='+s.traj.length;
+    }
+    // 上限保护
+    if(s.traj.length > 200){
+      s.escaped = true;
+      document.getElementById('s3-status').textContent = '达上限 · n=200';
+    }
+    return !s.escaped;
+  }
+  function updateReadout(){
+    const s = window._s3;
+    document.getElementById('s3-n').textContent = Math.max(0, s.traj.length-1);
+    const z = s.cur;
+    document.getElementById('s3-z').textContent =
+      z.re.toFixed(2)+' '+(z.im>=0?'+':'−')+' '+Math.abs(z.im).toFixed(2)+'i';
+    document.getElementById('s3-abs').textContent =
+      Math.sqrt(z.re*z.re + z.im*z.im).toFixed(3);
+  }
+  function drawTraj(){
+    const s = window._s3;
+    const w = trajCv.width, h = trajCv.height;
+    if(!w || !h){
+      // 从父容器读
+      const p = trajCv.parentElement;
+      const dpr = Math.min(window.devicePixelRatio||1, 1.5);
+      trajCv.width = p.offsetWidth * dpr;
+      trajCv.height = p.offsetHeight * dpr;
+    }
+    const tw = trajCv.width, th = trajCv.height;
+    const tctx = trajCv.getContext('2d');
+    tctx.clearRect(0,0,tw,th);
+    if(!s.traj.length) return;
+    const v = s.VIEW;
+    function toXY(p){
+      const x = ((p.re - v.cx) / v.halfW * 0.5 + 0.5) * tw;
+      const y = (0.5 - (p.im - v.cy) / v.halfH * 0.5) * th;
+      return {x, y};
+    }
+    // 连线
+    tctx.strokeStyle = '#B08557';
+    tctx.lineWidth = 2 * (Math.min(window.devicePixelRatio||1, 1.5));
+    tctx.lineCap = 'round';
+    tctx.lineJoin = 'round';
+    tctx.beginPath();
+    let started = false;
+    for(const p of s.traj){
+      const {x, y} = toXY(p);
+      // 边界保护：如果越界过多跳过，但记录方向箭头
+      if(x < -tw*2 || x > tw*3 || y < -th*2 || y > th*3) { started=false; continue; }
+      if(!started){ tctx.moveTo(x, y); started=true; }
+      else tctx.lineTo(x, y);
+    }
+    tctx.stroke();
+    // 起点（z0）
+    const p0 = toXY(s.traj[0]);
+    tctx.fillStyle = '#4A6B7A';
+    tctx.beginPath(); tctx.arc(p0.x, p0.y, 6*(Math.min(window.devicePixelRatio||1, 1.5)), 0, Math.PI*2); tctx.fill();
+    tctx.strokeStyle = '#F4F1E9';
+    tctx.lineWidth = 1.5*(Math.min(window.devicePixelRatio||1, 1.5));
+    tctx.stroke();
+    // 中间点
+    tctx.fillStyle = '#B08557';
+    for(let i=1;i<s.traj.length-1;i++){
+      const {x, y} = toXY(s.traj[i]);
+      if(x<0||x>tw||y<0||y>th) continue;
+      tctx.beginPath(); tctx.arc(x, y, 2.5*(Math.min(window.devicePixelRatio||1, 1.5)), 0, Math.PI*2); tctx.fill();
+    }
+    // 终点（当前 z）
+    if(s.traj.length > 0){
+      const plast = toXY(s.traj[s.traj.length-1]);
+      if(plast.x>=0 && plast.x<=tw && plast.y>=0 && plast.y<=th){
+        tctx.fillStyle = s.escaped ? '#243137' : '#B08557';
+        tctx.beginPath(); tctx.arc(plast.x, plast.y, 7*(Math.min(window.devicePixelRatio||1, 1.5)), 0, Math.PI*2); tctx.fill();
+        tctx.strokeStyle = '#F4F1E9';
+        tctx.lineWidth = 2*(Math.min(window.devicePixelRatio||1, 1.5));
+        tctx.stroke();
+      } else {
+        // 越界：在边界画箭头指向逃逸方向
+        const pprev = s.traj.length>1 ? toXY(s.traj[s.traj.length-2]) : toXY(s.traj[0]);
+        // 求直线与画布边界的交点
+        const dx = plast.x - pprev.x, dy = plast.y - pprev.y;
+        let tExit = Infinity;
+        if(dx > 0) tExit = Math.min(tExit, (tw - pprev.x)/dx);
+        else if(dx < 0) tExit = Math.min(tExit, (0 - pprev.x)/dx);
+        if(dy > 0) tExit = Math.min(tExit, (th - pprev.y)/dy);
+        else if(dy < 0) tExit = Math.min(tExit, (0 - pprev.y)/dy);
+        if(!isFinite(tExit) || tExit < 0) tExit = 0;
+        const ex = pprev.x + dx*tExit, ey = pprev.y + dy*tExit;
+        // 画箭头
+        const ang = Math.atan2(dy, dx);
+        const sz = 12*(Math.min(window.devicePixelRatio||1, 1.5));
+        tctx.fillStyle = '#243137';
+        tctx.beginPath();
+        tctx.moveTo(ex, ey);
+        tctx.lineTo(ex - sz*Math.cos(ang - 0.4), ey - sz*Math.sin(ang - 0.4));
+        tctx.lineTo(ex - sz*Math.cos(ang + 0.4), ey - sz*Math.sin(ang + 0.4));
+        tctx.closePath();
+        tctx.fill();
+      }
+    }
+  }
+};
+
+/* ==============================================================
+   SLIDE 4 初始化：迭代上限改变边界
+   ============================================================== */
+window.slideInits[4] = function(ctx){
+  const mainCv = document.getElementById('s4-main');
+  const zoomCv = document.getElementById('s4-zoom');
+  const slider = document.getElementById('s4-slider');
+
+  // 视口：Mandelbrot 的 dendrite 分支附近（c=-0.75 附近的 Seahorse Valley）
+  // 中心 (-0.75, 0.05)，能同时看到 cardioid 边缘（内部墨黑）和外部纸白
+  const VIEW = {cx:-0.75, cy:0.05, halfW:0.10, halfH:0.065};
+  const ZOOM_VIEW = {cx:-0.745, cy:0.113, halfW:0.025, halfH:0.016};
+  // 探测点：Seahorse Valley 深处的慢逃逸点
+  const PROBE = {re:-0.745, im:0.113};
+
+  if(!window._s4){
+    const main = Fractal.makeRenderer(mainCv, {
+      mode:'mandelbrot', cx:VIEW.cx, cy:VIEW.cy, halfW:VIEW.halfW, halfH:VIEW.halfH, maxIter:512,
+    });
+    const zoom = Fractal.makeRenderer(zoomCv, {
+      mode:'mandelbrot', cx:ZOOM_VIEW.cx, cy:ZOOM_VIEW.cy, halfW:ZOOM_VIEW.halfW, halfH:ZOOM_VIEW.halfH, maxIter:512,
+    });
+    window._s4 = { main, zoom, VIEW, ZOOM_VIEW, PROBE, maxIter:512, refineTimer:null };
+
+    slider.addEventListener('input', e=>{
+      e.stopPropagation();
+      const v = +slider.value;
+      window._s4.maxIter = v;
+      document.getElementById('s4-max').textContent = v;
+      document.getElementById('s4-read').textContent = 'max iter · '+v;
+      main.setMaxIter(v); zoom.setMaxIter(v);
+      // 快速计算
+      main.computeAll(); zoom.computeAll();
+      updateProbe(v);
+    });
+    slider.addEventListener('pointerdown', e=>e.stopPropagation());
+    slider.addEventListener('wheel', e=>e.stopPropagation(), {passive:true});
+  }
+
+  // 每次进入：重画
+  window._s4.main.start();
+  window._s4.zoom.start();
+  window._s4.main.computeAll();
+  window._s4.zoom.computeAll();
+  updateProbe(window._s4.maxIter);
+
+  function updateProbe(maxIter){
+    // 手动迭代 PROBE 点，看是否逃逸
+    let zr=0, zi=0, cr=PROBE.re, ci=PROBE.im;
+    let n=0;
+    while(zr*zr+zi*zi <= 4 && n < maxIter){
+      const nzr = zr*zr - zi*zi + cr;
+      zi = 2*zr*zi + ci;
+      zr = nzr;
+      n++;
+    }
+    document.getElementById('s4-iter').textContent = n;
+    const el = document.getElementById('s4-state');
+    if(n >= maxIter){
+      el.textContent = '本次未逃逸';
+      el.style.color = 'var(--accent)';
+    } else {
+      el.textContent = '已逃逸 · n='+n;
+      el.style.color = 'var(--ink)';
+    }
+  }
+};
+
+/* ==============================================================
+   SLIDE 5 初始化：缩放与平移
+   ============================================================== */
+window.slideInits[5] = function(ctx){
+  const cv = document.getElementById('s5-canvas');
+  const INIT_VIEW = {cx:-0.6, cy:0, halfW:1.2, halfH:0.75};
+  const MAX_ZOOM = 64;
+
+  if(!window._s5){
+    const r = Fractal.makeRenderer(cv, {
+      mode:'mandelbrot', cx:INIT_VIEW.cx, cy:INIT_VIEW.cy,
+      halfW:INIT_VIEW.halfW, halfH:INIT_VIEW.halfH, maxIter:512,
+    });
+    window._s5 = { r, initView: JSON.parse(JSON.stringify(INIT_VIEW)),
+                   zoom:1, refineTimer:null, dragging:false };
+
+    const wrap = cv.parentElement;
+    wrap.style.cursor = 'grab';
+
+    // 缩放函数：以光标为锚点
+    function zoomAt(e, factor){
+      const s = window._s5;
+      const newZoom = Math.max(1, Math.min(MAX_ZOOM, s.zoom * factor));
+      const actualFactor = newZoom / s.zoom;
+      if(actualFactor === 1) return;
+      // 光标处的复平面坐标
+      const rect = wrap.getBoundingClientRect();
+      const px = (e.clientX - rect.left) / rect.width;
+      const py = (e.clientY - rect.top) / rect.height;
+      const v = s.r.state.view;
+      const anchorRe = v.cx + v.halfW * (2*px - 1);
+      const anchorIm = v.cy + v.halfH * (1 - 2*py);
+      // 缩放后：让 anchor 仍在光标处
+      const newHalfW = v.halfW / actualFactor;
+      const newHalfH = v.halfH / actualFactor;
+      const newCx = anchorRe - (anchorRe - v.cx) / actualFactor;
+      const newCy = anchorIm - (anchorIm - v.cy) / actualFactor;
+      s.r.setView(newCx, newCy, newHalfW, newHalfH);
+      s.zoom = newZoom;
+      // 快速重算
+      s.r.setMaxIter(96);
+      s.r.computeAll();
+      updateReadout();
+      // 停止后细化
+      clearTimeout(s.refineTimer);
+      s.refineTimer = setTimeout(()=>{
+        s.r.setMaxIter(512);
+        s.r.computeAll();
+        document.getElementById('s5-iter').textContent = 'max iter · 512';
+        if(s.zoom >= MAX_ZOOM){
+          document.getElementById('s5-state').textContent = '当前数值精度的探索范围';
+          document.getElementById('s5-state').style.color = 'var(--accent)';
+        } else {
+          document.getElementById('s5-state').textContent = '正常';
+          document.getElementById('s5-state').style.color = '';
+        }
+      }, 300);
+      document.getElementById('s5-state').textContent = '计算中…';
+      document.getElementById('s5-iter').textContent = 'max iter · 96';
+    }
+
+    wrap.addEventListener('wheel', e=>{
+      e.stopPropagation();
+      const factor = e.deltaY < 0 ? 1.4 : 1/1.4;
+      zoomAt(e, factor);
+    }, {passive:true});
+
+    // 拖拽平移
+    let lastX, lastY;
+    wrap.addEventListener('pointerdown', e=>{
+      e.stopPropagation();
+      window._s5.dragging = true;
+      lastX = e.clientX; lastY = e.clientY;
+      wrap.style.cursor = 'grabbing';
+      try{ wrap.setPointerCapture(e.pointerId); }catch(_){}
+    });
+    wrap.addEventListener('pointermove', e=>{
+      if(!window._s5.dragging) return;
+      e.stopPropagation();
+      const rect = wrap.getBoundingClientRect();
+      const v = window._s5.r.state.view;
+      const dx = (e.clientX - lastX) / rect.width * 2 * v.halfW;
+      const dy = (e.clientY - lastY) / rect.height * 2 * v.halfH;
+      window._s5.r.setView(v.cx - dx, v.cy + dy, v.halfW, v.halfH);
+      lastX = e.clientX; lastY = e.clientY;
+      window._s5.r.setMaxIter(96);
+      window._s5.r.computeAll();
+      updateReadout();
+      document.getElementById('s5-state').textContent = '平移中';
+    });
+    function endDrag(e){
+      if(!window._s5.dragging) return;
+      window._s5.dragging = false;
+      wrap.style.cursor = 'grab';
+      clearTimeout(window._s5.refineTimer);
+      window._s5.refineTimer = setTimeout(()=>{
+        window._s5.r.setMaxIter(512);
+        window._s5.r.computeAll();
+        document.getElementById('s5-state').textContent = '正常';
+        document.getElementById('s5-iter').textContent = 'max iter · 512';
+      }, 300);
+    }
+    wrap.addEventListener('pointerup', endDrag);
+    wrap.addEventListener('pointercancel', endDrag);
+
+    // 缩放按钮
+    document.querySelectorAll('#s5 .s5-zoom-btn').forEach(b=>{
+      b.addEventListener('click', e=>{
+        e.stopPropagation();
+        const rect = wrap.getBoundingClientRect();
+        const fakeEvt = {clientX: rect.left + rect.width/2, clientY: rect.top + rect.height/2};
+        zoomAt(fakeEvt, b.dataset.op === 'in' ? 2 : 1/2);
+      });
+    });
+    document.querySelector('#s5 .s5-reset').addEventListener('click', e=>{
+      e.stopPropagation();
+      const v = window._s5.initView;
+      window._s5.r.setView(v.cx, v.cy, v.halfW, v.halfH);
+      window._s5.zoom = 1;
+      window._s5.r.setMaxIter(512);
+      window._s5.r.computeAll();
+      updateReadout();
+      document.getElementById('s5-state').textContent = '已重置';
+    });
+  }
+
+  // 每次进入：重置视图
+  const v = window._s5.initView;
+  window._s5.r.setView(v.cx, v.cy, v.halfW, v.halfH);
+  window._s5.zoom = 1;
+  window._s5.r.setMaxIter(512);
+  window._s5.r.start();
+  window._s5.r.computeAll();
+  updateReadout();
+  document.getElementById('s5-state').textContent = '正常';
+  document.getElementById('s5-state').style.color = '';
+  document.getElementById('s5-iter').textContent = 'max iter · 512';
+
+  function updateReadout(){
+    const v = window._s5.r.state.view;
+    document.getElementById('s5-scale').textContent = '×'+window._s5.zoom.toFixed(1);
+    document.getElementById('s5-cx').textContent = v.cx.toFixed(6);
+    document.getElementById('s5-cy').textContent = v.cy.toFixed(6);
+    document.getElementById('s5-w').textContent = (2*v.halfW).toFixed(6);
+  }
+};
+
+/* ==============================================================
+   SLIDE 6 初始化：两个世界对齐 + 书签
+   ============================================================== */
+window.slideInits[6] = function(ctx){
+  const mandelCv = document.getElementById('s6-mandel');
+  const juliaCv  = document.getElementById('s6-julia');
+
+  // 从第 2 页继承 curC（如果用户操作过）
+  const savedC = (window._s2 && window._s2.curC) ? {re:window._s2.curC.re, im:window._s2.curC.im} : {re:-0.745, im:0.186};
+
+  if(!window._s6){
+    const mandel = Fractal.makeRenderer(mandelCv, {
+      mode:'mandelbrot', cx:-0.55, cy:0, halfW:0.75, halfH:0.55, maxIter:256,
+    });
+    const julia = Fractal.makeRenderer(juliaCv, {
+      mode:'julia', cRe:savedC.re, cIm:savedC.im, maxIter:256,
+      cx:0, cy:0, halfW:1.5, halfH:1.0,
+    });
+    window._s6 = { mandel, julia, curC: {...savedC}, bookmarks: [], maxIter:256 };
+
+    // 保存按钮
+    document.getElementById('s6-save').addEventListener('click', e=>{
+      e.stopPropagation();
+      addBookmark();
+    });
+  }
+
+  // 每次进入：重绘当前 c 的双图
+  window._s6.curC = {...savedC};
+  window._s6.mandel.start();
+  window._s6.mandel.computeAll();
+  window._s6.julia.setC(savedC.re, savedC.im);
+  window._s6.julia.setMaxIter(256);
+  window._s6.julia.start();
+  window._s6.julia.computeAll();
+  updateCursor6(savedC);
+  updateReadout6();
+  renderBookmarks();
+
+  function updateCursor6(c){
+    const v = window._s6.mandel.state.view;
+    const cx = ((c.re - v.cx) / v.halfW * 0.5 + 0.5) * 100;
+    const cy = (0.5 - (c.im - v.cy) / v.halfH * 0.5) * 100;
+    const el = document.getElementById('s6-cursor-dot');
+    if(el){ el.setAttribute('cx', cx.toFixed(2)); el.setAttribute('cy', cy.toFixed(2)); }
+  }
+  function updateReadout6(){
+    const c = window._s6.curC;
+    document.getElementById('s6-c-val').textContent =
+      c.re.toFixed(3)+' '+(c.im>=0?'+':'−')+' '+Math.abs(c.im).toFixed(3)+'i';
+    document.getElementById('s6-iter-val').textContent = window._s6.maxIter;
+  }
+  function addBookmark(){
+    const s = window._s6;
+    if(s.bookmarks.length >= 3){
+      // 覆盖最早一个
+      s.bookmarks.shift();
+    }
+    s.bookmarks.push({
+      re: s.curC.re, im: s.curC.im, maxIter: s.maxIter,
+      label: '书签 '+(s.bookmarks.length+1)
+    });
+    renderBookmarks();
+  }
+  function renderBookmarks(){
+    const list = document.getElementById('s6-bm-list');
+    const count = document.getElementById('s6-bm-count');
+    count.textContent = window._s6.bookmarks.length + ' / 3';
+    if(window._s6.bookmarks.length === 0){
+      list.innerHTML = '<div class="s6-bm-empty">尚无收藏 · 点击右侧"收藏当前"</div>';
+      return;
+    }
+    list.innerHTML = '';
+    window._s6.bookmarks.forEach((bm, i)=>{
+      const item = document.createElement('div');
+      item.className = 's6-bm-item';
+      const cstr = bm.re.toFixed(3)+' '+(bm.im>=0?'+':'−')+' '+Math.abs(bm.im).toFixed(3)+'i';
+      item.innerHTML = '<span class="bm-label">'+bm.label+'</span><span class="bm-val">'+cstr+'</span>';
+      item.addEventListener('click', e=>{
+        e.stopPropagation();
+        // 恢复
+        window._s6.curC = {re:bm.re, im:bm.im};
+        window._s6.maxIter = bm.maxIter;
+        window._s6.julia.setC(bm.re, bm.im);
+        window._s6.julia.setMaxIter(bm.maxIter);
+        window._s6.julia.computeAll();
+        updateCursor6(window._s6.curC);
+        updateReadout6();
+        // 也同步到 s2（如果 s2 存在）
+        if(window._s2){
+          window._s2.curC = {re:bm.re, im:bm.im};
+        }
+      });
+      list.appendChild(item);
+    });
+  }
+};
+
+// URL 参数直跳
+window.addEventListener('load', ()=>{
+  const sp = new URLSearchParams(location.search).get('slide');
+  if(sp){
+    const n = Math.max(1, Math.min(total, +sp)) - 1;
+    // 强制初始化：即使 n===current 也要跑 init
+    if(n === current){
+      const initFn = window.slideInits[n+1];
+      if(typeof initFn === 'function') initFn({first:true, prev:n});
+    } else {
+      goto(n, {first:true});
+    }
+  } else {
+    // 触发首页初始化
+    const initFn = window.slideInits[1];
+    if(typeof initFn === 'function') initFn({first:true});
+    document.getElementById('pg-bar').style.width = (1/total*100)+'%';
+  }
+});
+
+</script>
+</body>
+</html>

@@ -1,0 +1,1319 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<script src="../../preview-runtime.js?v=e2d35401ec41"></script>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>黑暗之间的一片光：偏振实验室</title>
+<script>window.slideInits = window.slideInits || {};
+window.addEventListener('error', (e)=>{ try{ console.error('ERRPAGE: ' + (e.message||'') + ' @ ' + (e.filename||'') + ':' + (e.lineno||'')); }catch(_){} });
+window.addEventListener('unhandledrejection', (e)=>{ try{ console.error('REJ: ' + (e.reason && (e.reason.stack||e.reason.message||e.reason))); }catch(_){} });
+</script>
+
+
+
+<script src="../../vendor/three-r128.min.js"></script>
+<style>
+:root{
+  --bg:#070B13; --bg-2:#0A1220;
+  --ink:#F2F5FA; --sub:#98A6B8;
+  --accent:#72E4FF; --accent-2:#FFFFFF;
+  --gold:#F7BD5A;
+  --glass:rgba(160,220,255,0.08);
+  --glassEdge:rgba(140,220,255,0.85);
+  --safe-x:64px; --safe-y:57.6px;
+  --gap-s:12px; --gap-m:24px; --gap-l:48px;
+  --fs-min:16px;
+  --font-display:"Zilla Slab","Noto Serif SC",serif;
+  --font-body:"Manrope","Noto Sans SC",sans-serif;
+  --font-mono:"JetBrains Mono",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--ink);font-family:var(--font-body);overflow:hidden}
+
+#bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 40%, #0B1428 0%, #070B13 55%, #04070D 100%)}
+#bg-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+.deck{position:relative;width:1280px;height:720px;overflow:hidden;background:transparent;transform-origin:center center}
+
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;
+  transform:translateX(40px);filter:blur(8px);
+  transition:opacity .6s ease, filter .6s ease, transform .6s ease, visibility 0s linear .6s;}
+.slide.active{opacity:1;visibility:visible;pointer-events:auto;transform:none;filter:none;
+  transition:opacity .6s ease, filter .6s ease, transform .6s ease, visibility 0s linear 0s;}
+.slide.prev{transform:translateX(-40px)}
+
+.reading-scrim{position:absolute;left:0;top:0;bottom:0;width:44%;
+  background:linear-gradient(90deg, rgba(7,11,19,0.94) 0%, rgba(7,11,19,0.94) 40%, rgba(7,11,19,0.6) 70%, rgba(7,11,19,0) 100%);
+  z-index:2;pointer-events:none}
+
+.stage3d{position:absolute;top:0;right:0;bottom:0;width:64%;z-index:1;pointer-events:none}
+.stage3d canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+.read{position:absolute;left:var(--safe-x);top:var(--safe-y);width:34%;z-index:5}
+.read.wide{width:38%}
+.read .kicker{font-family:var(--font-mono);font-size:12px;letter-spacing:.24em;color:var(--accent);text-transform:uppercase;margin-bottom:14px;opacity:.85}
+.read h1{font-family:var(--font-display);font-weight:700;font-size:58px;line-height:1.08;color:var(--ink);letter-spacing:-.01em;margin-bottom:22px}
+.read h2{font-family:var(--font-display);font-weight:600;font-size:38px;line-height:1.15;color:var(--ink);margin-bottom:18px}
+.read p{font-size:22px;line-height:1.55;color:var(--ink);max-width:34ch;margin-bottom:14px}
+.read .sub{color:var(--sub);font-size:18px;line-height:1.55;max-width:36ch}
+.read .controls{margin-top:28px;display:flex;flex-direction:column;gap:18px}
+
+.ctrl{display:flex;flex-direction:column;gap:6px}
+.ctrl-row{display:flex;align-items:baseline;justify-content:space-between;font-family:var(--font-mono);font-size:14px;color:var(--sub)}
+.ctrl-row .lbl{letter-spacing:.1em}
+.ctrl-row .val{color:var(--accent);font-size:18px;font-weight:500}
+.slider{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:3px;
+  background:linear-gradient(90deg, rgba(114,228,255,.6) 0%, rgba(114,228,255,.15) 100%);outline:none;cursor:pointer;touch-action:none}
+.slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:18px;height:18px;border-radius:50%;
+  background:#FFFFFF;border:2px solid var(--accent);box-shadow:0 0 12px rgba(114,228,255,.75), 0 0 24px rgba(114,228,255,.4);cursor:pointer}
+.slider::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#FFFFFF;border:2px solid var(--accent);box-shadow:0 0 12px rgba(114,228,255,.75);cursor:pointer}
+
+.btn{display:inline-flex;align-items:center;gap:10px;padding:12px 22px;border-radius:999px;
+  background:rgba(114,228,255,.08);border:1px solid rgba(114,228,255,.45);color:var(--ink);
+  font-family:var(--font-body);font-weight:500;font-size:15px;letter-spacing:.05em;cursor:pointer;
+  transition:background .2s ease, box-shadow .2s ease, transform .2s ease;user-select:none;
+  box-shadow:0 0 24px rgba(114,228,255,.15) inset}
+.btn:hover{background:rgba(114,228,255,.16);box-shadow:0 0 24px rgba(114,228,255,.35) inset, 0 0 12px rgba(114,228,255,.25)}
+.btn.gold{border-color:rgba(247,189,90,.55);background:rgba(247,189,90,.1);box-shadow:0 0 24px rgba(247,189,90,.18) inset}
+.btn.gold:hover{background:rgba(247,189,90,.2);box-shadow:0 0 28px rgba(247,189,90,.32) inset}
+.btn.active{background:rgba(114,228,255,.22);border-color:rgba(114,228,255,.85)}
+.btn.active.gold{background:rgba(247,189,90,.24);border-color:rgba(247,189,90,.9)}
+.btn-group{display:flex;gap:10px;flex-wrap:wrap}
+
+.readout{display:flex;gap:24px;margin-top:8px}
+.readout .kpi{display:flex;flex-direction:column;gap:4px}
+.readout .kpi .k{font-family:var(--font-mono);font-size:11px;letter-spacing:.18em;color:var(--sub);text-transform:uppercase}
+.readout .kpi .v{font-family:var(--font-mono);font-size:26px;font-weight:600;color:var(--accent)}
+.readout .kpi.gold .v{color:var(--gold)}
+
+.hud{position:absolute;left:0;right:0;bottom:0;height:44px;z-index:20;pointer-events:none;display:flex;align-items:flex-end;justify-content:space-between;padding:0 var(--safe-x) 14px}
+.hud .brand{font-family:var(--font-mono);font-size:11px;letter-spacing:.24em;color:var(--sub);text-transform:uppercase}
+.hud .brand span{color:var(--accent)}
+.hud .pager{display:flex;align-items:center;gap:14px;font-family:var(--font-mono);font-size:12px;color:var(--sub)}
+.hud .pager .cur{color:var(--accent);font-size:14px}
+.hud .progress{position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(255,255,255,.06)}
+.hud .progress .fill{height:100%;background:linear-gradient(90deg, var(--accent), var(--accent-2));width:0;transition:width .5s ease;box-shadow:0 0 12px var(--accent)}
+
+.nav{position:absolute;right:var(--safe-x);bottom:52px;z-index:22;display:flex;gap:8px;pointer-events:auto}
+.nav button{width:32px;height:32px;border-radius:50%;border:1px solid rgba(114,228,255,.35);background:rgba(7,11,19,.5);color:var(--accent);cursor:pointer;font-family:var(--font-mono);font-size:14px;line-height:30px;text-align:center;padding:0;transition:all .2s}
+.nav button:hover{background:rgba(114,228,255,.15);border-color:var(--accent)}
+
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+
+<div id="bg-layer"><canvas id="bg-canvas"></canvas></div>
+
+<div class="stage">
+  <div class="deck" id="deck">
+
+    <section class="slide active" data-slide="1">
+      <div class="reading-scrim"></div>
+      <div class="stage3d" id="stage-1"></div>
+      <div class="read">
+        <div class="kicker">Chapter 01 · 偏振实验室</div>
+        <h1>光也有方向</h1>
+        <p>第一片选方向，也让平均强度减半。</p>
+        <div class="sub" style="margin-top:6px">拖拽下方滑块旋转偏振片透光轴。</div>
+        <div class="controls">
+          <div class="ctrl">
+            <div class="ctrl-row"><span class="lbl">偏振片角度 α</span><span class="val mono" id="s1-angle-val">30°</span></div>
+            <input type="range" class="slider" id="s1-angle" min="0" max="180" value="30" step="1" />
+          </div>
+          <div class="readout">
+            <div class="kpi"><span class="k">出射 / I₀</span><span class="v mono" id="s1-out">50.0%</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-slide="2">
+      <div class="reading-scrim"></div>
+      <div class="stage3d" id="stage-2"></div>
+      <div class="read">
+        <div class="kicker">Chapter 02 · 把投影转成数字</div>
+        <h2>马吕斯定律</h2>
+        <p>两片夹角 θ 决定第二次减半的比例。</p>
+        <div class="sub mono" style="font-size:15px;color:var(--accent-2);letter-spacing:.06em;margin-top:4px">I₂ = I₁ · cos²θ</div>
+        <div class="controls">
+          <div class="ctrl">
+            <div class="ctrl-row"><span class="lbl">夹角 θ</span><span class="val mono" id="s2-theta-val">60°</span></div>
+            <input type="range" class="slider" id="s2-theta" min="0" max="90" value="60" step="1" />
+          </div>
+          <div class="readout">
+            <div class="kpi"><span class="k">I₂ / I₀</span><span class="v mono" id="s2-i0">12.5%</span></div>
+            <div class="kpi"><span class="k">I₂ / I₁</span><span class="v mono" id="s2-i1">25.0%</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-slide="3">
+      <div class="reading-scrim"></div>
+      <div class="stage3d" id="stage-3"></div>
+      <div class="read">
+        <div class="kicker">Chapter 03 · 交叉之后</div>
+        <h2>是暗。</h2>
+        <p>理想交叉偏振片完全消光。</p>
+        <div class="sub">0° 与 90° 严格正交，右侧接收屏归零。</div>
+        <div class="controls">
+          <div class="ctrl">
+            <div class="ctrl-row"><span class="lbl">微调 Δ</span><span class="val mono" id="s3-delta-val">0°</span></div>
+            <input type="range" class="slider" id="s3-delta" min="0" max="5" value="0" step="0.5" />
+          </div>
+          <div class="readout">
+            <div class="kpi"><span class="k">I₂ / I₀</span><span class="v mono" id="s3-out">0.00%</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-slide="4">
+      <div class="reading-scrim"></div>
+      <div class="stage3d" id="stage-4"></div>
+      <div class="read">
+        <div class="kicker">Chapter 04 · 黑暗之间</div>
+        <h2>插入第三片</h2>
+        <p>一片 45° 金片，让死寂的右侧重新奔涌。</p>
+        <div class="sub">0° → 45° → 90°，出射 I₃ = I₀ / 8。</div>
+        <div class="controls">
+          <div class="btn-group">
+            <button class="btn gold" id="s4-insert">插入 45° 金片</button>
+            <button class="btn" id="s4-remove">移除</button>
+          </div>
+          <div class="readout">
+            <div class="kpi gold"><span class="k">I₃ / I₀</span><span class="v mono" id="s4-out">0.0%</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-slide="5">
+      <div class="reading-scrim"></div>
+      <div class="stage3d" id="stage-5"></div>
+      <div class="read">
+        <div class="kicker">Chapter 05 · 寻峰</div>
+        <h2>最亮的角度</h2>
+        <p>三片 0° / φ / 90°，φ=45° 时最亮。</p>
+        <div class="controls">
+          <div class="ctrl">
+            <div class="ctrl-row"><span class="lbl">中间片 φ</span><span class="val mono" id="s5-phi-val">45°</span></div>
+            <input type="range" class="slider" id="s5-phi" min="0" max="90" value="45" step="1" />
+          </div>
+          <div class="btn-group">
+            <button class="btn" id="s5-sym">对称角 90° − φ</button>
+          </div>
+          <div class="readout">
+            <div class="kpi gold"><span class="k">I₃ / I₀</span><span class="v mono" id="s5-out">12.50%</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-slide="6">
+      <div class="reading-scrim"></div>
+      <div class="stage3d" id="stage-6"></div>
+      <div class="read wide">
+        <div class="kicker">Chapter 06 · 顺序</div>
+        <h2>顺序，是实验的一部分</h2>
+        <p>增加一个元件，有时反而增加输出。</p>
+        <div class="sub">关键，在它放在哪里。</div>
+        <div class="controls">
+          <button class="btn" id="s6-replay">重演逐片投影</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="hud">
+      <div class="brand">POLARIZATION <span>LAB</span></div>
+      <div class="pager"><span class="cur mono" id="pager-cur">01</span><span style="opacity:.4">/</span><span class="mono" id="pager-tot">06</span></div>
+      <div class="progress"><div class="fill" id="prog-fill"></div></div>
+    </div>
+    <div class="nav">
+      <button id="nav-prev" aria-label="上一页">‹</button>
+      <button id="nav-next" aria-label="下一页">›</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* =================== fit =================== */
+function fitDeck(){
+  const s = Math.min(window.innerWidth/1280, window.innerHeight/720);
+  document.getElementById('deck').style.transform = `scale(${s})`;
+}
+window.addEventListener('resize', fitDeck);
+window.addEventListener('load', () => { fitDeck(); window.focus(); });
+
+/* =================== glow sprites =================== */
+function makeGlowTexture(size, inner, mid, outer){
+  size = size||128;
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(size/2,size/2,0, size/2,size/2,size/2);
+  grad.addColorStop(0, inner || 'rgba(255,255,255,1)');
+  grad.addColorStop(0.25, mid || 'rgba(180,230,255,.55)');
+  grad.addColorStop(1, outer || 'rgba(0,0,0,0)');
+  g.fillStyle = grad;
+  g.fillRect(0,0,size,size);
+  const t = new THREE.CanvasTexture(c);
+  t.needsUpdate = true;
+  return t;
+}
+const SPRITES = {white:null,cyan:null,gold:null,dim:null};
+function ensureSprites(){
+  if (SPRITES.white) return;
+  SPRITES.white = makeGlowTexture(128, 'rgba(255,255,255,1)', 'rgba(220,240,255,.7)');
+  SPRITES.cyan  = makeGlowTexture(128, 'rgba(230,250,255,1)', 'rgba(114,228,255,.55)');
+  SPRITES.gold  = makeGlowTexture(128, 'rgba(255,240,210,1)', 'rgba(247,189,90,.55)');
+  SPRITES.dim   = makeGlowTexture(128, 'rgba(200,220,240,.9)', 'rgba(150,180,210,.35)');
+}
+
+/* =================== shared polarizer/screen builders =================== */
+function buildPolarizer(isGold){
+  const g = new THREE.Group();
+  const H = 120;    // height along Y
+  const D = 44;     // depth along Z (visible width in YZ plane)
+  const geo = new THREE.PlaneGeometry(D, H, 1, 1);
+  const mat = new THREE.MeshPhongMaterial({
+    color: isGold ? 0xFFE0B0 : 0xA8E4FF,
+    transparent:true, opacity: isGold ? 0.42 : 0.32, side:THREE.DoubleSide,
+    shininess:120, specular:0xFFFFFF,
+    emissive: isGold ? 0x6A3E14 : 0x123246,
+    emissiveIntensity: isGold ? 0.6 : 0.4
+  });
+  const m = new THREE.Mesh(geo, mat);
+  m.rotation.y = Math.PI/2;
+  g.add(m);
+
+  const edgeGeo = new THREE.EdgesGeometry(geo);
+  const edgeMat = new THREE.LineBasicMaterial({color: isGold ? 0xF7BD5A : 0x72E4FF, transparent:true, opacity:0.95});
+  const edges = new THREE.LineSegments(edgeGeo, edgeMat);
+  edges.rotation.y = Math.PI/2;
+  g.add(edges);
+
+  // comb: short parallel lines IN the YZ plane, aligned to transmission axis
+  // transmission axis = along local Y when angle=90 (vertical); we'll rotate the whole comb group around X to change angle
+  const comb = new THREE.Group();
+  const lineMat = new THREE.LineBasicMaterial({color: isGold ? 0xF7BD5A : 0xB4EEFF, transparent:true, opacity:0.9});
+  const N = 12;
+  const lineLen = H * 0.82;
+  for(let i=0;i<N;i++){
+    const zOff = -D/2 + (i+0.5)*(D/N);
+    const lg = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, -lineLen/2, zOff),
+      new THREE.Vector3(0,  lineLen/2, zOff)
+    ]);
+    comb.add(new THREE.Line(lg, lineMat));
+  }
+  // comb lines are vertical (along Y). To make transmission axis at angle θ from vertical,
+  // rotate comb around X axis by (90° - θ). But we store angle in degrees where 90=vertical.
+  g.add(comb);
+  g.userData.comb = comb;
+  g.userData.glass = m;
+  g.userData.edges = edges;
+  g.userData.isGold = isGold;
+  return g;
+}
+
+function buildScreen(){
+  const g = new THREE.Group();
+  const D = 30, H = 120;
+  const geo = new THREE.PlaneGeometry(D, H);
+  const back = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({color:0x050810,transparent:true,opacity:0.95,side:THREE.DoubleSide}));
+  back.rotation.y = -Math.PI/2; // face -X (toward incoming light)
+  g.add(back);
+  const spotGeo = new THREE.CircleGeometry(30, 48);
+  const spotMat = new THREE.MeshBasicMaterial({map: SPRITES.cyan, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, opacity:0.9});
+  const spot = new THREE.Mesh(spotGeo, spotMat);
+  spot.rotation.y = -Math.PI/2;
+  spot.position.x = -2; // just in front of screen face
+  g.add(spot);
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({color:0x72E4FF,transparent:true,opacity:0.7}));
+  edges.rotation.y = -Math.PI/2;
+  g.add(edges);
+  g.userData.spot = spot;
+  return g;
+}
+
+function buildSource(){
+  const g = new THREE.Group();
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(14,24,24),
+    new THREE.MeshBasicMaterial({map:SPRITES.white,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+  g.add(mesh);
+  return g;
+}
+
+/* Additive-blended beam core: a thin glowing cylinder from x0 to x1 along X, with intensity 0..1 */
+function buildBeamCore(x0, x1, radius, colorHex){
+  const len = x1 - x0;
+  const geo = new THREE.CylinderGeometry(radius, radius, len, 12, 1, true);
+  // Cylinder defaults along Y; rotate to lie along X
+  geo.rotateZ(Math.PI/2);
+  geo.translate((x0+x1)/2, 0, 0);
+  const mat = new THREE.MeshBasicMaterial({
+    map: SPRITES.cyan, color: colorHex, transparent:true,
+    depthWrite:false, blending: THREE.AdditiveBlending, opacity:0.5,
+    side: THREE.DoubleSide
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.userData.mat = mat;
+  return mesh;
+}
+
+/* particle segment: N particles flowing from x0 to x1 along X axis, distributed in a plane perpendicular to light (YZ), with optional transmission-axis confinement */
+function buildParticleSegment(x0, x1, N, size, colorHex, opacity, opts){
+  opts = opts || {};
+  const p = new Float32Array(N*3);
+  const s = new Float32Array(N);
+  const ph = new Float32Array(N);
+  for(let i=0;i<N;i++){
+    p[i*3]   = x0 + Math.random()*(x1-x0);
+    p[i*3+1] = (Math.random()-0.5) * (opts.spreadY || 150);
+    p[i*3+2] = (Math.random()-0.5) * (opts.spreadZ || 20);
+    s[i] = 80 + Math.random()*100;
+    ph[i] = Math.random()*Math.PI*2;
+  }
+  const gg = new THREE.BufferGeometry();
+  gg.setAttribute('position', new THREE.BufferAttribute(p,3));
+  const mm = new THREE.PointsMaterial({
+    map: SPRITES.white, size: size, transparent:true, depthWrite:false,
+    blending: THREE.AdditiveBlending, color: colorHex, opacity: opacity
+  });
+  const pts = new THREE.Points(gg, mm);
+  pts.userData = {p, s, ph, gg, x0, x1, axisAngle: null, spreadY: opts.spreadY || 150};
+  return pts;
+}
+
+function updateParticleSegment(seg, dt, t){
+  const {p, s, gg, x0, x1, axisAngle, spreadY} = seg.userData;
+  const N = s.length;
+  for(let i=0;i<N;i++){
+    p[i*3] += s[i]*dt;
+    if (p[i*3] > x1) p[i*3] = x0 + Math.random()*8;
+    if (axisAngle !== null){
+      // confine Y/Z offset along transmission axis
+      const off = ((i/N) - 0.5) * spreadY;
+      const a = axisAngle;
+      p[i*3+1] = off * Math.cos(a) + Math.sin(t*5 + i*0.2)*0.4;
+      p[i*3+2] = off * Math.sin(a);
+    }
+  }
+  gg.attributes.position.needsUpdate = true;
+}
+
+/* =================== global BG starfield =================== */
+(function initBG(){
+  ensureSprites();
+  const canvas = document.getElementById('bg-canvas');
+  const renderer = new THREE.WebGLRenderer({canvas, alpha:true, antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1.5));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 4000);
+  camera.position.z = 800;
+
+  function resize(){
+    const w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w/h; camera.updateProjectionMatrix();
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  const N = 420;
+  const positions = new Float32Array(N*3);
+  const seeds = new Float32Array(N);
+  for(let i=0;i<N;i++){
+    positions[i*3]   = (Math.random()-0.5)*1600;
+    positions[i*3+1] = (Math.random()-0.5)*900;
+    positions[i*3+2] = -Math.random()*1400 + 200;
+    seeds[i] = Math.random();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const mat = new THREE.PointsMaterial({
+    map: SPRITES.dim, size: 6, transparent:true, depthWrite:false,
+    blending: THREE.AdditiveBlending, color: 0x9fb8d8, opacity:.7
+  });
+  const pts = new THREE.Points(geo, mat);
+  scene.add(pts);
+
+  const clock = new THREE.Clock();
+  (function loop(){
+    requestAnimationFrame(loop);
+    const t = clock.getElapsedTime();
+    pts.rotation.z = t * 0.008;
+    const p = geo.attributes.position.array;
+    for(let i=0;i<N;i++){
+      p[i*3] += Math.sin(t*0.15 + seeds[i]*6.28)*0.05;
+      p[i*3+1] += Math.cos(t*0.12 + seeds[i]*6.28)*0.03;
+    }
+    geo.attributes.position.needsUpdate = true;
+    renderer.render(scene, camera);
+  })();
+})();
+
+/* =================== navigation =================== */
+const slides = Array.from(document.querySelectorAll('.slide'));
+const total = slides.length;
+document.getElementById('pager-tot').textContent = String(total).padStart(2,'0');
+
+let cur = 1;
+let navAnimating = false;
+function goto(n, dir){
+  dir = dir || 1;
+  n = Math.max(1, Math.min(total, n));
+  if (n === cur || navAnimating) return;
+  navAnimating = true;
+  const from = slides[cur-1], to = slides[n-1];
+  slides.forEach(s => s.classList.remove('prev'));
+  if (dir === 1) from.classList.add('prev');
+  from.classList.remove('active');
+  to.classList.add('active');
+  cur = n;
+  document.getElementById('pager-cur').textContent = String(cur).padStart(2,'0');
+  document.getElementById('prog-fill').style.width = (cur/total*100)+'%';
+  if (window.slideInits[cur]) {
+    try { window.slideInits[cur](); } catch(e){ console.error(e); }
+  }
+  window.dispatchEvent(new CustomEvent('slidechange', {detail:{slide:cur}}));
+  setTimeout(()=>{ navAnimating = false; }, 700);
+}
+
+window.addEventListener('keydown', (e)=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+  if (['ArrowRight','PageDown',' '].includes(e.key)) { e.preventDefault(); goto(cur+1, 1); }
+  else if (['ArrowLeft','PageUp'].includes(e.key)) { e.preventDefault(); goto(cur-1, -1); }
+});
+
+document.getElementById('nav-prev').addEventListener('click', (e)=>{ e.stopPropagation(); goto(cur-1,-1); });
+document.getElementById('nav-next').addEventListener('click', (e)=>{ e.stopPropagation(); goto(cur+1, 1); });
+
+document.getElementById('prog-fill').style.width = (1/total*100)+'%';
+
+const initSlide = parseInt(new URLSearchParams(location.search).get('slide')||'1', 10);
+window.addEventListener('load', () => {
+  if (initSlide > 1 && initSlide <= total) {
+    slides.forEach(s=>s.classList.remove('active','prev'));
+    slides[initSlide-1].classList.add('active');
+    cur = initSlide;
+    document.getElementById('pager-cur').textContent = String(cur).padStart(2,'0');
+    document.getElementById('prog-fill').style.width = (cur/total*100)+'%';
+    if (window.slideInits[cur]) {
+      try { window.slideInits[cur](); } catch(e){ console.error(e); }
+    }
+  } else {
+    if (window.slideInits[1]) {
+      try { window.slideInits[1](); } catch(e){ console.error(e); }
+    }
+  }
+});
+
+/* helper: create a slide 3D scene with standard lights/camera */
+function makeStage3D(holderId, camPos, camLook){
+  const holder = document.getElementById(holderId);
+  holder.innerHTML = '';
+  const w = holder.clientWidth || 819;
+  const h = holder.clientHeight || 720;
+  const renderer = new THREE.WebGLRenderer({alpha:true, antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1.5));
+  renderer.setSize(w, h);
+  holder.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(48, w/h, 0.1, 3000);
+  camera.position.set(camPos[0], camPos[1], camPos[2]);
+  camera.lookAt(camLook[0], camLook[1], camLook[2]);
+  scene.add(new THREE.AmbientLight(0x445577, 0.55));
+  const key = new THREE.DirectionalLight(0xBFE6FF, 0.9); key.position.set(-100, 250, 150); scene.add(key);
+  return {holder, renderer, scene, camera, w, h};
+}
+
+/* set polarizer transmission axis angle (degrees from horizontal) */
+function setPolAngle(pol, angleDeg){
+  // angleDeg = 90 → vertical transmission; comb lines default vertical
+  // We want comb lines aligned WITH transmission axis.
+  // comb built with lines along Y (vertical). So for angle=90 (vertical), rotation.x = 0.
+  // for angle=0 (horizontal), rotate comb by 90° around X.
+  // rotation around X by (90 - angleDeg)
+  const rot = (90 - angleDeg) * Math.PI / 180;
+  pol.userData.comb.rotation.x = rot;
+}
+
+</script>
+
+<!-- ================== SLIDE 1 ================== -->
+<script>
+window.slideInits[1] = (function(){
+  let inited=false, running=true;
+  let stage, polarizer, screen, src, particles, beams;
+  let polarAngle = 30;
+  function build(){
+    stage = makeStage3D('stage-1', [-100, 40, 300], [10, 0, 0]);
+    // add rim point light at right
+    const rim = new THREE.PointLight(0x72E4FF, 1.2, 800); rim.position.set(280, 40, 40); stage.scene.add(rim);
+    const rim2 = new THREE.PointLight(0xFFFFFF, 0.8, 600); rim2.position.set(-220, 20, 20); stage.scene.add(rim2);
+
+    polarizer = buildPolarizer(false);
+    polarizer.position.x = 20;
+    stage.scene.add(polarizer);
+
+    screen = buildScreen();
+    screen.position.x = 220;
+    stage.scene.add(screen);
+
+    src = buildSource();
+    src.position.x = -200;
+    stage.scene.add(src);
+
+    // Pre-polarizer: non-polarized mixed stream (looks like a light beam)
+    const segPre = buildParticleSegment(-200, 20, 380, 6.0, 0xFFFFFF, 0.9, {spreadY:60, spreadZ:12});
+    stage.scene.add(segPre);
+    // Post-polarizer: cyan polarized along transmission axis
+    const segPost = buildParticleSegment(20, 220, 480, 7.0, 0xCFF1FF, 1.0, {spreadY:60, spreadZ:4});
+    stage.scene.add(segPost);
+    particles = {pre: segPre, post: segPost};
+
+    // beam cores: bright continuous beams
+    const corePre = buildBeamCore(-200, 20, 4, 0xFFFFFF);
+    corePre.userData.mat.opacity = 0.35;
+    stage.scene.add(corePre);
+    const corePost = buildBeamCore(20, 220, 5, 0x72E4FF);
+    corePost.userData.mat.opacity = 0.55; // 50% intensity
+    stage.scene.add(corePost);
+    beams = {pre: corePre, post: corePost};
+  }
+  let last = performance.now();
+  function loop(){
+    if(!running) return;
+    requestAnimationFrame(loop);
+    const now = performance.now();
+    const dt = Math.min(0.05,(now-last)/1000);
+    last = now;
+    const t = now/1000;
+    // pre particles: random multi-axis motion
+    updateParticleSegment(particles.pre, dt, t);
+    // post particles: aligned to transmission axis
+    const aRad = polarAngle * Math.PI/180;
+    particles.post.userData.axisAngle = aRad;
+    updateParticleSegment(particles.post, dt, t);
+    // rotate comb
+    setPolAngle(polarizer, polarAngle);
+    // screen spot constant 50% intensity
+    const spot = screen.userData.spot;
+    const pulse = 0.75 + Math.sin(t*3)*0.08;
+    spot.material.opacity = 0.5 * 1.8 * pulse;
+    spot.scale.setScalar(0.7 + pulse*0.5);
+    stage.renderer.render(stage.scene, stage.camera);
+  }
+  return function init(){
+    if(inited){ running=true; return; }
+    inited=true; ensureSprites(); build();
+    const sl = document.getElementById('s1-angle');
+    const val = document.getElementById('s1-angle-val');
+    function apply(){
+      polarAngle = parseFloat(sl.value);
+      val.textContent = polarAngle.toFixed(0) + '°';
+    }
+    apply();
+    sl.addEventListener('input', apply);
+    sl.addEventListener('pointerdown', e=>e.stopPropagation());
+    last = performance.now();
+    loop();
+  };
+})();
+</script>
+
+<!-- ================== SLIDE 2 ================== -->
+<script>
+window.slideInits[2] = (function(){
+  let inited=false, running=true;
+  let stage, pol1, pol2, screen, src, particles, beams;
+  let theta = 60;
+  function build(){
+    stage = makeStage3D('stage-2', [-40, 60, 380], [0, 0, 0]);
+    const rim = new THREE.PointLight(0x72E4FF, 1.0, 800); rim.position.set(280, 40, 40); stage.scene.add(rim);
+    const rim2 = new THREE.PointLight(0xFFFFFF, 0.8, 600); rim2.position.set(-240, 20, 20); stage.scene.add(rim2);
+
+    pol1 = buildPolarizer(false); pol1.position.x = -110; stage.scene.add(pol1);
+    pol2 = buildPolarizer(false); pol2.position.x = 90; stage.scene.add(pol2);
+    screen = buildScreen(); screen.position.x = 220; stage.scene.add(screen);
+    src = buildSource(); src.position.x = -240; stage.scene.add(src);
+
+    const seg1 = buildParticleSegment(-240,-110, 240, 5.5, 0xFFFFFF, 0.85, {spreadY:60, spreadZ:12});
+    const seg2 = buildParticleSegment(-110, 90,  300, 6.5, 0xCFF1FF, 0.95, {spreadY:60, spreadZ:4});
+    const seg3 = buildParticleSegment(90, 220,   240, 6.0, 0xCFF1FF, 0.9,  {spreadY:60, spreadZ:4});
+    stage.scene.add(seg1); stage.scene.add(seg2); stage.scene.add(seg3);
+    particles = {seg1, seg2, seg3};
+
+    // beam cores
+    const core1 = buildBeamCore(-240, -110, 4, 0xFFFFFF); core1.userData.mat.opacity = 0.35; stage.scene.add(core1);
+    const core2 = buildBeamCore(-110, 90, 5, 0x72E4FF); core2.userData.mat.opacity = 0.55; stage.scene.add(core2);
+    const core3 = buildBeamCore(90, 220, 5, 0x72E4FF); core3.userData.mat.opacity = 0.3; stage.scene.add(core3);
+    beams = {core1, core2, core3};
+  }
+  let last = performance.now();
+  function loop(){
+    if(!running) return;
+    requestAnimationFrame(loop);
+    const now = performance.now();
+    const dt = Math.min(0.05,(now-last)/1000);
+    last = now;
+    const t = now/1000;
+    // pol1 fixed vertical (90°); pol2 rotated by theta from vertical, so its angle = 90 - theta
+    setPolAngle(pol1, 90);
+    setPolAngle(pol2, 90 - theta);
+    updateParticleSegment(particles.seg1, dt, t);
+    particles.seg2.userData.axisAngle = 90 * Math.PI/180;
+    updateParticleSegment(particles.seg2, dt, t);
+    particles.seg3.userData.axisAngle = (90 - theta) * Math.PI/180;
+    updateParticleSegment(particles.seg3, dt, t);
+
+    // I2 = 0.5 * cos²(theta)
+    const rad = theta * Math.PI/180;
+    const I2 = 0.5 * Math.cos(rad)*Math.cos(rad);
+    // seg3 opacity reflects I2 relative to I1
+    particles.seg3.material.opacity = 0.1 + I2 * 2.0;
+    beams.core3.userData.mat.opacity = 0.1 + I2 * 1.8;
+    const spot = screen.userData.spot;
+    spot.material.opacity = I2 * 2.4;
+    spot.scale.setScalar(0.4 + I2 * 2.2);
+    stage.renderer.render(stage.scene, stage.camera);
+    drawMalusCurve();
+  }
+
+  let curveCanvas = null, curveCtx = null;
+  function ensureCurve(){
+    const s = document.querySelector('.slide[data-slide="2"]');
+    if (!s) return;
+    let el = s.querySelector('#s2-curve');
+    if (!el){
+      el = document.createElement('canvas');
+      el.id = 's2-curve';
+      el.style.cssText = 'position:absolute;right:5%;bottom:8%;width:26%;height:22%;z-index:4;pointer-events:none';
+      s.appendChild(el);
+    }
+    curveCanvas = el;
+    curveCtx = el.getContext('2d');
+  }
+  function drawMalusCurve(){
+    if (!curveCanvas) return;
+    const dpr = Math.min(window.devicePixelRatio||1, 1.5);
+    const rect = curveCanvas.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    if (curveCanvas.width !== Math.round(rect.width*dpr)){
+      curveCanvas.width = Math.round(rect.width*dpr);
+      curveCanvas.height = Math.round(rect.height*dpr);
+    }
+    const W = curveCanvas.width, H = curveCanvas.height;
+    const ctx = curveCtx;
+    ctx.clearRect(0,0,W,H);
+    // background scrim
+    ctx.fillStyle = 'rgba(7,11,19,0.6)';
+    ctx.fillRect(0,0,W,H);
+    // axes
+    ctx.strokeStyle = 'rgba(152,166,184,.4)';
+    ctx.lineWidth = 1*dpr;
+    ctx.beginPath(); ctx.moveTo(24*dpr, H-22*dpr); ctx.lineTo(W-12*dpr, H-22*dpr); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(24*dpr, 12*dpr); ctx.lineTo(24*dpr, H-22*dpr); ctx.stroke();
+    // curve I2 = cos²(theta)
+    ctx.strokeStyle = '#72E4FF';
+    ctx.lineWidth = 2.4*dpr;
+    ctx.shadowColor = 'rgba(114,228,255,.8)'; ctx.shadowBlur = 10*dpr;
+    ctx.beginPath();
+    for(let i=0;i<=100;i++){
+      const x = i/100;
+      const th = x * Math.PI/2;
+      const y = Math.cos(th)*Math.cos(th);
+      const px = 24*dpr + x*(W-36*dpr);
+      const py = (H-22*dpr) - y*(H-34*dpr);
+      if (i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    // moving dot at current theta
+    const cx = 24*dpr + (theta/90)*(W-36*dpr);
+    const thR = theta*Math.PI/180;
+    const cy = (H-22*dpr) - Math.cos(thR)*Math.cos(thR)*(H-34*dpr);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.shadowColor='rgba(255,255,255,.9)'; ctx.shadowBlur = 12*dpr;
+    ctx.beginPath(); ctx.arc(cx, cy, 5*dpr, 0, Math.PI*2); ctx.fill();
+    ctx.shadowBlur = 0;
+    // labels
+    ctx.fillStyle = 'rgba(152,166,184,.8)';
+    ctx.font = `${10*dpr}px "JetBrains Mono", monospace`;
+    ctx.fillText('0°', 20*dpr, H-8*dpr);
+    ctx.fillText('90°', W-32*dpr, H-8*dpr);
+    ctx.fillText('I₂/I₁', 28*dpr, 14*dpr);
+    ctx.font = `${10*dpr}px "JetBrains Mono", monospace`;
+    ctx.fillStyle = '#72E4FF';
+    ctx.fillText('I₂ = I₁ · cos²θ', 24*dpr, H-2*dpr);
+  }
+  return function init(){
+    if(inited){ running=true; return; }
+    inited=true; ensureSprites(); ensureCurve(); build();
+    const sl = document.getElementById('s2-theta');
+    const val = document.getElementById('s2-theta-val');
+    const i0 = document.getElementById('s2-i0');
+    const i1 = document.getElementById('s2-i1');
+    function apply(){
+      theta = parseFloat(sl.value);
+      val.textContent = theta.toFixed(0) + '°';
+      const rad = theta * Math.PI/180;
+      const I2 = 0.5 * Math.cos(rad)*Math.cos(rad);
+      i0.textContent = (I2*100).toFixed(1) + '%';
+      i1.textContent = (I2*2*100).toFixed(1) + '%';
+    }
+    apply();
+    sl.addEventListener('input', apply);
+    sl.addEventListener('pointerdown', e=>e.stopPropagation());
+    last = performance.now();
+    loop();
+  };
+})();
+</script>
+
+<!-- ================== SLIDE 3 ================== -->
+<script>
+window.slideInits[3] = (function(){
+  let inited=false, running=true;
+  let stage, pol1, pol2, screen, src, particles, beams;
+  let delta = 0;
+  function build(){
+    stage = makeStage3D('stage-3', [-40, 60, 380], [0, 0, 0]);
+    const rim = new THREE.PointLight(0x72E4FF, 0.6, 800); rim.position.set(280, 40, 40); stage.scene.add(rim);
+    const rim2 = new THREE.PointLight(0xFFFFFF, 0.8, 600); rim2.position.set(-240, 20, 20); stage.scene.add(rim2);
+
+    pol1 = buildPolarizer(false); pol1.position.x = -110; stage.scene.add(pol1);
+    pol2 = buildPolarizer(false); pol2.position.x = 90; stage.scene.add(pol2);
+    screen = buildScreen(); screen.position.x = 220; stage.scene.add(screen);
+    src = buildSource(); src.position.x = -240; stage.scene.add(src);
+
+    const seg1 = buildParticleSegment(-240,-110, 240, 5.5, 0xFFFFFF, 0.85, {spreadY:60, spreadZ:12});
+    const seg2 = buildParticleSegment(-110, 90,  300, 6.5, 0xCFF1FF, 0.95, {spreadY:60, spreadZ:4});
+    const seg3 = buildParticleSegment(90, 220,   180, 6.0, 0xCFF1FF, 0.0,  {spreadY:60, spreadZ:4});
+    stage.scene.add(seg1); stage.scene.add(seg2); stage.scene.add(seg3);
+    particles = {seg1, seg2, seg3};
+
+    const core1 = buildBeamCore(-240, -110, 4, 0xFFFFFF); core1.userData.mat.opacity = 0.35; stage.scene.add(core1);
+    const core2 = buildBeamCore(-110, 90, 5, 0x72E4FF); core2.userData.mat.opacity = 0.55; stage.scene.add(core2);
+    const core3 = buildBeamCore(90, 220, 5, 0x72E4FF); core3.userData.mat.opacity = 0.0; stage.scene.add(core3);
+    beams = {core1, core2, core3};
+  }
+  let last = performance.now();
+  function loop(){
+    if(!running) return;
+    requestAnimationFrame(loop);
+    const now = performance.now();
+    const dt = Math.min(0.05,(now-last)/1000);
+    last = now;
+    const t = now/1000;
+    // pol1 vertical 90°, pol2 = 0° + delta°
+    setPolAngle(pol1, 90);
+    setPolAngle(pol2, delta);
+    updateParticleSegment(particles.seg1, dt, t);
+    particles.seg2.userData.axisAngle = 90 * Math.PI/180;
+    updateParticleSegment(particles.seg2, dt, t);
+    particles.seg3.userData.axisAngle = delta * Math.PI/180;
+    updateParticleSegment(particles.seg3, dt, t);
+
+    // I2 = 0.5 * cos²(90° - delta) = 0.5 * sin²(delta)
+    const rad = delta * Math.PI/180;
+    const I2 = 0.5 * Math.sin(rad)*Math.sin(rad);
+    particles.seg3.material.opacity = I2 * 2.0;
+    beams.core3.userData.mat.opacity = I2 * 1.8;
+    const spot = screen.userData.spot;
+    spot.material.opacity = I2 * 2.4;
+    spot.scale.setScalar(0.3 + I2 * 2.4);
+    stage.renderer.render(stage.scene, stage.camera);
+  }
+  return function init(){
+    if(inited){ running=true; return; }
+    inited=true; ensureSprites(); build();
+    const sl = document.getElementById('s3-delta');
+    const val = document.getElementById('s3-delta-val');
+    const out = document.getElementById('s3-out');
+    function apply(){
+      delta = parseFloat(sl.value);
+      val.textContent = delta.toFixed(1) + '°';
+      const rad = delta * Math.PI/180;
+      const I2 = 0.5 * Math.sin(rad)*Math.sin(rad);
+      out.textContent = (I2*100).toFixed(2) + '%';
+    }
+    apply();
+    sl.addEventListener('input', apply);
+    sl.addEventListener('pointerdown', e=>e.stopPropagation());
+    last = performance.now();
+    loop();
+  };
+})();
+</script>
+
+<!-- ================== SLIDE 4 ================== -->
+<script>
+window.slideInits[4] = (function(){
+  let inited=false, running=true;
+  let stage, pol1, polMid, pol2, screen, src, particles, beams;
+  let midInserted = 0, midTarget = 0;
+  function build(){
+    stage = makeStage3D('stage-4', [-30, 90, 400], [0, 0, 0]);
+    const rim = new THREE.PointLight(0xF7BD5A, 0.9, 800); rim.position.set(0, 40, 40); stage.scene.add(rim);
+    const rim2 = new THREE.PointLight(0x72E4FF, 0.6, 800); rim2.position.set(280, 40, 40); stage.scene.add(rim2);
+    const rim3 = new THREE.PointLight(0xFFFFFF, 0.8, 600); rim3.position.set(-260, 20, 20); stage.scene.add(rim3);
+
+    pol1 = buildPolarizer(false); pol1.position.x = -140; stage.scene.add(pol1);
+    polMid = buildPolarizer(true); polMid.position.x = -25; polMid.position.y = -260; stage.scene.add(polMid);
+    pol2 = buildPolarizer(false); pol2.position.x = 110; stage.scene.add(pol2);
+    screen = buildScreen(); screen.position.x = 220; stage.scene.add(screen);
+    src = buildSource(); src.position.x = -240; stage.scene.add(src);
+
+    const s1 = buildParticleSegment(-240,-140, 220, 5.5, 0xFFFFFF, 0.85, {spreadY:60, spreadZ:12});
+    const s2 = buildParticleSegment(-140,-25,  240, 6.5, 0xCFF1FF, 0.9,  {spreadY:60, spreadZ:4});
+    const s3 = buildParticleSegment(-25,110,   220, 6.5, 0xCFF1FF, 0.0,  {spreadY:60, spreadZ:4});
+    const s4 = buildParticleSegment(110,220,   200, 6.0, 0xCFF1FF, 0.0,  {spreadY:60, spreadZ:4});
+    stage.scene.add(s1); stage.scene.add(s2); stage.scene.add(s3); stage.scene.add(s4);
+    particles = {s1,s2,s3,s4};
+
+    const c1 = buildBeamCore(-240,-140, 4, 0xFFFFFF); c1.userData.mat.opacity = 0.35; stage.scene.add(c1);
+    const c2 = buildBeamCore(-140,-25, 5, 0x72E4FF); c2.userData.mat.opacity = 0.55; stage.scene.add(c2);
+    const c3 = buildBeamCore(-25,110, 5, 0xF7BD5A); c3.userData.mat.opacity = 0.0; stage.scene.add(c3);
+    const c4 = buildBeamCore(110,220, 5, 0x72E4FF); c4.userData.mat.opacity = 0.0; stage.scene.add(c4);
+    beams = {c1,c2,c3,c4};
+  }
+  let last = performance.now();
+  function loop(){
+    if(!running) return;
+    requestAnimationFrame(loop);
+    const now = performance.now();
+    const dt = Math.min(0.05,(now-last)/1000);
+    last = now;
+    const t = now/1000;
+
+    // animate mid insertion
+    midInserted += (midTarget - midInserted) * Math.min(1, dt*4);
+    polMid.position.y = -260 + midInserted * 260;
+    polMid.visible = midInserted > 0.02;
+
+    // axes: pol1 = 90° (vertical), polMid = 45°, pol2 = 0° (horizontal)
+    setPolAngle(pol1, 90);
+    setPolAngle(polMid, 45);
+    setPolAngle(pol2, 0);
+
+    updateParticleSegment(particles.s1, dt, t);
+    particles.s2.userData.axisAngle = 90 * Math.PI/180;
+    updateParticleSegment(particles.s2, dt, t);
+    particles.s3.userData.axisAngle = 45 * Math.PI/180;
+    updateParticleSegment(particles.s3, dt, t);
+    particles.s4.userData.axisAngle = 0;
+    updateParticleSegment(particles.s4, dt, t);
+
+    // when inserted: I1=0.5, I2=0.25, I3=0.125
+    const I1 = 0.5;
+    const I2 = 0.25 * midInserted;
+    const I3 = 0.125 * midInserted;
+    particles.s2.material.opacity = 0.1 + I1 * 1.4;
+    particles.s3.material.opacity = 0.05 + I2 * 1.8;
+    particles.s4.material.opacity = 0.05 + I3 * 2.6;
+    beams.c2.userData.mat.opacity = 0.1 + I1 * 1.4;
+    beams.c3.userData.mat.opacity = I2 * 1.8;
+    beams.c4.userData.mat.opacity = I3 * 2.6;
+
+    const spot = screen.userData.spot;
+    spot.material.opacity = I3 * 3.0;
+    spot.scale.setScalar(0.3 + I3 * 3.8);
+
+    stage.renderer.render(stage.scene, stage.camera);
+  }
+  return function init(){
+    if(inited){ running=true; return; }
+    inited=true; ensureSprites(); build();
+    const btnI = document.getElementById('s4-insert');
+    const btnR = document.getElementById('s4-remove');
+    const out = document.getElementById('s4-out');
+    function refresh(){
+      btnI.classList.toggle('active', midTarget===1);
+      btnR.classList.toggle('active', midTarget===0);
+      out.textContent = (midTarget===1 ? 12.5 : 0.0).toFixed(1) + '%';
+    }
+    btnI.addEventListener('click', (e)=>{ e.stopPropagation(); midTarget=1; refresh(); });
+    btnR.addEventListener('click', (e)=>{ e.stopPropagation(); midTarget=0; refresh(); });
+    refresh();
+    last = performance.now();
+    loop();
+  };
+})();
+</script>
+
+<!-- ================== SLIDE 5 ================== -->
+<script>
+window.slideInits[5] = (function(){
+  let inited=false, running=true;
+  let stage, pol1, polMid, pol2, screen, src, particles, beams;
+  let phi = 45;
+  function build(){
+    stage = makeStage3D('stage-5', [-60, 280, 380], [-20, 180, 0]);
+    const rim = new THREE.PointLight(0xF7BD5A, 0.7, 800); rim.position.set(0, 200, 40); stage.scene.add(rim);
+    const rim2 = new THREE.PointLight(0x72E4FF, 0.6, 800); rim2.position.set(280, 200, 40); stage.scene.add(rim2);
+
+    const yOff = 180;
+    pol1 = buildPolarizer(false); pol1.position.set(-140, yOff, 0); stage.scene.add(pol1);
+    polMid = buildPolarizer(true); polMid.position.set(-25, yOff, 0); stage.scene.add(polMid);
+    pol2 = buildPolarizer(false); pol2.position.set(110, yOff, 0); stage.scene.add(pol2);
+    screen = buildScreen(); screen.position.set(260, yOff, 0); stage.scene.add(screen);
+    src = buildSource(); src.position.set(-260, yOff, 0); stage.scene.add(src);
+
+    const s1 = buildParticleSegment(-240,-140, 200, 5.5, 0xFFFFFF, 0.85, {spreadY:60, spreadZ:12});
+    const s2 = buildParticleSegment(-140,-25,  220, 6.5, 0xCFF1FF, 0.9,  {spreadY:60, spreadZ:4});
+    const s3 = buildParticleSegment(-25,110,   220, 6.5, 0xCFF1FF, 0.9,  {spreadY:60, spreadZ:4});
+    const s4 = buildParticleSegment(110,220,   200, 6.0, 0xCFF1FF, 0.9,  {spreadY:60, spreadZ:4});
+    // shift particles up by yOff
+    [s1,s2,s3,s4].forEach(seg=>{
+      const p = seg.userData.p;
+      for(let i=0;i<p.length/3;i++) p[i*3+1] += yOff;
+      seg.userData.yOff = yOff;
+    });
+    stage.scene.add(s1); stage.scene.add(s2); stage.scene.add(s3); stage.scene.add(s4);
+    particles = {s1,s2,s3,s4};
+
+    // beam cores shifted up
+    const c1 = buildBeamCore(-240,-140, 4, 0xFFFFFF); c1.position.y = yOff; c1.userData.mat.opacity = 0.35; stage.scene.add(c1);
+    const c2 = buildBeamCore(-140,-25, 5, 0x72E4FF); c2.position.y = yOff; c2.userData.mat.opacity = 0.55; stage.scene.add(c2);
+    const c3 = buildBeamCore(-25,110, 5, 0xF7BD5A); c3.position.y = yOff; c3.userData.mat.opacity = 0.5; stage.scene.add(c3);
+    const c4 = buildBeamCore(110,220, 5, 0x72E4FF); c4.position.y = yOff; c4.userData.mat.opacity = 0.5; stage.scene.add(c4);
+    beams = {c1,c2,c3,c4};
+  }
+  let last = performance.now();
+  function loop(){
+    if(!running) return;
+    requestAnimationFrame(loop);
+    const now = performance.now();
+    const dt = Math.min(0.05,(now-last)/1000);
+    last = now;
+    const t = now/1000;
+
+    setPolAngle(pol1, 90);
+    setPolAngle(polMid, phi);
+    setPolAngle(pol2, 0);
+
+    const yOff = 100;
+    [particles.s1, particles.s2, particles.s3, particles.s4].forEach(seg=>{
+      const saveYOff = seg.userData.yOff;
+      updateParticleSegment(seg, dt, t);
+      // restore yOff after update (update overwrites y positions)
+      const p = seg.userData.p;
+      for(let i=0;i<p.length/3;i++) p[i*3+1] += saveYOff;
+    });
+
+    // I3 = 0.5 * sin²(phi) * cos²(phi) = 0.125 * sin²(2phi)
+    const r = phi * Math.PI/180;
+    const I2 = 0.5 * Math.sin(r)*Math.sin(r);
+    const I3 = I2 * Math.cos(r)*Math.cos(r);
+    particles.s2.material.opacity = 0.1 + 0.5 * 1.4;
+    particles.s3.material.opacity = 0.05 + I2 * 1.8;
+    particles.s4.material.opacity = 0.05 + I3 * 2.8;
+    beams.c2.userData.mat.opacity = 0.1 + 0.5 * 1.4;
+    beams.c3.userData.mat.opacity = 0.05 + I2 * 1.8;
+    beams.c4.userData.mat.opacity = 0.05 + I3 * 2.6;
+    const spot = screen.userData.spot;
+    spot.material.opacity = I3 * 3.0;
+    spot.scale.setScalar(0.3 + I3 * 3.8);
+
+    stage.renderer.render(stage.scene, stage.camera);
+    drawCurve();
+  }
+
+  let curveCanvas = null, curveCtx = null;
+  function ensureCurve(){
+    const s = document.querySelector('.slide[data-slide="5"]');
+    if (!s) return;
+    let el = s.querySelector('#s5-curve');
+    if (!el){
+      el = document.createElement('canvas');
+      el.id = 's5-curve';
+      el.style.cssText = 'position:absolute;left:44%;right:5%;top:64%;bottom:12%;z-index:4;pointer-events:none';
+      s.appendChild(el);
+    }
+    curveCanvas = el;
+    curveCtx = el.getContext('2d');
+  }
+  function drawCurve(){
+    if (!curveCanvas) return;
+    const dpr = Math.min(window.devicePixelRatio||1, 1.5);
+    const rect = curveCanvas.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    if (curveCanvas.width !== Math.round(rect.width*dpr)){
+      curveCanvas.width = Math.round(rect.width*dpr);
+      curveCanvas.height = Math.round(rect.height*dpr);
+    }
+    const W = curveCanvas.width, H = curveCanvas.height;
+    const ctx = curveCtx;
+    ctx.clearRect(0,0,W,H);
+    // axes
+    ctx.strokeStyle = 'rgba(152,166,184,.35)';
+    ctx.lineWidth = 1*dpr;
+    ctx.beginPath(); ctx.moveTo(30*dpr, H-24*dpr); ctx.lineTo(W-16*dpr, H-24*dpr); ctx.stroke();
+    // curve
+    ctx.strokeStyle = '#72E4FF';
+    ctx.lineWidth = 2.4*dpr;
+    ctx.shadowColor = 'rgba(114,228,255,.7)'; ctx.shadowBlur = 10*dpr;
+    ctx.beginPath();
+    for(let i=0;i<=100;i++){
+      const x = i/100;
+      const phiDeg = x*90;
+      const r = phiDeg*Math.PI/180;
+      const y = 0.125 * Math.sin(2*r)*Math.sin(2*r);
+      const px = 30*dpr + x*(W-46*dpr);
+      const py = (H-24*dpr) - y * (H-60*dpr) / 0.125;
+      if (i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    // peak
+    const peakX = 30*dpr + 0.5*(W-46*dpr);
+    const peakY = (H-24*dpr) - 0.125 * (H-60*dpr) / 0.125;
+    ctx.fillStyle = '#F7BD5A';
+    ctx.shadowColor='rgba(247,189,90,.9)'; ctx.shadowBlur = 14*dpr;
+    ctx.beginPath(); ctx.arc(peakX, peakY, 5*dpr, 0, Math.PI*2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.font = `${11*dpr}px "JetBrains Mono", monospace`;
+    ctx.fillStyle = '#F7BD5A';
+    ctx.fillText('45° · 12.5%', peakX + 10*dpr, peakY - 6*dpr);
+    // current marker
+    const cx = 30*dpr + (phi/90)*(W-46*dpr);
+    const r = phi*Math.PI/180;
+    const yNow = 0.125 * Math.sin(2*r)*Math.sin(2*r);
+    const cy = (H-24*dpr) - yNow*(H-60*dpr)/0.125;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.shadowColor='rgba(255,255,255,.9)'; ctx.shadowBlur = 12*dpr;
+    ctx.beginPath(); ctx.arc(cx, cy, 6*dpr, 0, Math.PI*2); ctx.fill();
+    ctx.shadowBlur = 0;
+    // labels
+    ctx.fillStyle = 'rgba(152,166,184,.75)';
+    ctx.font = `${10*dpr}px "JetBrains Mono", monospace`;
+    ctx.fillText('0°', 26*dpr, H-8*dpr);
+    ctx.fillText('90°', W-40*dpr, H-8*dpr);
+    ctx.fillText('I₃/I₀', 30*dpr, 16*dpr);
+  }
+  return function init(){
+    if(inited){ running=true; return; }
+    inited=true; ensureSprites(); ensureCurve(); build();
+    const sl = document.getElementById('s5-phi');
+    const val = document.getElementById('s5-phi-val');
+    const out = document.getElementById('s5-out');
+    const btn = document.getElementById('s5-sym');
+    function apply(){
+      phi = parseFloat(sl.value);
+      val.textContent = phi.toFixed(0) + '°';
+      const r = phi*Math.PI/180;
+      const I3 = 0.125 * Math.sin(2*r)*Math.sin(2*r);
+      out.textContent = (I3*100).toFixed(2) + '%';
+    }
+    apply();
+    sl.addEventListener('input', apply);
+    sl.addEventListener('pointerdown', e=>e.stopPropagation());
+    btn.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      const newPhi = 90 - parseFloat(sl.value);
+      sl.value = newPhi;
+      apply();
+    });
+    last = performance.now();
+    loop();
+  };
+})();
+</script>
+
+<!-- ================== SLIDE 6 ================== -->
+<script>
+window.slideInits[6] = (function(){
+  let inited=false, running=true;
+  let canvas, ctx, W, H, dpr;
+  let animT = 0, replaying = false;
+  function build(){
+    const holder = document.getElementById('stage-6');
+    holder.innerHTML='';
+    canvas = document.createElement('canvas');
+    dpr = Math.min(window.devicePixelRatio||1, 1.5);
+    canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
+    holder.appendChild(canvas);
+    W = holder.clientWidth || 758;
+    H = holder.clientHeight || 720;
+    canvas.width = W*dpr; canvas.height = H*dpr;
+    ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+  }
+  function drawAxis(cx, cy, w, label, order, progress){
+    const N = 3;
+    const spacing = w / (N+1);
+    ctx.strokeStyle = 'rgba(152,166,184,.25)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx - w/2, cy); ctx.lineTo(cx + w/2, cy); ctx.stroke();
+
+    // source
+    drawGlow(cx - w/2 - 10, cy, 14, '#FFFFFF', 0.9);
+
+    const isGoldMid = (order[0]===0 && order[1]===45 && order[2]===90);
+    for(let i=0;i<N;i++){
+      const x = cx - w/2 + spacing*(i+1);
+      const angle = order[i];
+      const isG = isGoldMid && i===1;
+      drawPolarizer2D(x, cy, angle, isG ? '#F7BD5A' : '#72E4FF', progress > i ? 1 : 0.3);
+    }
+
+    // intensities after each
+    let I = 1.0; let prev = null;
+    const Is = [];
+    for(let i=0;i<N;i++){
+      const a = order[i];
+      if (prev === null) I = 0.5;
+      else {
+        const d = (a - prev) * Math.PI/180;
+        I = I * Math.cos(d)*Math.cos(d);
+      }
+      prev = a;
+      Is.push(I);
+    }
+    const pts = [cx - w/2 - 10, cx - w/2 + spacing, cx - w/2 + spacing*2, cx - w/2 + spacing*3, cx + w/2 + 10];
+    const segI = [1.0, Is[0], Is[1], Is[2]];
+    for(let i=0;i<4;i++){
+      const intensity = segI[i];
+      const segProg = Math.max(0, Math.min(1, progress - i));
+      if (segProg <= 0) continue;
+      const x0 = pts[i], x1 = pts[i] + (pts[i+1]-pts[i])*segProg;
+      drawBeam(x0, x1, cy, intensity);
+    }
+
+    const endI = Is[2];
+    drawScreen2D(cx + w/2 + 24, cy, endI, progress >= 3 ? 1 : 0);
+
+    // label
+    ctx.font = '12px "JetBrains Mono", monospace';
+    ctx.fillStyle = 'rgba(152,166,184,.85)';
+    ctx.textAlign = 'left';
+    const orderStr = order.map(a=>a+'°').join('  →  ');
+    ctx.fillText(label + '   ' + orderStr, cx - w/2, cy - 100);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = endI > 0.05 ? (isGoldMid ? '#F7BD5A' : '#72E4FF') : 'rgba(152,166,184,.7)';
+    ctx.font = 'bold 15px "JetBrains Mono", monospace';
+    ctx.fillText((endI*100).toFixed(1) + '%', cx + w/2 + 60, cy - 100);
+    ctx.textAlign = 'left';
+  }
+  function drawGlow(x,y,r,color,opacity){
+    const g = ctx.createRadialGradient(x,y,0,x,y,r*3);
+    g.addColorStop(0, color);
+    g.addColorStop(0.3, color+'AA');
+    g.addColorStop(1, color+'00');
+    ctx.fillStyle = g;
+    ctx.globalAlpha = opacity;
+    ctx.beginPath(); ctx.arc(x,y,r*3,0,Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  function drawPolarizer2D(x, cy, angle, color, alpha){
+    const Hh = 160, Ww = 16;
+    ctx.save();
+    ctx.translate(x, cy);
+    ctx.fillStyle = 'rgba(160,220,255,' + (0.14*alpha) + ')';
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 1.6;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 10;
+    ctx.fillRect(-Ww/2, -Hh/2, Ww, Hh);
+    ctx.strokeRect(-Ww/2, -Hh/2, Ww, Hh);
+    ctx.shadowBlur = 0;
+    // transmission axis: angle 0=horizontal, 90=vertical
+    const ax = Math.cos(angle*Math.PI/180);
+    const ay = -Math.sin(angle*Math.PI/180);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.2;
+    ctx.shadowColor = color; ctx.shadowBlur = 6;
+    ctx.beginPath();
+    ctx.moveTo(-ax*55, -ay*55);
+    ctx.lineTo(ax*55, ay*55);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    // angle label
+    ctx.globalAlpha = alpha * 0.95;
+    ctx.font = '11px "JetBrains Mono", monospace';
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.fillText(angle + '°', 0, Hh/2 + 18);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+  function drawBeam(x0, x1, y, intensity){
+    if (x1 <= x0) return;
+    const g = ctx.createLinearGradient(x0,0,x1,0);
+    const alpha = Math.min(1, 0.15 + intensity*1.3);
+    g.addColorStop(0, 'rgba(114,228,255,' + (alpha*0.3) + ')');
+    g.addColorStop(0.5, 'rgba(220,245,255,' + alpha + ')');
+    g.addColorStop(1, 'rgba(114,228,255,' + (alpha*0.3) + ')');
+    ctx.strokeStyle = g;
+    ctx.lineWidth = 3 + intensity * 8;
+    ctx.shadowColor = 'rgba(114,228,255,'+alpha+')';
+    ctx.shadowBlur = 10 + intensity * 18;
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+    ctx.shadowBlur = 0;
+    // particles along beam
+    const N = Math.floor(24 * intensity);
+    for(let i=0;i<N;i++){
+      const px = x0 + Math.random()*(x1-x0);
+      const py = y + (Math.random()-0.5)*10;
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.4+intensity*0.5) + ')';
+      ctx.beginPath(); ctx.arc(px, py, 1.6, 0, Math.PI*2); ctx.fill();
+    }
+  }
+  function drawScreen2D(x, y, I, alpha){
+    const Hh = 160, Ww = 8;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(10,20,32,'+ (0.9*alpha) +')';
+    ctx.strokeStyle = 'rgba(114,228,255,'+ (0.6*alpha) +')';
+    ctx.lineWidth = 1;
+    ctx.fillRect(-Ww/2, -Hh/2, Ww, Hh);
+    ctx.strokeRect(-Ww/2, -Hh/2, Ww, Hh);
+    if (I > 0.001){
+      const g = ctx.createRadialGradient(0,0,0, 0,0, 70);
+      g.addColorStop(0, 'rgba(255,255,255,'+ Math.min(1, I*2.4) +')');
+      g.addColorStop(0.4, 'rgba(114,228,255,'+ Math.min(1, I*1.8) +')');
+      g.addColorStop(1, 'rgba(114,228,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, 70, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function frame(){
+    if(!running) return;
+    requestAnimationFrame(frame);
+    ctx.clearRect(0,0,W,H);
+    let prog = replaying ? Math.min(3, (animT % 6) / 2) : 3;
+    drawAxis(W*0.52, H*0.28, W*0.78, 'A · 光路', [0,45,90], prog);
+    drawAxis(W*0.52, H*0.72, W*0.78, 'B · 光路', [0,90,45], prog);
+  }
+  return function init(){
+    if(inited){ running=true; animT=0; replaying=true; return; }
+    inited=true; build();
+    document.getElementById('s6-replay').addEventListener('click', (e)=>{
+      e.stopPropagation();
+      animT = 0; replaying = true;
+    });
+    replaying = false;
+    let last = performance.now();
+    function tick(now){
+      if(!running) return;
+      const dt = (now-last)/1000; last = now;
+      if (replaying) animT += dt;
+      frame();
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  };
+})();
+</script>
+
+</body>
+</html>

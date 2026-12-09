@@ -1,0 +1,1722 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<script src="../../preview-runtime.js?v=e2d35401ec41"></script>
+<meta charset="utf-8">
+<title>最快的路，先向下：最速降线竞速台</title>
+
+
+
+<script>window.slideInits = window.slideInits || {};
+// 脚本执行 marker
+window._scriptRanAt = window._scriptRanAt || {};</script>
+<style>
+:root{
+  --bg:#F5F2EA;
+  --ink:#26343A;
+  --ink-2:#5A6770;
+  --ink-3:#8B93A0;
+  --line:#C9C3B4;
+  --c1:#B8754B; /* 直线 铜赭 */
+  --c2:#5F8292; /* 抛物 灰蓝 */
+  --c3:#387E70; /* 摆线 深绿 */
+  --scrim:#F5F2EA;
+  --font-display:"Fraunces","Noto Serif SC",Georgia,serif;
+  --font-body:"Inter Tight","Noto Sans SC","PingFang SC",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono","IBM Plex Mono",ui-monospace,monospace;
+  --safe-x:64px;  /* 5% of 1280 */
+  --safe-y:58px;  /* 8% of 720 */
+  --gap-s:12px; --gap-m:24px; --gap-l:48px;
+  --fs-min:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--ink);font-family:var(--font-body);overflow:hidden}
+#bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none}
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+.deck{position:relative;width:1280px;height:720px;overflow:hidden;background:var(--bg);
+  transform-origin:center center;
+  box-shadow:0 30px 80px -30px rgba(38,52,58,.35), 0 0 0 1px rgba(38,52,58,.06);
+}
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;
+  transform:translateX(28px);filter:blur(6px);
+  transition:opacity .7s cubic-bezier(.2,.7,.2,1),
+             transform .7s cubic-bezier(.2,.7,.2,1),
+             filter .7s cubic-bezier(.2,.7,.2,1),
+             visibility 0s linear .7s;
+}
+.slide.active{opacity:1;visibility:visible;pointer-events:auto;
+  transform:none;filter:none;
+  transition:opacity .7s cubic-bezier(.2,.7,.2,1),
+             transform .7s cubic-bezier(.2,.7,.2,1),
+             filter .7s cubic-bezier(.2,.7,.2,1),
+             visibility 0s linear 0s;
+}
+.slide.prev{transform:translateX(-28px)}
+
+/* 通用文字层延迟显现（配合跨页过渡的 220ms 文字延迟） */
+.slide .rise{opacity:0;transform:translateY(10px);transition:opacity .5s ease .3s,transform .5s cubic-bezier(.2,.7,.2,1) .3s}
+.slide.active .rise{opacity:1;transform:none}
+.slide .rise-2{opacity:0;transform:translateY(10px);transition:opacity .5s ease .45s,transform .5s cubic-bezier(.2,.7,.2,1) .45s}
+.slide.active .rise-2{opacity:1;transform:none}
+.slide .rise-3{opacity:0;transform:translateY(10px);transition:opacity .5s ease .6s,transform .5s cubic-bezier(.2,.7,.2,1) .6s}
+.slide.active .rise-3{opacity:1;transform:none}
+
+/* 通用 HUD 页脚 */
+.hud{position:absolute;left:0;right:0;bottom:0;height:38px;display:flex;align-items:center;
+  padding:0 var(--safe-x);font-family:var(--font-mono);font-size:12px;color:var(--ink-3);
+  letter-spacing:.12em;z-index:50;pointer-events:none}
+.hud .title{flex:1;text-transform:uppercase}
+.hud .pager{display:flex;gap:6px;pointer-events:auto}
+.hud .pager button{width:22px;height:22px;border:1px solid var(--line);background:transparent;
+  color:var(--ink-2);font-family:var(--font-mono);font-size:11px;cursor:pointer;border-radius:2px;
+  transition:all .2s}
+.hud .pager button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.hud .pager button:hover:not(.on){border-color:var(--ink-2);color:var(--ink)}
+.hud .bar{position:absolute;left:0;right:0;bottom:0;height:2px;background:transparent}
+.hud .bar>i{display:block;height:100%;background:var(--ink);width:0%;transition:width .6s cubic-bezier(.2,.7,.2,1)}
+
+/* 页眉（顶部标签） */
+.eyebrow{position:absolute;top:var(--safe-y);left:var(--safe-x);font-family:var(--font-mono);
+  font-size:11px;letter-spacing:.28em;color:var(--ink-2);text-transform:uppercase;z-index:5}
+.eyebrow .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ink);
+  margin-right:8px;transform:translateY(-1px)}
+
+/* 通用按钮 */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border:1px solid var(--ink);
+  background:var(--ink);color:var(--bg);font-family:var(--font-body);font-size:14px;font-weight:500;
+  letter-spacing:.06em;cursor:pointer;transition:all .2s;border-radius:1px}
+.btn:hover{background:transparent;color:var(--ink)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--ink)}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.btn small{font-family:var(--font-mono);font-size:10px;opacity:.7;letter-spacing:.14em}
+
+/* 通用数字 */
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+
+/* 通用轨道舞台容器 */
+.stage-wrap{position:absolute;inset:0;pointer-events:none}
+.stage-wrap>svg{width:100%;height:100%;overflow:visible}
+
+/* 阅读区 scrim（同底色） */
+.scrim-l{position:absolute;left:0;top:0;bottom:0;width:37%;pointer-events:none;z-index:2;
+  background:linear-gradient(90deg,
+    var(--scrim) 0%,
+    var(--scrim) 62%,
+    rgba(245,242,234,.55) 82%,
+    rgba(245,242,234,0) 100%);
+}
+.scrim-l-31{width:39%;background:linear-gradient(90deg,var(--scrim) 0%,var(--scrim) 60%,rgba(245,242,234,.55) 82%,rgba(245,242,234,0) 100%)}
+.scrim-l-35{width:43%;background:linear-gradient(90deg,var(--scrim) 0%,var(--scrim) 58%,rgba(245,242,234,.55) 82%,rgba(245,242,234,0) 100%)}
+
+/* 阅读区 */
+.reading{position:absolute;top:0;bottom:0;left:0;z-index:3}
+h1.deck-title{font-family:var(--font-display);font-weight:800;color:var(--ink);
+  font-size:56px;line-height:1.05;letter-spacing:-.01em;
+  text-wrap:balance}
+h2.page-title{font-family:var(--font-display);font-weight:700;color:var(--ink);
+  font-size:34px;line-height:1.15;letter-spacing:-.005em;text-wrap:balance}
+.lede{font-family:var(--font-body);font-size:20px;line-height:1.55;color:var(--ink);
+  text-wrap:pretty;max-width:32ch}
+.lede.small{font-size:18px;color:var(--ink-2)}
+.caption{font-family:var(--font-mono);font-size:11px;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--ink-2)}
+
+/* 轨道样式 */
+.track{fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.track.dashed{stroke-dasharray:3 4}
+.bead{stroke:var(--bg);stroke-width:1}
+.axis{stroke:var(--line);stroke-width:.8}
+.axis-tick{stroke:var(--ink-3);stroke-width:.8;font-family:var(--font-mono);font-size:9px;fill:var(--ink-2);letter-spacing:.1em}
+.lbl{font-family:var(--font-mono);font-size:10px;fill:var(--ink-2);letter-spacing:.16em}
+
+/* 交互控件区防翻页 */
+.nopage{pointer-events:auto}
+</style>
+</head>
+<body>
+<div id="bg-layer"><canvas id="bgcv"></canvas></div>
+<div class="stage">
+<div class="deck" id="deck">
+
+<!-- SLIDE 1: 封面 / 预测 · 三轨共用始末点 + 同时释放 -->
+<section class="slide active" data-slide="1" id="s1">
+  <div class="scrim-l"></div>
+  <div class="eyebrow rise"><span class="dot"></span>BRACHISTOCHROME · 竞速台 01</div>
+
+  <!-- 阅读区 -->
+  <div class="reading" style="left:var(--safe-x);top:110px;width:340px">
+    <h1 class="deck-title rise" style="font-size:54px;line-height:1.04">最快的路，<br>先向下。</h1>
+    <p class="lede rise-2" style="margin-top:22px;max-width:26ch">路程最短，不一定用时最少。<br>先向下、再向前的曲线，往往先到。</p>
+
+    <div class="rise-3" style="margin-top:36px">
+      <div class="caption" style="margin-bottom:12px">你的直觉先下注</div>
+      <div id="s1-picks" style="display:flex;flex-direction:column;gap:8px">
+        <button class="s1-pick ghost" data-k="line"><span class="sw" style="background:var(--c1)"></span>直线 <small class="mono">√2(X²+H²)/(gH)</small></button>
+        <button class="s1-pick ghost" data-k="para"><span class="sw" style="background:var(--c2)"></span>抛物轨道 <small class="mono">y=H√(x/X)</small></button>
+        <button class="s1-pick ghost" data-k="cyc"><span class="sw" style="background:var(--c3)"></span>摆线 <small class="mono">x=a(θ−sinθ)</small></button>
+      </div>
+      <button class="btn rise-3" id="s1-run" style="margin-top:18px">同时释放 <small>0.5×慢放</small></button>
+      <p class="lede small rise-3" style="margin-top:14px;font-size:13px;color:var(--ink-3);max-width:30ch">未开跑不显示答案；点开后三珠同步静止出发。</p>
+    </div>
+  </div>
+
+  <!-- 舞台 -->
+  <div class="stage-wrap nopage" id="s1-stage">
+    <svg id="s1-svg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet"></svg>
+  </div>
+</section>
+
+<style>
+#s1 .s1-pick{display:flex;align-items:center;gap:12px;padding:10px 14px;background:transparent;
+  border:1px solid var(--line);color:var(--ink);font-family:var(--font-body);font-size:15px;
+  cursor:pointer;transition:all .2s;text-align:left}
+#s1 .s1-pick .sw{width:20px;height:2px;flex:0 0 20px}
+#s1 .s1-pick small{margin-left:auto;font-size:10px;color:var(--ink-3);letter-spacing:.05em}
+#s1 .s1-pick:hover{border-color:var(--ink)}
+#s1 .s1-pick.on{border-color:var(--ink);background:rgba(38,52,58,.05);box-shadow:inset 3px 0 0 var(--ink)}
+#s1 .btn small{margin-left:10px}
+</style>
+
+<!-- SLIDE 2: 时间冻结 scrub -->
+<section class="slide" data-slide="2" id="s2">
+  <div class="scrim-l"></div>
+  <div class="eyebrow rise"><span class="dot"></span>BRACHISTOCHROME · 竞速台 02</div>
+
+  <div class="reading" style="left:var(--safe-x);top:110px;width:340px">
+    <h2 class="page-title rise" style="font-size:36px">优势来自<br>最初的下降。</h2>
+    <p class="lede rise-2" style="margin-top:18px;max-width:26ch">更早获得速度，<br>可能补偿更长路程。</p>
+
+    <div class="rise-3" style="margin-top:36px">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px">
+        <span class="caption">冻结时刻</span>
+        <span class="mono" id="s2-tlbl" style="font-size:22px;color:var(--ink);font-weight:500">t = 0.400 s</span>
+      </div>
+      <input type="range" id="s2-scrub" min="0" max="1.05" step="0.005" value="0.4"
+        style="width:100%;accent-color:var(--ink);">
+      <div style="display:flex;justify-content:space-between;margin-top:4px;font-family:var(--font-mono);font-size:10px;color:var(--ink-3);letter-spacing:.1em">
+        <span>0 s</span><span>0.5</span><span>1.0 s</span>
+      </div>
+      <p class="lede small" style="margin-top:22px;font-size:13px;color:var(--ink-3);max-width:30ch">拖动时间轴——三颗珠处在同一时刻、<br>不同位置与速度。</p>
+    </div>
+  </div>
+
+  <div class="stage-wrap nopage" id="s2-stage">
+    <svg id="s2-svg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet"></svg>
+  </div>
+</section>
+
+<!-- SLIDE 3: 拖动终点 B -->
+<section class="slide" data-slide="3" id="s3">
+  <div class="scrim-l"></div>
+  <div class="eyebrow rise"><span class="dot"></span>BRACHISTOCHROME · 竞速台 03</div>
+
+  <div class="reading" style="left:var(--safe-x);top:110px;width:340px">
+    <h2 class="page-title rise" style="font-size:36px">把终点<br>交给你。</h2>
+    <p class="lede rise-2" style="margin-top:18px;max-width:26ch">边界一变，<br>最优曲线也跟着变。</p>
+
+    <div class="rise-3" style="margin-top:26px">
+      <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-family:var(--font-mono);font-size:13px">
+        <span class="caption" style="grid-column:1/-1;margin-bottom:2px">终点参数 · 拖动 B 试试</span>
+        <span style="color:var(--ink-2)">X</span><span id="s3-x" style="color:var(--ink)">2.00 m</span>
+        <span style="color:var(--ink-2)">H</span><span id="s3-h" style="color:var(--ink)">1.00 m</span>
+      </div>
+
+      <div style="margin-top:18px;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-family:var(--font-mono);font-size:13px">
+        <span class="caption" style="grid-column:1/-1;margin-bottom:2px">三条用时</span>
+        <span style="color:var(--c1)">■ 直线</span><span id="s3-tl" style="color:var(--ink)">1.010 s</span>
+        <span style="color:var(--c2)">■ 抛物</span><span id="s3-tp" style="color:var(--ink)">0.825 s</span>
+        <span style="color:var(--c3)">■ 摆线</span><span id="s3-tc" style="color:var(--ink)">0.806 s</span>
+      </div>
+
+      <button class="btn rise-3" id="s3-release" style="margin-top:24px">释放 · 再同步起跑</button>
+    </div>
+  </div>
+
+  <div class="stage-wrap nopage" id="s3-stage">
+    <svg id="s3-svg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet"></svg>
+  </div>
+</section>
+
+<!-- SLIDE 4: 摆线 = 滚动圆 -->
+<section class="slide" data-slide="4" id="s4">
+  <div class="scrim-l scrim-l-31"></div>
+  <div class="eyebrow rise"><span class="dot"></span>BRACHISTOCHROME · 竞速台 04</div>
+
+  <div class="reading" style="left:var(--safe-x);top:110px;width:360px">
+    <h2 class="page-title rise" style="font-size:36px">曲线来自<br>一个滚动的圆。</h2>
+    <p class="lede rise-2" style="margin-top:18px;max-width:26ch">圆沿直线滚动时，<br>圆周上的点画出摆线。</p>
+
+    <div class="rise-3" style="margin-top:32px;padding:20px 22px;background:rgba(38,52,58,.04);border-left:3px solid var(--c3)">
+      <div class="caption" style="color:var(--c3);margin-bottom:8px">摆线参数方程</div>
+      <div style="font-family:'Fraunces',serif;font-size:22px;line-height:1.5;color:var(--ink)">
+        x = a (θ − sin θ)<br>
+        y = a (1 − cos θ)
+      </div>
+      <div style="margin-top:10px;font-family:var(--font-mono);font-size:11px;color:var(--ink-2);line-height:1.6">
+        a = R · 圆半径<br>
+        θ = 圆滚过的角度
+      </div>
+    </div>
+
+    <div class="rise-3" style="margin-top:22px">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px">
+        <span class="caption">滚过角度 θ</span>
+        <span class="mono" id="s4-thlbl" style="font-size:16px;color:var(--ink)">θ = 0.00 rad</span>
+      </div>
+      <input type="range" id="s4-theta" min="0" max="1" step="0.001" value="0.5"
+        style="width:100%;accent-color:var(--c3);">
+      <p class="lede small" style="margin-top:14px;font-size:13px;color:var(--ink-3);max-width:32ch">这是生成摆线的辅助圆；<br>真实滑块并不滚动。</p>
+    </div>
+  </div>
+
+  <div class="stage-wrap nopage" id="s4-stage">
+    <svg id="s4-svg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet"></svg>
+  </div>
+</section>
+
+<!-- SLIDE 5: 积分验证 -->
+<section class="slide" data-slide="5" id="s5">
+  <div class="scrim-l scrim-l-31"></div>
+  <div class="eyebrow rise"><span class="dot"></span>BRACHISTOCHROME · 竞速台 05</div>
+
+  <div class="reading" style="left:var(--safe-x);top:110px;width:360px">
+    <h2 class="page-title rise" style="font-size:34px">让数字<br>验算动画。</h2>
+    <p class="lede rise-2" style="margin-top:18px;max-width:26ch">数值积分 t(s) 逼近<br>解析解，网格越细误差越小。</p>
+
+    <div class="rise-3" style="margin-top:28px">
+      <div class="caption" style="margin-bottom:10px">积分精度</div>
+      <div id="s5-prec" style="display:flex;gap:8px">
+        <button class="s5-pbtn on" data-n="64">粗 · 64 段</button>
+        <button class="s5-pbtn" data-n="512">细 · 512 段</button>
+        <button class="s5-pbtn" data-n="4096">极细 · 4096</button>
+      </div>
+    </div>
+
+    <div class="rise-3" style="margin-top:22px;padding:16px 18px;background:rgba(38,52,58,.04);border-left:3px solid var(--ink-2);font-family:var(--font-mono);font-size:12px;line-height:1.9">
+      <div style="display:flex;justify-content:space-between"><span style="color:var(--c1)">■ 直线</span><span id="s5-el">1.0096 s</span></div>
+      <div style="display:flex;justify-content:space-between"><span style="color:var(--c2)">■ 抛物</span><span id="s5-ep">— </span></div>
+      <div style="display:flex;justify-content:space-between"><span style="color:var(--c3)">■ 摆线</span><span id="s5-ec">— </span></div>
+      <div style="border-top:1px solid rgba(38,52,58,.15);margin-top:8px;padding-top:8px;display:flex;justify-content:space-between;color:var(--ink-2)"><span>最大相对误差</span><span id="s5-emax">—</span></div>
+    </div>
+  </div>
+
+  <div class="stage-wrap nopage" id="s5-stage">
+    <svg id="s5-svg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet"></svg>
+  </div>
+</section>
+
+<style>
+#s5 .s5-pbtn{padding:8px 12px;border:1px solid var(--line);background:transparent;
+  color:var(--ink);font-family:var(--font-mono);font-size:12px;cursor:pointer;transition:all .2s;
+  letter-spacing:.04em}
+#s5 .s5-pbtn:hover{border-color:var(--ink)}
+#s5 .s5-pbtn.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+</style>
+
+<!-- SLIDE 6: 结语 + 完整重赛 -->
+<section class="slide" data-slide="6" id="s6">
+  <div class="scrim-l scrim-l-35"></div>
+  <div class="eyebrow rise"><span class="dot"></span>BRACHISTOCHROME · 竞速台 06</div>
+
+  <div class="reading" style="left:var(--safe-x);top:110px;width:400px">
+    <h1 class="deck-title rise" style="font-size:48px;line-height:1.06">先下降，<br>后到达。</h1>
+    <p class="lede rise-2" style="margin-top:22px;max-width:28ch">最优不是更短，<br>而是在约束下更快。</p>
+
+    <div class="rise-3" style="margin-top:32px;display:flex;gap:10px">
+      <button class="btn" id="s6-rerun">重赛</button>
+      <button class="btn ghost" id="s6-diff">看差值</button>
+    </div>
+
+    <div class="rise-3" id="s6-panel" style="margin-top:22px;padding:16px 18px;background:rgba(38,52,58,.05);border-left:3px solid var(--c3);font-family:var(--font-mono);font-size:12px;line-height:1.9;display:none">
+      <div style="display:flex;justify-content:space-between"><span style="color:var(--c1)">■ 直线</span><span id="s6-l1">— </span></div>
+      <div style="display:flex;justify-content:space-between"><span style="color:var(--c2)">■ 抛物</span><span id="s6-l2">— </span></div>
+      <div style="display:flex;justify-content:space-between"><span style="color:var(--c3)">■ 摆线</span><span id="s6-l3">— </span></div>
+      <div style="border-top:1px solid rgba(38,52,58,.15);margin-top:8px;padding-top:8px;display:flex;justify-content:space-between;color:var(--ink-2)"><span>用时差（直线 − 摆线）</span><span id="s6-dt">—</span></div>
+      <div style="display:flex;justify-content:space-between;color:var(--ink-2)"><span>路长差（摆线 / 直线）</span><span id="s6-dl">—</span></div>
+    </div>
+
+    <p class="lede small rise-3" style="margin-top:16px;font-size:12px;color:var(--ink-3);max-width:32ch;line-height:1.6">这是无摩擦的理想结果；<br>存在阻力时结论可能不同。</p>
+  </div>
+
+  <div class="stage-wrap nopage" id="s6-stage">
+    <svg id="s6-svg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet"></svg>
+  </div>
+</section>
+
+<div class="hud">
+  <div class="title">Brachistochrome · 最速降线竞速台</div>
+  <div class="pager" id="pager"></div>
+  <div class="bar"><i id="bar-i"></i></div>
+</div>
+
+</div>
+</div>
+
+<script>
+// ================= 最速降线 · 物理与几何工具（多页共享） =================
+window._scriptRanAt.brach = 'starting';
+window.BRACH = (function(){
+  const g=9.81;
+  // 直线：解析 t；参数化按弧长均匀
+  function makeLine(X,H,N){
+    const pts=[];
+    for(let i=0;i<=N;i++){ const k=i/N; pts.push([X*k,H*k]); }
+    const tAnalytic=Math.sqrt(2*(X*X+H*H)/(g*H));
+    // 直线匀速加速度 a=gH/√(X²+H²)，t(s)= s√(2L/(gH)) L=√(X²+H²)
+    const L=Math.hypot(X,H);
+    const ts=new Float64Array(N+1);
+    for(let i=0;i<=N;i++){ const s=i/N; ts[i]=s*tAnalytic; }
+    return {kind:'line',pts,ts,t:tAnalytic,
+      at:(s)=>{ s=Math.max(0,Math.min(1,s)); const idx=s*N, i0=Math.floor(idx), i1=Math.min(N,i0+1), f=idx-i0;
+        return [pts[i0][0]*(1-f)+pts[i1][0]*f, pts[i0][1]*(1-f)+pts[i1][1]*f]; },
+      timeAt:(s)=>{ s=Math.max(0,Math.min(1,s)); const idx=s*N, i0=Math.floor(idx), i1=Math.min(N,i0+1), f=idx-i0;
+        return ts[i0]*(1-f)+ts[i1]*f; },
+      speedAt:(y)=>Math.sqrt(2*g*Math.max(0,y))
+    };
+  }
+  // 抛物轨道 y = H sqrt(x/X)  →  参数化 x=X s², y=H s, s∈[0,1]
+  //   dx/ds=2Xs, dy/ds=H → ds_arc = √(4X²s²+H²) ds, v = √(2gHs)
+  //   dt = √(4X²s²+H²) / √(2gHs) ds, s=0 处 ~ 1/√s，可积
+  //   用替换 s = u² → ds = 2u du
+  //   dt = 2 √(4X²u⁴+H²) / √(2gH) du, u∈[0,1]，起点处有限
+  function makePara(X,H,N){
+    const pts=new Array(N+1), ts=new Float64Array(N+1);
+    let cum=0;
+    for(let i=0;i<=N;i++){
+      const u=i/N;
+      const s=u*u;
+      const x=X*s*s, y=H*s;   // x = X·u⁴, y = H·u²
+      pts[i]=[x,y];
+      if(i>0){
+        const u0=(i-1)/N;
+        const f=(uu)=>2*Math.sqrt(4*X*X*uu*uu*uu*uu + H*H)/Math.sqrt(2*g*H);
+        cum += 0.5*(f(u)+f(u0))*(u-u0);
+      }
+      ts[i]=cum;
+    }
+    const T=ts[N];
+    return {kind:'para',pts,ts,t:T,
+      at:(s)=>{ s=Math.max(0,Math.min(1,s)); const idx=s*N, i0=Math.floor(idx), i1=Math.min(N,i0+1), f=idx-i0;
+        return [pts[i0][0]*(1-f)+pts[i1][0]*f, pts[i0][1]*(1-f)+pts[i1][1]*f]; },
+      timeAt:(s)=>{ s=Math.max(0,Math.min(1,s)); const idx=s*N, i0=Math.floor(idx), i1=Math.min(N,i0+1), f=idx-i0;
+        return ts[i0]*(1-f)+ts[i1]*f; }
+    };
+  }
+  // 摆线：二分求 θ1，(θ-sinθ)/(1-cosθ)=X/H
+  function makeCycloid(X,H,N){
+    const r=X/H;
+    // θ1 ∈ (0, 2π)
+    let lo=1e-6, hi=2*Math.PI-1e-6;
+    for(let i=0;i<100;i++){
+      const mid=(lo+hi)/2;
+      const val=(mid-Math.sin(mid))/(1-Math.cos(mid));
+      if(val<r) lo=mid; else hi=mid;
+    }
+    const th1=(lo+hi)/2;
+    const a=H/(1-Math.cos(th1));
+    const pts=new Array(N+1);
+    for(let i=0;i<=N;i++){
+      const th=th1*i/N;
+      pts[i]=[a*(th-Math.sin(th)), a*(1-Math.cos(th))];
+    }
+    // 解析 t = θ1 √(a/g)
+    const T=th1*Math.sqrt(a/g);
+    // 摆线参数化下 ds = 2a sin(θ/2) dθ, v = √(2ga(1-cosθ)) = √(4ga sin²(θ/2)) = 2√(ga) sin(θ/2)
+    // dt = ds/v = √(a/g) dθ → t(θ) = θ √(a/g)
+    const ts=new Float64Array(N+1);
+    for(let i=0;i<=N;i++) ts[i]=(th1*i/N)*Math.sqrt(a/g);
+    return {kind:'cyc',pts,ts,t:T,a,th1,
+      at:(s)=>{ s=Math.max(0,Math.min(1,s)); const idx=s*N, i0=Math.floor(idx), i1=Math.min(N,i0+1), f=idx-i0;
+        return [pts[i0][0]*(1-f)+pts[i1][0]*f, pts[i0][1]*(1-f)+pts[i1][1]*f]; },
+      timeAt:(s)=>{ s=Math.max(0,Math.min(1,s)); const idx=s*N, i0=Math.floor(idx), i1=Math.min(N,i0+1), f=idx-i0;
+        return ts[i0]*(1-f)+ts[i1]*f; }
+    };
+  }
+  function buildAll(X,H,N){
+    N=N||512;
+    return {
+      line:makeLine(X,H,N),
+      para:makePara(X,H,N),
+      cyc:makeCycloid(X,H,N)
+    };
+  }
+  return {g,buildAll,makeLine,makePara,makeCycloid};
+})();
+
+// 舞台坐标工具：世界 (X,H) → SVG 坐标（等比缩放居中）
+window._scriptRanAt.brach = 'done';
+window.stageMapper = function(geom){
+  const kx=(geom.sx1-geom.sx0)/(geom.x1-geom.x0);
+  const ky=(geom.sy1-geom.sy0)/(geom.y1-geom.y0);
+  const s=Math.min(kx,ky);
+  const offX=geom.sx0 + (kx-s)*(geom.x1-geom.x0)/2;
+  const offY=geom.sy0 + (ky-s)*(geom.y1-geom.y0)/2;
+  return function(wx,wy){
+    return [offX + s*(wx-geom.x0), offY + s*(wy-geom.y0)];
+  };
+};
+
+// 生成 path d 字符串（等比映射）
+window.buildTrackPath = function(track, map){
+  let d='M';
+  for(let i=0;i<track.pts.length;i++){
+    const [x,y]=track.pts[i];
+    const [sx,sy]=map(x,y);
+    d += (i?' L':'') + sx.toFixed(2)+','+sy.toFixed(2);
+  }
+  return d;
+};
+</script>
+
+<script>
+// ============ SLIDE 1 init ============
+window.slideInits[1] = function(){
+  if(window._s1Inited) return;
+  window._s1Inited=true;
+
+  var svg=document.getElementById('s1-svg');
+  var NS='http://www.w3.org/2000/svg';
+  var X=2, H=1;
+  var tracks=window.BRACH.buildAll(X,H,512);
+
+  // 舞台几何：右侧 SVG 区域
+  var maxY=H;
+  Object.keys(tracks).forEach(function(k){
+    tracks[k].pts.forEach(function(p){ if(p[1]>maxY) maxY=p[1]; });
+  });
+  var geom={x0:-0.15, x1:X+0.15, y0:-0.1, y1:maxY+0.25,
+            sx0:470, sx1:1210, sy0:170, sy1:600};
+  var map=window.stageMapper(geom);
+
+  // ---- 参考虚线 ----
+  function mkLine(x1,y1,x2,y2,stroke,dash){
+    var l=document.createElementNS(NS,'line');
+    l.setAttribute('x1',x1);l.setAttribute('y1',y1);
+    l.setAttribute('x2',x2);l.setAttribute('y2',y2);
+    l.setAttribute('stroke',stroke);l.setAttribute('stroke-width','.8');
+    if(dash) l.setAttribute('stroke-dasharray',dash);
+    return l;
+  }
+  function mkText(x,y,str,fill,anchor,cls){
+    var t=document.createElementNS(NS,'text');
+    t.setAttribute('x',x);t.setAttribute('y',y);
+    t.setAttribute('class',cls||'lbl');
+    t.setAttribute('fill',fill||'#5A6770');
+    t.setAttribute('text-anchor',anchor||'middle');
+    t.textContent=str;
+    return t;
+  }
+
+  var A=map(0,0), B=map(X,H);
+  var gAxis=document.createElementNS(NS,'g');
+  gAxis.appendChild(mkLine(A[0],A[1],B[0],B[1],'#C9C3B4','2 3'));
+  gAxis.appendChild(mkLine(B[0],A[1],B[0],B[1],'#C9C3B4','2 3'));
+  gAxis.appendChild(mkText((A[0]+B[0])/2, A[1]-8, 'X = 2.00 m','#5A6770','middle','lbl'));
+  gAxis.appendChild(mkText(B[0]+14,(A[1]+B[1])/2+3,'H = 1.00 m','#5A6770','start','lbl'));
+  // A/B 端点圆点 + 标签
+  var cA=document.createElementNS(NS,'circle');
+  cA.setAttribute('cx',A[0]);cA.setAttribute('cy',A[1]);cA.setAttribute('r',3);cA.setAttribute('fill','#26343A');
+  gAxis.appendChild(cA);
+  gAxis.appendChild(mkText(A[0]-8,A[1]-8,'A','#26343A','end','lbl'));
+  var cB=document.createElementNS(NS,'circle');
+  cB.setAttribute('cx',B[0]);cB.setAttribute('cy',B[1]);cB.setAttribute('r',3);cB.setAttribute('fill','#26343A');
+  gAxis.appendChild(cB);
+  gAxis.appendChild(mkText(B[0]-8,B[1]+14,'B','#26343A','end','lbl'));
+  svg.appendChild(gAxis);
+
+  // ---- 三条轨 ----
+  var colors={line:'#B8754B',para:'#5F8292',cyc:'#387E70'};
+  var names={line:'直线',para:'抛物轨道',cyc:'摆线'};
+  var order=['cyc','para','line'];
+  order.forEach(function(k){
+    var p=document.createElementNS(NS,'path');
+    p.setAttribute('d',window.buildTrackPath(tracks[k],map));
+    p.setAttribute('stroke',colors[k]);
+    p.setAttribute('stroke-width','1.8');
+    p.setAttribute('fill','none');
+    p.setAttribute('stroke-linecap','round');
+    svg.appendChild(p);
+  });
+
+  // 轨道名称标签（终点附近错开）
+  var labelOff={line:[36,-22],para:[36,-6],cyc:[36,10]};
+  Object.keys(tracks).forEach(function(k){
+    var off=labelOff[k];
+    svg.appendChild(mkText(B[0]+off[0],B[1]+off[1],names[k],colors[k],'start','lbl'));
+    var ln=mkLine(B[0]+2,B[1],B[0]+off[0]-4,B[1]+off[1]-4,colors[k]);
+    ln.setAttribute('stroke-width','.8');
+    ln.setAttribute('opacity','.5');
+    svg.appendChild(ln);
+  });
+
+  // ---- 三颗滑块（初始在 A）----
+  var beads={};
+  Object.keys(tracks).forEach(function(k){
+    var c=document.createElementNS(NS,'circle');
+    c.setAttribute('cx',A[0]);c.setAttribute('cy',A[1]);
+    c.setAttribute('r',5.5);
+    c.setAttribute('fill',colors[k]);
+    c.setAttribute('stroke','#F5F2EA');c.setAttribute('stroke-width','1');
+    svg.appendChild(c);
+    beads[k]=c;
+  });
+
+  // 计时器
+  var tt=mkText(1210,155,'t = 0.000 s  ·  0.5x 慢放','#26343A','end');
+  tt.setAttribute('font-family','JetBrains Mono, monospace');
+  tt.setAttribute('font-size','12');
+  tt.setAttribute('letter-spacing','.08em');
+  svg.appendChild(tt);
+
+  // 完赛光晕
+  var glow=document.createElementNS(NS,'circle');
+  glow.setAttribute('cx',B[0]);glow.setAttribute('cy',B[1]);
+  glow.setAttribute('r',0);
+  glow.setAttribute('fill','none');
+  glow.setAttribute('stroke-width','1.4');
+  glow.style.opacity='0';
+  svg.appendChild(glow);
+
+  // 竞赛状态
+  var running=false, raceT0=0, finished=null;
+  var SLOWMO=2;
+  function tick(now){
+    if(!running) return;
+    var tPhys=(now-raceT0)/1000/SLOWMO;
+    tt.textContent='t = '+tPhys.toFixed(3)+' s  ·  0.5x 慢放';
+    Object.keys(tracks).forEach(function(k){
+      var tr=tracks[k];
+      var s;
+      if(tPhys>=tr.t){ s=1; }
+      else {
+        var lo=0,hi=1;
+        for(var i=0;i<22;i++){
+          var mid=(lo+hi)/2;
+          if(tr.timeAt(mid)<tPhys) lo=mid; else hi=mid;
+        }
+        s=(lo+hi)/2;
+      }
+      var pt=tr.at(s);
+      var p=map(pt[0],pt[1]);
+      beads[k].setAttribute('cx',p[0]);
+      beads[k].setAttribute('cy',p[1]);
+    });
+    if(!finished){
+      var fastestK=null, fastestT=Infinity;
+      Object.keys(tracks).forEach(function(k){
+        if(tracks[k].t<fastestT){fastestT=tracks[k].t;fastestK=k;}
+      });
+      if(tPhys>=fastestT){
+        finished=fastestK;
+        glow.setAttribute('stroke',colors[fastestK]);
+        glow.setAttribute('r',0);
+        glow.style.opacity='1';
+        var gt0=performance.now();
+        (function grow(){
+          var kk=(performance.now()-gt0)/700;
+          if(kk>=1){ glow.style.opacity='0'; return; }
+          glow.setAttribute('r', 6 + kk*28);
+          glow.style.opacity=String(1-kk);
+          requestAnimationFrame(grow);
+        })();
+        tt.textContent='t = '+tPhys.toFixed(3)+' s  ·  '+names[fastestK]+' 到';
+        running=false;
+        var btn=document.getElementById('s1-run');
+        btn.innerHTML='同时释放';
+        btn.removeAttribute('disabled');
+        return;
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  function startRace(){
+    Object.keys(beads).forEach(function(k){
+      beads[k].setAttribute('cx',A[0]);
+      beads[k].setAttribute('cy',A[1]);
+    });
+    finished=null;running=true;
+    raceT0=performance.now();
+    var btn=document.getElementById('s1-run');
+    btn.innerHTML='竞赛中…';
+    btn.setAttribute('disabled','');
+    requestAnimationFrame(tick);
+  }
+  document.getElementById('s1-run').addEventListener('click',startRace);
+
+  document.querySelectorAll('#s1-picks .s1-pick').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('#s1-picks .s1-pick').forEach(function(x){x.classList.remove('on');});
+      b.classList.add('on');
+    });
+  });
+};
+
+// ============ SLIDE 2 init · 时间冻结 scrub ============
+window.slideInits[2] = function(){
+  if(window._s2Inited) return;
+  window._s2Inited=true;
+
+  var svg=document.getElementById('s2-svg');
+  var NS='http://www.w3.org/2000/svg';
+  var X=2, H=1;
+  var tracks=window.BRACH.buildAll(X,H,512);
+
+  var maxY=H;
+  Object.keys(tracks).forEach(function(k){
+    tracks[k].pts.forEach(function(p){ if(p[1]>maxY) maxY=p[1]; });
+  });
+  var geom={x0:-0.15, x1:X+0.15, y0:-0.1, y1:maxY+0.25,
+            sx0:490, sx1:1210, sy0:150, sy1:560};
+  var map=window.stageMapper(geom);
+
+  function mkLine(x1,y1,x2,y2,stroke,dash){
+    var l=document.createElementNS(NS,'line');
+    l.setAttribute('x1',x1);l.setAttribute('y1',y1);
+    l.setAttribute('x2',x2);l.setAttribute('y2',y2);
+    l.setAttribute('stroke',stroke);l.setAttribute('stroke-width','.8');
+    if(dash) l.setAttribute('stroke-dasharray',dash);
+    return l;
+  }
+  function mkText(x,y,str,fill,anchor,cls){
+    var t=document.createElementNS(NS,'text');
+    t.setAttribute('x',x);t.setAttribute('y',y);
+    t.setAttribute('class',cls||'lbl');
+    t.setAttribute('fill',fill||'#5A6770');
+    t.setAttribute('text-anchor',anchor||'middle');
+    t.textContent=str;
+    return t;
+  }
+
+  var A=map(0,0), B=map(X,H);
+  var gAxis=document.createElementNS(NS,'g');
+  gAxis.appendChild(mkLine(A[0],A[1],B[0],B[1],'#C9C3B4','2 3'));
+  gAxis.appendChild(mkLine(B[0],A[1],B[0],B[1],'#C9C3B4','2 3'));
+  gAxis.appendChild(mkText(A[0]-8,A[1]-8,'A','#26343A','end','lbl'));
+  gAxis.appendChild(mkText(B[0]-8,B[1]+14,'B','#26343A','end','lbl'));
+  // A/B 端点
+  [A,B].forEach(function(P){
+    var c=document.createElementNS(NS,'circle');
+    c.setAttribute('cx',P[0]);c.setAttribute('cy',P[1]);c.setAttribute('r',3);c.setAttribute('fill','#26343A');
+    gAxis.appendChild(c);
+  });
+  svg.appendChild(gAxis);
+
+  // 三轨
+  var colors={line:'#B8754B',para:'#5F8292',cyc:'#387E70'};
+  var names={line:'直线',para:'抛物',cyc:'摆线'};
+  ['cyc','para','line'].forEach(function(k){
+    var p=document.createElementNS(NS,'path');
+    p.setAttribute('d',window.buildTrackPath(tracks[k],map));
+    p.setAttribute('stroke',colors[k]);
+    p.setAttribute('stroke-width','1.8');
+    p.setAttribute('fill','none');
+    svg.appendChild(p);
+  });
+
+  // 三珠
+  var beads={};
+  Object.keys(tracks).forEach(function(k){
+    var c=document.createElementNS(NS,'circle');
+    c.setAttribute('cx',A[0]);c.setAttribute('cy',A[1]);
+    c.setAttribute('r',6);
+    c.setAttribute('fill',colors[k]);
+    c.setAttribute('stroke','#F5F2EA');c.setAttribute('stroke-width','1.2');
+    svg.appendChild(c);
+    beads[k]=c;
+  });
+
+  // 速度条面板：右下方，三条并列
+  var panelX=800, panelY=600, panelW=410, panelH=90;
+  var gSpd=document.createElementNS(NS,'g');
+  var bg=document.createElementNS(NS,'rect');
+  bg.setAttribute('x',panelX);bg.setAttribute('y',panelY);
+  bg.setAttribute('width',panelW);bg.setAttribute('height',panelH);
+  bg.setAttribute('fill','rgba(245,242,234,.75)');
+  bg.setAttribute('stroke','#C9C3B4');bg.setAttribute('stroke-width','.8');
+  gSpd.appendChild(bg);
+  gSpd.appendChild(mkText(panelX+12,panelY+16,'同一时刻 · 三轨速度 v = √(2gy)','#5A6770','start','lbl'));
+
+  var bars={};
+  var maxV=Math.sqrt(2*window.BRACH.g*maxY);
+  Object.keys(tracks).forEach(function(k,i){
+    var y=panelY+34+i*18;
+    gSpd.appendChild(mkText(panelX+12,y+4,names[k],colors[k],'start','lbl'));
+    var barBg=document.createElementNS(NS,'rect');
+    barBg.setAttribute('x',panelX+70);barBg.setAttribute('y',y-4);
+    barBg.setAttribute('width',panelW-160);barBg.setAttribute('height',6);
+    barBg.setAttribute('fill','#E5E0D2');
+    gSpd.appendChild(barBg);
+    var bar=document.createElementNS(NS,'rect');
+    bar.setAttribute('x',panelX+70);bar.setAttribute('y',y-4);
+    bar.setAttribute('width',0);bar.setAttribute('height',6);
+    bar.setAttribute('fill',colors[k]);
+    gSpd.appendChild(bar);
+    var val=mkText(panelX+panelW-14,y+4,'0.00 m/s','#26343A','end','lbl');
+    val.setAttribute('font-family','JetBrains Mono, monospace');
+    gSpd.appendChild(val);
+    bars[k]={rect:bar,text:val};
+  });
+  svg.appendChild(gSpd);
+
+  // 全局定位小点（右上）：显示"当前 t"
+  var tBadge=mkText(1210,130,'t = 0.400 s','#26343A','end');
+  tBadge.setAttribute('font-family','JetBrains Mono, monospace');
+  tBadge.setAttribute('font-size','13');
+  tBadge.setAttribute('font-weight','500');
+  svg.appendChild(tBadge);
+
+  // 更新函数
+  var scrub=document.getElementById('s2-scrub');
+  var tlbl=document.getElementById('s2-tlbl');
+  function update(tPhys){
+    tlbl.textContent='t = '+tPhys.toFixed(3)+' s';
+    tBadge.textContent='t = '+tPhys.toFixed(3)+' s';
+    Object.keys(tracks).forEach(function(k){
+      var tr=tracks[k];
+      var s;
+      if(tPhys>=tr.t){ s=1; }
+      else {
+        var lo=0,hi=1;
+        for(var i=0;i<22;i++){
+          var mid=(lo+hi)/2;
+          if(tr.timeAt(mid)<tPhys) lo=mid; else hi=mid;
+        }
+        s=(lo+hi)/2;
+      }
+      var pt=tr.at(s);
+      var p=map(pt[0],pt[1]);
+      beads[k].setAttribute('cx',p[0]);
+      beads[k].setAttribute('cy',p[1]);
+      var v=Math.sqrt(2*window.BRACH.g*Math.max(0,pt[1]));
+      bars[k].rect.setAttribute('width', (v/maxV)*(panelW-160));
+      bars[k].text.textContent=v.toFixed(2)+' m/s';
+    });
+  }
+  update(parseFloat(scrub.value));
+  scrub.addEventListener('input',function(){ update(parseFloat(scrub.value)); });
+};
+
+// ============ SLIDE 3 init · 拖动终点 B ============
+window.slideInits[3] = function(){
+  if(window._s3Inited) return;
+  window._s3Inited=true;
+
+  var svg=document.getElementById('s3-svg');
+  var NS='http://www.w3.org/2000/svg';
+  var X=2, H=1;
+  var tracks=window.BRACH.buildAll(X,H,512);
+
+  var colors={line:'#B8754B',para:'#5F8292',cyc:'#387E70'};
+  var names={line:'直线',para:'抛物',cyc:'摆线'};
+
+  // 舞台映射：世界范围动态，SVG 区域固定
+  var stageGeom={sx0:490, sx1:1210, sy0:150, sy1:600};
+  var currentMap=null;
+
+  function mkLine(x1,y1,x2,y2,stroke,dash){
+    var l=document.createElementNS(NS,'line');
+    l.setAttribute('x1',x1);l.setAttribute('y1',y1);
+    l.setAttribute('x2',x2);l.setAttribute('y2',y2);
+    l.setAttribute('stroke',stroke);l.setAttribute('stroke-width','.8');
+    if(dash) l.setAttribute('stroke-dasharray',dash);
+    return l;
+  }
+  function mkText(x,y,str,fill,anchor,cls){
+    var t=document.createElementNS(NS,'text');
+    t.setAttribute('x',x);t.setAttribute('y',y);
+    t.setAttribute('class',cls||'lbl');
+    t.setAttribute('fill',fill||'#5A6770');
+    t.setAttribute('text-anchor',anchor||'middle');
+    t.textContent=str;
+    return t;
+  }
+
+  // 分层：轴层（重绘）、轨层（重绘）、珠层（保留位置）、B 拖拽手柄（顶层）
+  var gAxis=document.createElementNS(NS,'g');
+  var gTracks=document.createElementNS(NS,'g');
+  var gBeads=document.createElementNS(NS,'g');
+  svg.appendChild(gAxis); svg.appendChild(gTracks); svg.appendChild(gBeads);
+
+  // B 拖拽手柄
+  var handleB=document.createElementNS(NS,'g');
+  var hOuter=document.createElementNS(NS,'circle');
+  hOuter.setAttribute('r',12);hOuter.setAttribute('fill','rgba(38,52,58,.08)');
+  hOuter.setAttribute('stroke','#26343A');hOuter.setAttribute('stroke-width','1');
+  hOuter.setAttribute('stroke-dasharray','2 2');
+  var hInner=document.createElementNS(NS,'circle');
+  hInner.setAttribute('r',4);hInner.setAttribute('fill','#26343A');
+  handleB.appendChild(hOuter);handleB.appendChild(hInner);
+  handleB.style.cursor='grab';
+  handleB.style.pointerEvents='all';
+  var hLbl=mkText(16,4,'B · 拖我','#26343A','start','lbl');
+  hLbl.setAttribute('font-weight','700');
+  handleB.appendChild(hLbl);
+  svg.appendChild(handleB);
+
+  // 珠
+  var beads={};
+  Object.keys(tracks).forEach(function(k){
+    var c=document.createElementNS(NS,'circle');
+    c.setAttribute('r',5.5);
+    c.setAttribute('fill',colors[k]);
+    c.setAttribute('stroke','#F5F2EA');c.setAttribute('stroke-width','1');
+    gBeads.appendChild(c);
+    beads[k]=c;
+  });
+
+  // 路径元素（保留引用以便更新 d）
+  var paths={};
+  ['cyc','para','line'].forEach(function(k){
+    var p=document.createElementNS(NS,'path');
+    p.setAttribute('stroke',colors[k]);
+    p.setAttribute('stroke-width','1.8');
+    p.setAttribute('fill','none');
+    gTracks.appendChild(p);
+    paths[k]=p;
+  });
+
+  var A_svg=[0,0], B_svg=[0,0];
+  var dragging=false;
+
+  function rebuild(newX,newH,animate){
+    X=newX; H=newH;
+    tracks=window.BRACH.buildAll(X,H,512);
+
+    var maxY=H;
+    Object.keys(tracks).forEach(function(k){
+      tracks[k].pts.forEach(function(p){ if(p[1]>maxY) maxY=p[1]; });
+    });
+    var geom={x0:-0.15, x1:X+0.15, y0:-0.1, y1:maxY+0.25};
+    geom.sx0=stageGeom.sx0; geom.sx1=stageGeom.sx1;
+    geom.sy0=stageGeom.sy0; geom.sy1=stageGeom.sy1;
+    currentMap=window.stageMapper(geom);
+    A_svg=currentMap(0,0); B_svg=currentMap(X,H);
+
+    // 重绘轴
+    while(gAxis.firstChild) gAxis.removeChild(gAxis.firstChild);
+    gAxis.appendChild(mkLine(A_svg[0],A_svg[1],B_svg[0],A_svg[1],'#C9C3B4','2 3'));
+    gAxis.appendChild(mkLine(B_svg[0],A_svg[1],B_svg[0],B_svg[1],'#C9C3B4','2 3'));
+    gAxis.appendChild(mkText((A_svg[0]+B_svg[0])/2, A_svg[1]-8, 'X = '+X.toFixed(2)+' m','#5A6770','middle','lbl'));
+    gAxis.appendChild(mkText(B_svg[0]+14,(A_svg[1]+B_svg[1])/2+3,'H = '+H.toFixed(2)+' m','#5A6770','start','lbl'));
+    // A/B 圆点
+    [A_svg,B_svg].forEach(function(P){
+      var c=document.createElementNS(NS,'circle');
+      c.setAttribute('cx',P[0]);c.setAttribute('cy',P[1]);c.setAttribute('r',3);c.setAttribute('fill','#26343A');
+      gAxis.appendChild(c);
+    });
+    gAxis.appendChild(mkText(A_svg[0]-8,A_svg[1]-8,'A','#26343A','end','lbl'));
+
+    // 更新路径 d
+    Object.keys(paths).forEach(function(k){
+      paths[k].setAttribute('d',window.buildTrackPath(tracks[k],currentMap));
+    });
+
+    // 更新珠位置到起点
+    Object.keys(beads).forEach(function(k){
+      beads[k].setAttribute('cx',A_svg[0]);
+      beads[k].setAttribute('cy',A_svg[1]);
+    });
+
+    // 更新 B 手柄
+    handleB.setAttribute('transform','translate('+B_svg[0]+','+B_svg[1]+')');
+
+    // 更新读数
+    document.getElementById('s3-x').textContent=X.toFixed(2)+' m';
+    document.getElementById('s3-h').textContent=H.toFixed(2)+' m';
+    document.getElementById('s3-tl').textContent=tracks.line.t.toFixed(3)+' s';
+    document.getElementById('s3-tp').textContent=tracks.para.t.toFixed(3)+' s';
+    document.getElementById('s3-tc').textContent=tracks.cyc.t.toFixed(3)+' s';
+  }
+  rebuild(X,H);
+
+  // SVG 坐标转换（screen→svg）
+  function svgPoint(evt){
+    var pt=svg.createSVGPoint();
+    pt.x=evt.clientX; pt.y=evt.clientY;
+    var ctm=svg.getScreenCTM().inverse();
+    return pt.matrixTransform(ctm);
+  }
+  // 反向：SVG 坐标 → 世界坐标（用当前 map 的逆变换）
+  function svgToWorld(sx,sy){
+    // 反推：map 是等比居中。用 A(0,0) 和 B(X,H) 两点反解
+    // A_svg = map(0,0), B_svg = map(X,H)
+    // scale = |B_svg - A_svg| / |(X,H)|
+    var dxs=B_svg[0]-A_svg[0], dys=B_svg[1]-A_svg[1];
+    var scale=Math.sqrt(dxs*dxs+dys*dys)/Math.sqrt(X*X+H*H);
+    var wx=(sx-A_svg[0])/scale;
+    var wy=(sy-A_svg[1])/scale;
+    return [wx,wy];
+  }
+
+  handleB.addEventListener('pointerdown',function(e){
+    e.stopPropagation();
+    dragging=true;
+    handleB.style.cursor='grabbing';
+    handleB.setPointerCapture(e.pointerId);
+  });
+  handleB.addEventListener('pointermove',function(e){
+    if(!dragging) return;
+    e.stopPropagation();
+    var p=svgPoint(e);
+    var w=svgToWorld(p.x,p.y);
+    var nx=Math.max(1.0,Math.min(3.0,w[0]));
+    var nh=Math.max(0.6,Math.min(1.6,w[1]));
+    rebuild(nx,nh);
+  });
+  handleB.addEventListener('pointerup',function(e){
+    dragging=false;
+    handleB.style.cursor='grab';
+  });
+
+  // 释放按钮：三珠从 A 同时释放，正常速度跑
+  var btn=document.getElementById('s3-release');
+  btn.addEventListener('click',function(){
+    var raceT0=performance.now();
+    var finished=false;
+    function tick(now){
+      if(finished) return;
+      var tPhys=(now-raceT0)/1000;
+      var fastestK=null, fastestT=Infinity;
+      Object.keys(tracks).forEach(function(k){
+        if(tracks[k].t<fastestT){fastestT=tracks[k].t;fastestK=k;}
+      });
+      Object.keys(tracks).forEach(function(k){
+        var tr=tracks[k];
+        var s;
+        if(tPhys>=tr.t) s=1;
+        else {
+          var lo=0,hi=1;
+          for(var i=0;i<20;i++){
+            var mid=(lo+hi)/2;
+            if(tr.timeAt(mid)<tPhys) lo=mid; else hi=mid;
+          }
+          s=(lo+hi)/2;
+        }
+        var pt=tr.at(s);
+        var p=currentMap(pt[0],pt[1]);
+        beads[k].setAttribute('cx',p[0]);
+        beads[k].setAttribute('cy',p[1]);
+      });
+      if(tPhys>=fastestT){
+        finished=true; return;
+      }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  });
+};
+
+// ============ SLIDE 4 init · 摆线 = 滚动圆 ============
+window.slideInits[4] = function(){
+  if(window._s4Inited) return;
+  window._s4Inited=true;
+
+  var svg=document.getElementById('s4-svg');
+  var NS='http://www.w3.org/2000/svg';
+  var X=2, H=1;
+  var cyc=window.BRACH.makeCycloid(X,H,512);
+  var a=cyc.a, th1=cyc.th1;
+
+  // 舞台映射
+  var maxY=a*(1-Math.cos(th1));
+  var geom={x0:-a*0.35, x1:X+a*0.3, y0:-a*1.35, y1:maxY+a*0.4,
+            sx0:490, sx1:1210, sy0:110, sy1:640};
+  var map=window.stageMapper(geom);
+
+  function mkLine(x1,y1,x2,y2,stroke,dash){
+    var l=document.createElementNS(NS,'line');
+    l.setAttribute('x1',x1);l.setAttribute('y1',y1);
+    l.setAttribute('x2',x2);l.setAttribute('y2',y2);
+    l.setAttribute('stroke',stroke);l.setAttribute('stroke-width','.8');
+    if(dash) l.setAttribute('stroke-dasharray',dash);
+    return l;
+  }
+  function mkText(x,y,str,fill,anchor,cls){
+    var t=document.createElementNS(NS,'text');
+    t.setAttribute('x',x);t.setAttribute('y',y);
+    t.setAttribute('class',cls||'lbl');
+    t.setAttribute('fill',fill||'#5A6770');
+    t.setAttribute('text-anchor',anchor||'middle');
+    t.textContent=str;
+    return t;
+  }
+
+  // 滚动直线（世界 y = -a，即圆的顶部切线，圆向下滚动）
+  // 摆线参数化：圆心在 (a·θ, a)，因为 y=a(1-cosθ)，圆接触点在 y=2a·(1-cosθ/2)² 不对...
+  // 正确：圆沿 x 轴（y=0 的上方）滚动。圆周上的点从 (0,0) 开始。
+  // 圆心位置：(a·θ, a) （在世界坐标，y 向下）
+  // 但我们的摆线是 y=a(1-cosθ)，θ=0 时 y=0。圆沿 y=a 的上方滚动？
+  // 实际：圆沿一条水平线滚动，接触点在线上。圆周点从接触点开始。
+  // 若线在 y=a，圆心在 (a·θ, a)（y 向下），圆半径 a。
+  // 圆周点相对圆心：从最下点开始，逆时针（因为圆向右滚）
+  // 相对位置：(−a·sinθ, −a·cosθ) 从最下 (0,a) 起
+  // 世界：(a·θ - a·sinθ, a - a·cosθ) = (a(θ-sinθ), a(1-cosθ)) ✓
+
+  // 圆的滚动线（世界 y = 2a，圆心在 y=a 时圆接触线在 y=2a）
+  // 不对——圆接触线在圆的最低点。圆心 (aθ, a)，圆半径 a，最低点 (aθ, 2a)。
+  // 所以滚动线在世界 y=2a。但摆线从 y=0 开始——起点是"圆周点在最上方"。
+  // 让我重新想：
+  // 摆线标准参数化：圆沿 x 轴（y=0）滚动，圆半径 a，圆心在 (aθ, a)。
+  // 圆周上一点从 (0,0)（起点在 x 轴上）出发，随圆滚动。
+  // 相对圆心：起点时点在 (0,0)，圆心在 (0,a)，相对 (0,-a)。
+  // 圆向右滚过角度 θ，圆周点相对圆心旋转 -θ（顺时针，因为圆顺时针滚动）
+  // 相对位置：(a·sinθ, -a·cosθ)
+  // 世界：(aθ + a·sinθ, a - a·cosθ) — 这不是标准摆线
+  // 让我再查：标准摆线圆顺时针滚动（沿 +x），圆周点相对圆心：
+  //   起点相对圆心 (0, -a)（下方）
+  //   顺时针旋转 θ 后：(a·sinθ, -a·cosθ)
+  //   圆心 (aθ, a)
+  //   世界：(aθ + a·sinθ, a - a·cosθ)
+  // 但标准摆线是 x=a(θ-sinθ), y=a(1-cosθ)
+  // 差别在 x 的 sinθ 项符号——这说明旋转方向应该是逆时针
+  // 或圆心运动方向不同。实际是：圆沿直线滚动时，接触点每瞬间静止。
+  // 若圆向右滚，从观察者看圆是顺时针转。圆周上某点相对圆心位置随时间变化：
+  //   设起点时点在圆最下方 (0,-a)。圆顺时针转 θ 后（在屏幕坐标 y 向下）：
+  //   (0,-a) 顺时针 θ → (-a·sinθ, -a·cosθ)  ← 顺时针在 y 向下坐标里是这样
+  // 让我用矩阵：顺时针旋转 θ 在 y 向下坐标系：
+  //   [cosθ, sinθ; -sinθ, cosθ] · (0,-a) = (-a·sinθ, -a·cosθ)
+  // 世界：(aθ - a·sinθ, a - a·cosθ) = (a(θ-sinθ), a(1-cosθ)) ✓
+  // 好，就是 (-a·sinθ, -a·cosθ)
+
+  // 圆滚动线（世界 y = 2a，因为圆心 y=a，圆接触点在 y=2a）
+  // 但摆线从 y=0 开始——起点时圆周点在世界 (0,0)，也就是圆最上方
+  // 圆最上方意味着点在圆心正上方：相对 (0,-a) 在 y 向下坐标系是"上方"
+  // 圆心的 y 坐标是 a，圆最上方在世界 y = a-a = 0 ✓
+  // 那么圆沿哪条线滚动？接触点在圆最下方，世界 y = a+a = 2a
+  // 所以滚动线在世界 y=2a。
+  // 但摆线最低点（θ=π）在世界 y=2a，正好接触滚动线 ✓
+
+  // 圆滚动线在世界 y=0（A 点所在水平线），圆在直线下方滚动
+  // 圆心 (aθ, a)，圆最上点在 y=0（接触直线），圆最下点在 y=2a
+  // 追踪点从圆最上点（θ=0 时在 A）出发
+
+  // 画滚动线（水平虚线，世界 y=0）
+  var lineL=map(geom.x0, 0), lineR=map(geom.x1, 0);
+  svg.appendChild(mkLine(lineL[0],lineL[1],lineR[0],lineR[1],'#C9C3B4','3 4'));
+  svg.appendChild(mkText(lineR[0]-8,lineR[1]-8,'滚动直线','#5A6770','end','lbl'));
+
+  // 起点 A
+  var A=map(0,0);
+  var cA=document.createElementNS(NS,'circle');
+  cA.setAttribute('cx',A[0]);cA.setAttribute('cy',A[1]);cA.setAttribute('r',3);cA.setAttribute('fill','#26343A');
+  svg.appendChild(cA);
+  svg.appendChild(mkText(A[0]-8,A[1]-8,'A','#26343A','end','lbl'));
+
+  // 完整摆线（背景细线）
+  var pFull=document.createElementNS(NS,'path');
+  pFull.setAttribute('d',window.buildTrackPath(cyc,map));
+  pFull.setAttribute('stroke','#387E70');
+  pFull.setAttribute('stroke-width','1.4');
+  pFull.setAttribute('fill','none');
+  pFull.setAttribute('opacity','.25');
+  pFull.setAttribute('stroke-dasharray','2 3');
+  svg.appendChild(pFull);
+
+  // 已绘轨迹（随 θ 增长）
+  var pDrawn=document.createElementNS(NS,'path');
+  pDrawn.setAttribute('stroke','#387E70');
+  pDrawn.setAttribute('stroke-width','2.2');
+  pDrawn.setAttribute('fill','none');
+  pDrawn.setAttribute('stroke-linecap','round');
+  svg.appendChild(pDrawn);
+
+  // 圆
+  var circleEl=document.createElementNS(NS,'circle');
+  circleEl.setAttribute('fill','none');
+  circleEl.setAttribute('stroke','#5A6770');
+  circleEl.setAttribute('stroke-width','1.2');
+  svg.appendChild(circleEl);
+
+  // 圆心
+  var centerEl=document.createElementNS(NS,'circle');
+  centerEl.setAttribute('r',2.5);
+  centerEl.setAttribute('fill','#5A6770');
+  svg.appendChild(centerEl);
+
+  // 圆周标记点（生成摆线的点）
+  var pointEl=document.createElementNS(NS,'circle');
+  pointEl.setAttribute('r',5);
+  pointEl.setAttribute('fill','#387E70');
+  pointEl.setAttribute('stroke','#F5F2EA');
+  pointEl.setAttribute('stroke-width','1.5');
+  svg.appendChild(pointEl);
+
+  // 半径线（圆心 → 圆周点）
+  var radiusEl=document.createElementNS(NS,'line');
+  radiusEl.setAttribute('stroke','#387E70');
+  radiusEl.setAttribute('stroke-width','1');
+  radiusEl.setAttribute('stroke-dasharray','2 2');
+  svg.appendChild(radiusEl);
+
+  // 更新
+  var scrub=document.getElementById('s4-theta');
+  var thlbl=document.getElementById('s4-thlbl');
+  function update(k){
+    var theta=th1*k;
+    thlbl.textContent='θ = '+theta.toFixed(2)+' rad';
+
+    // 圆心世界坐标 (a·θ, a)
+    var cx_w=a*theta, cy_w=a;
+    var c=map(cx_w, cy_w);
+    // 圆半径像素（用 map 缩放）
+    var c0=map(0,0), c1=map(a,0);
+    var rPix=Math.abs(c1[0]-c0[0]);
+    circleEl.setAttribute('cx',c[0]);
+    circleEl.setAttribute('cy',c[1]);
+    circleEl.setAttribute('r',rPix);
+    centerEl.setAttribute('cx',c[0]);
+    centerEl.setAttribute('cy',c[1]);
+
+    // 圆周点世界坐标：a(θ-sinθ), a(1-cosθ)
+    var px_w=a*(theta-Math.sin(theta));
+    var py_w=a*(1-Math.cos(theta));
+    var pp=map(px_w,py_w);
+    pointEl.setAttribute('cx',pp[0]);
+    pointEl.setAttribute('cy',pp[1]);
+
+    // 半径线
+    radiusEl.setAttribute('x1',c[0]);
+    radiusEl.setAttribute('y1',c[1]);
+    radiusEl.setAttribute('x2',pp[0]);
+    radiusEl.setAttribute('y2',pp[1]);
+
+    // 已绘轨迹
+    var d='M';
+    var N=Math.max(2, Math.floor(512*k));
+    for(var i=0;i<=N;i++){
+      var t=th1*(i/N)*k;  // 从 0 到当前 θ
+      var x=a*(t-Math.sin(t));
+      var y=a*(1-Math.cos(t));
+      var p=map(x,y);
+      d+=(i?' L':'')+p[0].toFixed(2)+','+p[1].toFixed(2);
+    }
+    pDrawn.setAttribute('d',d);
+  }
+  update(parseFloat(scrub.value));
+  scrub.addEventListener('input',function(){ update(parseFloat(scrub.value)); });
+};
+
+// ============ SLIDE 5 init · 数值积分 vs 解析 ============
+window.slideInits[5] = function(){
+  if(window._s5Inited) return;
+  window._s5Inited=true;
+
+  var svg=document.getElementById('s5-svg');
+  var NS='http://www.w3.org/2000/svg';
+  var X=2, H=1, g=9.81;
+
+  var colors={line:'#B8754B',para:'#5F8292',cyc:'#387E70'};
+  var names={line:'直线',para:'抛物',cyc:'摆线'};
+
+  // 解析时间
+  var tLine=Math.sqrt(2*(X*X+H*H)/(g*H));
+  // 摆线
+  var r=X/H;
+  var lo=1e-6, hi=2*Math.PI-1e-6;
+  for(var i=0;i<100;i++){
+    var mid=(lo+hi)/2;
+    var val=(mid-Math.sin(mid))/(1-Math.cos(mid));
+    if(val<r) lo=mid; else hi=mid;
+  }
+  var th1=(lo+hi)/2;
+  var aCyc=H/(1-Math.cos(th1));
+  var tCyc=th1*Math.sqrt(aCyc/g);
+
+  // 抛物解析（用完整数值积分，作参考）
+  var Nref=100000;
+  var tPara_ref=0;
+  for(var i=1;i<=Nref;i++){
+    var u=i/Nref, u0=(i-1)/Nref;
+    var f=function(uu){ return 2*Math.sqrt(4*X*X*uu*uu*uu*uu + H*H)/Math.sqrt(2*g*H); };
+    tPara_ref += 0.5*(f(u)+f(u0))*(u-u0);
+  }
+
+  // 数值积分（用**左端点矩形法**——比梯形粗糙，能显示出网格误差）
+  function numTime(kind,N){
+    if(kind==='line'){
+      var T=0;
+      for(var i=0;i<N;i++){
+        var u=i/N;
+        var f=function(uu){ return 2*Math.sqrt(X*X+H*H)/Math.sqrt(2*g*H); };
+        T += f(u)*(1/N);
+      }
+      return T;
+    } else if(kind==='para'){
+      var T=0;
+      for(var i=0;i<N;i++){
+        var u=i/N;
+        var f=function(uu){ return 2*Math.sqrt(4*X*X*uu*uu*uu*uu + H*H)/Math.sqrt(2*g*H); };
+        T += f(u)*(1/N);
+      }
+      return T;
+    } else if(kind==='cyc'){
+      var T=0;
+      for(var i=0;i<N;i++){
+        var th=th1*i/N;
+        var f=function(uu){ return Math.sqrt(aCyc/g); };
+        T += f(th)*(th1/N);
+      }
+      return T;
+    }
+  }
+
+  // t(s) 曲线：数值积分得到 t(s) 表（同样用左端点矩形）
+  function tsTable(kind,N){
+    var tab=new Array(N+1);
+    tab[0]=0;
+    if(kind==='line'){
+      for(var i=0;i<N;i++){
+        var u=i/N;
+        var f=function(uu){ return 2*Math.sqrt(X*X+H*H)/Math.sqrt(2*g*H); };
+        tab[i+1]=tab[i]+f(u)*(1/N);
+      }
+    } else if(kind==='para'){
+      for(var i=0;i<N;i++){
+        var u=i/N;
+        var f=function(uu){ return 2*Math.sqrt(4*X*X*uu*uu*uu*uu + H*H)/Math.sqrt(2*g*H); };
+        tab[i+1]=tab[i]+f(u)*(1/N);
+      }
+    } else if(kind==='cyc'){
+      for(var i=0;i<N;i++){
+        var th=th1*i/N;
+        var f=function(uu){ return Math.sqrt(aCyc/g); };
+        tab[i+1]=tab[i]+f(th)*(th1/N);
+      }
+    }
+    return tab;
+  }
+
+  // ---- 舞台 ----
+  // 图区域：s 横 [0,1] → svg x [520, 1200]，t 纵 [0, tMax] → svg y [490, 210]
+  var plotX0=520, plotX1=1200, plotY0=210, plotY1=490;
+  var tMax=1.1; // 秒
+
+  function mkLine(x1,y1,x2,y2,stroke,dash,w){
+    var l=document.createElementNS(NS,'line');
+    l.setAttribute('x1',x1);l.setAttribute('y1',y1);
+    l.setAttribute('x2',x2);l.setAttribute('y2',y2);
+    l.setAttribute('stroke',stroke);l.setAttribute('stroke-width',w||.8);
+    if(dash) l.setAttribute('stroke-dasharray',dash);
+    return l;
+  }
+  function mkText(x,y,str,fill,anchor,cls){
+    var t=document.createElementNS(NS,'text');
+    t.setAttribute('x',x);t.setAttribute('y',y);
+    t.setAttribute('class',cls||'lbl');
+    t.setAttribute('fill',fill||'#5A6770');
+    t.setAttribute('text-anchor',anchor||'middle');
+    t.textContent=str;
+    return t;
+  }
+  function mapPlot(s,t){
+    return [plotX0 + (plotX1-plotX0)*s, plotY1 - (plotY1-plotY0)*(t/tMax)];
+  }
+
+  // 坐标轴
+  var gPlot=document.createElementNS(NS,'g');
+  gPlot.appendChild(mkLine(plotX0,plotY1,plotX1,plotY1,'#26343A',null,1));
+  gPlot.appendChild(mkLine(plotX0,plotY0,plotX0,plotY1,'#26343A',null,1));
+  // 刻度
+  [0,0.2,0.4,0.6,0.8,1.0].forEach(function(v){
+    var p=mapPlot(v,0);
+    gPlot.appendChild(mkLine(p[0],plotY1,p[0],plotY1+4,'#26343A'));
+    gPlot.appendChild(mkText(p[0],plotY1+18,v.toFixed(1),'#5A6770','middle','lbl'));
+  });
+  [0,0.2,0.4,0.6,0.8,1.0].forEach(function(v){
+    var p=mapPlot(0,v);
+    gPlot.appendChild(mkLine(plotX0,p[1],plotX0-4,p[1],'#26343A'));
+    gPlot.appendChild(mkText(plotX0-8,p[1]+4,v.toFixed(1),'#5A6770','end','lbl'));
+  });
+  // 轴标签
+  gPlot.appendChild(mkText((plotX0+plotX1)/2,plotY1+42,'归一化进度 s','#26343A','middle','lbl'));
+  var ylab=mkText(plotX0-58,(plotY0+plotY1)/2,'时间 t (s)','#26343A','middle','lbl');
+  ylab.setAttribute('transform','rotate(-90 '+(plotX0-58)+' '+((plotY0+plotY1)/2)+')');
+  gPlot.appendChild(ylab);
+  // 标题
+  gPlot.appendChild(mkText((plotX0+plotX1)/2,plotY0-30,'三条轨道的累计用时 t(s)','#26343A','middle'));
+  var gtitle=gPlot.lastChild; gtitle.setAttribute('font-size','14');gtitle.setAttribute('font-family','Inter Tight, Noto Sans SC, sans-serif');gtitle.setAttribute('font-weight','600');
+  svg.appendChild(gPlot);
+
+  // 三条 t(s) 曲线（会重绘）
+  var curves={};
+  Object.keys(colors).forEach(function(k){
+    var p=document.createElementNS(NS,'path');
+    p.setAttribute('stroke',colors[k]);
+    p.setAttribute('stroke-width','2');
+    p.setAttribute('fill','none');
+    p.setAttribute('stroke-linecap','round');
+    svg.appendChild(p);
+    curves[k]=p;
+  });
+
+  // 终点标记（三条轨终点 t 处的小圆）
+  var ends={};
+  Object.keys(colors).forEach(function(k){
+    var c=document.createElementNS(NS,'circle');
+    c.setAttribute('r',4);
+    c.setAttribute('fill',colors[k]);
+    c.setAttribute('stroke','#F5F2EA');c.setAttribute('stroke-width','1.2');
+    svg.appendChild(c);
+    ends[k]=c;
+  });
+
+  function redraw(N){
+    Object.keys(colors).forEach(function(k){
+      var tab=tsTable(k,N);
+      var d='M';
+      for(var i=0;i<=N;i++){
+        var s=i/N;
+        // 对 cyc，s 归一化到 θ/θ1
+        var p=mapPlot(s,tab[i]);
+        d+=(i?' L':'')+p[0].toFixed(1)+','+p[1].toFixed(1);
+      }
+      curves[k].setAttribute('d',d);
+      var pe=mapPlot(1,tab[N]);
+      ends[k].setAttribute('cx',pe[0]);
+      ends[k].setAttribute('cy',pe[1]);
+    });
+    // 更新读数
+    var Tl=numTime('line',N), Tp=numTime('para',N), Tc=numTime('cyc',N);
+    var el_line=(Tl-tLine)/tLine*100;
+    var el_para=(Tp-tPara_ref)/tPara_ref*100;
+    var el_cyc=(Tc-tCyc)/tCyc*100;
+    document.getElementById('s5-el').textContent=Tl.toFixed(4)+' s  (Δ '+el_line.toFixed(3)+'%)';
+    document.getElementById('s5-ep').textContent=Tp.toFixed(4)+' s  (Δ '+el_para.toFixed(3)+'%)';
+    document.getElementById('s5-ec').textContent=Tc.toFixed(4)+' s  (Δ '+el_cyc.toFixed(3)+'%)';
+    var emax=Math.max(Math.abs(el_line),Math.abs(el_para),Math.abs(el_cyc));
+    document.getElementById('s5-emax').textContent=emax.toFixed(3)+' %';
+  }
+  redraw(64);
+
+  document.querySelectorAll('#s5-prec .s5-pbtn').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('#s5-prec .s5-pbtn').forEach(function(x){x.classList.remove('on');});
+      b.classList.add('on');
+      redraw(parseInt(b.dataset.n,10));
+    });
+  });
+};
+
+// ============ SLIDE 6 init · 完整重赛 + 差值 ============
+window.slideInits[6] = function(){
+  if(window._s6Inited) return;
+  window._s6Inited=true;
+
+  var svg=document.getElementById('s6-svg');
+  var NS='http://www.w3.org/2000/svg';
+  var X=2, H=1;
+  var tracks=window.BRACH.buildAll(X,H,512);
+  var colors={line:'#B8754B',para:'#5F8292',cyc:'#387E70'};
+  var names={line:'直线',para:'抛物',cyc:'摆线'};
+
+  var maxY=H;
+  Object.keys(tracks).forEach(function(k){
+    tracks[k].pts.forEach(function(p){ if(p[1]>maxY) maxY=p[1]; });
+  });
+  var geom={x0:-0.15, x1:X+0.15, y0:-0.1, y1:maxY+0.25,
+            sx0:560, sx1:1210, sy0:150, sy1:600};
+  var map=window.stageMapper(geom);
+
+  function mkLine(x1,y1,x2,y2,stroke,dash){
+    var l=document.createElementNS(NS,'line');
+    l.setAttribute('x1',x1);l.setAttribute('y1',y1);
+    l.setAttribute('x2',x2);l.setAttribute('y2',y2);
+    l.setAttribute('stroke',stroke);l.setAttribute('stroke-width','.8');
+    if(dash) l.setAttribute('stroke-dasharray',dash);
+    return l;
+  }
+  function mkText(x,y,str,fill,anchor,cls){
+    var t=document.createElementNS(NS,'text');
+    t.setAttribute('x',x);t.setAttribute('y',y);
+    t.setAttribute('class',cls||'lbl');
+    t.setAttribute('fill',fill||'#5A6770');
+    t.setAttribute('text-anchor',anchor||'middle');
+    t.textContent=str;
+    return t;
+  }
+
+  var A=map(0,0), B=map(X,H);
+  var gAxis=document.createElementNS(NS,'g');
+  gAxis.appendChild(mkLine(A[0],A[1],B[0],B[1],'#C9C3B4','2 3'));
+  gAxis.appendChild(mkLine(B[0],A[1],B[0],B[1],'#C9C3B4','2 3'));
+  gAxis.appendChild(mkText(A[0]-8,A[1]-8,'A','#26343A','end','lbl'));
+  gAxis.appendChild(mkText(B[0]-8,B[1]+14,'B','#26343A','end','lbl'));
+  [A,B].forEach(function(P){
+    var c=document.createElementNS(NS,'circle');
+    c.setAttribute('cx',P[0]);c.setAttribute('cy',P[1]);c.setAttribute('r',3);c.setAttribute('fill','#26343A');
+    gAxis.appendChild(c);
+  });
+  svg.appendChild(gAxis);
+
+  // 三轨
+  ['cyc','para','line'].forEach(function(k){
+    var p=document.createElementNS(NS,'path');
+    p.setAttribute('d',window.buildTrackPath(tracks[k],map));
+    p.setAttribute('stroke',colors[k]);
+    p.setAttribute('stroke-width','1.8');
+    p.setAttribute('fill','none');
+    svg.appendChild(p);
+  });
+  // 标签
+  var labelOff={line:[36,-22],para:[36,-6],cyc:[36,10]};
+  Object.keys(tracks).forEach(function(k){
+    var off=labelOff[k];
+    svg.appendChild(mkText(B[0]+off[0],B[1]+off[1],names[k],colors[k],'start','lbl'));
+    var ln=mkLine(B[0]+2,B[1],B[0]+off[0]-4,B[1]+off[1]-4,colors[k]);
+    ln.setAttribute('stroke-width','.8');ln.setAttribute('opacity','.5');
+    svg.appendChild(ln);
+  });
+
+  // 三珠
+  var beads={};
+  Object.keys(tracks).forEach(function(k){
+    var c=document.createElementNS(NS,'circle');
+    c.setAttribute('cx',A[0]);c.setAttribute('cy',A[1]);
+    c.setAttribute('r',5.5);
+    c.setAttribute('fill',colors[k]);
+    c.setAttribute('stroke','#F5F2EA');c.setAttribute('stroke-width','1');
+    svg.appendChild(c);
+    beads[k]=c;
+  });
+
+  // 计时器
+  var tt=mkText(1210,130,'比赛就绪','#26343A','end');
+  tt.setAttribute('font-family','JetBrains Mono, monospace');
+  tt.setAttribute('font-size','13');
+  tt.setAttribute('font-weight','500');
+  svg.appendChild(tt);
+
+  // 终点光晕
+  var glow=document.createElementNS(NS,'circle');
+  glow.setAttribute('cx',B[0]);glow.setAttribute('cy',B[1]);
+  glow.setAttribute('r',0);
+  glow.setAttribute('fill','none');glow.setAttribute('stroke-width','1.4');
+  glow.style.opacity='0';
+  svg.appendChild(glow);
+
+  // 路长（真实弧长）
+  function trackLength(tr){
+    var L=0;
+    for(var i=1;i<tr.pts.length;i++){
+      var dx=tr.pts[i][0]-tr.pts[i-1][0];
+      var dy=tr.pts[i][1]-tr.pts[i-1][1];
+      L+=Math.sqrt(dx*dx+dy*dy);
+    }
+    return L;
+  }
+  var lenL=trackLength(tracks.line);
+  var lenP=trackLength(tracks.para);
+  var lenC=trackLength(tracks.cyc);
+
+  var racing=false;
+  function run(){
+    if(racing) return;
+    racing=true;
+    var t0=performance.now();
+    var finishedK=null;
+    function tick(now){
+      var tPhys=(now-t0)/1000;
+      tt.textContent='t = '+tPhys.toFixed(3)+' s';
+      Object.keys(tracks).forEach(function(k){
+        var tr=tracks[k];
+        var s;
+        if(tPhys>=tr.t) s=1;
+        else {
+          var lo=0,hi=1;
+          for(var i=0;i<20;i++){
+            var mid=(lo+hi)/2;
+            if(tr.timeAt(mid)<tPhys) lo=mid; else hi=mid;
+          }
+          s=(lo+hi)/2;
+        }
+        var pt=tr.at(s);
+        var p=map(pt[0],pt[1]);
+        beads[k].setAttribute('cx',p[0]);
+        beads[k].setAttribute('cy',p[1]);
+      });
+      // 最快者完赛
+      if(!finishedK){
+        var fastestK=null, fastestT=Infinity;
+        Object.keys(tracks).forEach(function(k){
+          if(tracks[k].t<fastestT){fastestT=tracks[k].t;fastestK=k;}
+        });
+        if(tPhys>=fastestT){
+          finishedK=fastestK;
+          glow.setAttribute('stroke',colors[fastestK]);
+          glow.setAttribute('r',0);glow.style.opacity='1';
+          var gt0=performance.now();
+          (function grow(){
+            var kk=(performance.now()-gt0)/800;
+            if(kk>=1){ glow.style.opacity='0'; return; }
+            glow.setAttribute('r', 6 + kk*32);
+            glow.style.opacity=String(1-kk);
+            requestAnimationFrame(grow);
+          })();
+        }
+      }
+      // 全部到站后停止
+      var allDone=true;
+      Object.keys(tracks).forEach(function(k){ if(tPhys<tracks[k].t) allDone=false; });
+      if(allDone){
+        tt.textContent='比赛结束 · 摆线最快';
+        racing=false;
+        return;
+      }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+  document.getElementById('s6-rerun').addEventListener('click',function(){
+    // 归位
+    Object.keys(beads).forEach(function(k){
+      beads[k].setAttribute('cx',A[0]);
+      beads[k].setAttribute('cy',A[1]);
+    });
+    run();
+  });
+
+  // 看差值
+  document.getElementById('s6-diff').addEventListener('click',function(){
+    var p=document.getElementById('s6-panel');
+    p.style.display='block';
+    document.getElementById('s6-l1').textContent=tracks.line.t.toFixed(4)+' s · 路长 '+lenL.toFixed(3)+' m';
+    document.getElementById('s6-l2').textContent=tracks.para.t.toFixed(4)+' s · 路长 '+lenP.toFixed(3)+' m';
+    document.getElementById('s6-l3').textContent=tracks.cyc.t.toFixed(4)+' s · 路长 '+lenC.toFixed(3)+' m';
+    var dt=tracks.line.t-tracks.cyc.t;
+    document.getElementById('s6-dt').textContent=dt.toFixed(4)+' s · 快 '+(dt/tracks.line.t*100).toFixed(1)+'%';
+    document.getElementById('s6-dl').textContent='+'+((lenC/lenL-1)*100).toFixed(1)+'% · 更长';
+  });
+
+  // 进页自动开始
+  setTimeout(run,800);
+};
+
+</script>
+<script>
+// ---------- 全局背景层：暖白纸面 + 极淡光晕 + 少量漂浮墨点 ----------
+(function(){
+  const cv=document.getElementById('bgcv');
+  const ctx=cv.getContext('2d');
+  const DPR=Math.min(devicePixelRatio||1,1.5);
+  function resize(){
+    cv.width=innerWidth*DPR; cv.height=innerHeight*DPR;
+    cv.style.width=innerWidth+'px'; cv.style.height=innerHeight+'px';
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  resize(); addEventListener('resize',resize);
+  // 墨点
+  const N=40;
+  const pts=Array.from({length:N},()=>({
+    x:Math.random()*innerWidth,
+    y:Math.random()*innerHeight,
+    vx:(Math.random()-.5)*.08,
+    vy:(Math.random()-.5)*.05,
+    r:Math.random()*1.4+.4,
+    a:Math.random()*.16+.04
+  }));
+  // 光晕
+  const glows=[
+    {x:.18,y:.28,r:520,c:'rgba(184,117,75,.055)'},
+    {x:.82,y:.72,r:560,c:'rgba(56,126,112,.05)'},
+    {x:.55,y:.15,r:420,c:'rgba(95,130,146,.045)'}
+  ];
+  let t0=performance.now();
+  function draw(){
+    const W=innerWidth,H=innerHeight,t=(performance.now()-t0)/1000;
+    ctx.clearRect(0,0,W,H);
+    // 底
+    ctx.fillStyle='#F5F2EA'; ctx.fillRect(0,0,W,H);
+    // 光晕
+    glows.forEach((g,i)=>{
+      const cx=g.x*W + Math.sin(t*.15+i)*30;
+      const cy=g.y*H + Math.cos(t*.12+i)*20;
+      const grd=ctx.createRadialGradient(cx,cy,0,cx,cy,g.r);
+      grd.addColorStop(0,g.c); grd.addColorStop(1,'rgba(245,242,234,0)');
+      ctx.fillStyle=grd; ctx.fillRect(0,0,W,H);
+    });
+    // 墨点
+    pts.forEach(p=>{
+      p.x+=p.vx; p.y+=p.vy;
+      if(p.x<-5)p.x=W+5; if(p.x>W+5)p.x=-5;
+      if(p.y<-5)p.y=H+5; if(p.y>H+5)p.y=-5;
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(38,52,58,${p.a})`;
+      ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+})();
+
+// ---------- 等比缩放 ----------
+(function(){
+  const deck=document.getElementById('deck');
+  function fit(){
+    const s=Math.min(innerWidth/1280, innerHeight/720);
+    deck.style.transform=`scale(${s})`;
+  }
+  fit(); addEventListener('resize',fit);
+})();
+
+// ---------- 导航控制器 ----------
+(function(){
+  const slides=[...document.querySelectorAll('.slide')];
+  const N=slides.length;
+  let cur=0;
+  const pager=document.getElementById('pager');
+  const barI=document.getElementById('bar-i');
+  slides.forEach((_,i)=>{
+    const b=document.createElement('button');
+    b.textContent=i+1;
+    b.addEventListener('click',()=>goto(i));
+    pager.appendChild(b);
+  });
+  function paintPager(){
+    [...pager.children].forEach((b,i)=>b.classList.toggle('on',i===cur));
+    barI.style.width=((cur+1)/N*100)+'%';
+  }
+  function goto(i){
+    i=Math.max(0,Math.min(N-1,i));
+    if(i===cur) return;
+    slides[cur].classList.remove('active');
+    slides[cur].classList.add('prev');
+    slides[i].classList.remove('prev');
+    slides[i].classList.add('active');
+    cur=i; paintPager();
+    if(typeof window.slideInits[i+1]==='function'){
+      try{window.slideInits[i+1]();}catch(e){console.error(e);}
+    }
+    window.dispatchEvent(new CustomEvent('slidechange',{detail:{index:i}}));
+  }
+  window.deckGoto=goto;
+  addEventListener('keydown',e=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+    if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){e.preventDefault();goto(cur+1);}
+    else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();goto(cur-1);}
+  });
+  // 点击空白翻页（排除控件区）
+  document.getElementById('deck').addEventListener('click',e=>{
+    if(e.target.closest('button,input,svg,.nopage,[data-nopage]')) return;
+    goto(cur+1);
+  });
+  paintPager();
+  // URL ?slide=N 直跳；DOM 就绪即执行（不等 load，避免字体等资源阻塞截图窗口）
+  const q=new URLSearchParams(location.search).get('slide');
+  function boot(){
+    window.focus();
+    setTimeout(()=>{
+      if(q){
+        const n=Math.max(1,Math.min(N,parseInt(q,10)||1))-1;
+        if(n!==0){ goto(n); }
+        else if(typeof window.slideInits[1]==='function'){ window.slideInits[1](); }
+      } else if(typeof window.slideInits[1]==='function'){ window.slideInits[1](); }
+    },50);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot);
+  else boot();
+})();
+</script>
+</body>
+</html>

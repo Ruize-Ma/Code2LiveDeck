@@ -1,0 +1,1952 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fastest Way Goes Down First — The Brachistochrone Race Bench</title>
+<script>window.slideInits = window.slideInits || {};</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F5F2EA;
+  --bg-2:#EEE9DD;
+  --ink:#26343A;
+  --ink-2:#3C4A51;
+  --muted:#6B6A63;
+  --line:#C9C2B0;
+  --line-2:#DCD5C3;
+  --track-a:#B8754B; /* straight */
+  --track-b:#5F8292; /* parabola */
+  --track-c:#387E70; /* cycloid */
+  --accent:#B8754B;
+  --win-ring:#B8754B;
+  --font-display:"Libre Caslon Display","Cormorant Garamond",Georgia,serif;
+  --font-body:"Manrope",system-ui,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,monospace;
+  --safe-x:64px;
+  --safe-y:56px;
+  --gap-s:12px;
+  --gap-m:24px;
+  --gap-l:48px;
+  --fs-min:20px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#111;color:var(--ink);font-family:var(--font-body);overflow:hidden}
+body{height:100vh;width:100vw}
+#bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none;background:var(--bg)}
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+.deck{position:relative;width:1280px;height:720px;overflow:hidden;background:var(--bg);
+  transform-origin:center center;
+  box-shadow:0 30px 80px rgba(0,0,0,.35), 0 6px 18px rgba(0,0,0,.25);
+}
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .38s ease;
+}
+.slide.active{opacity:1;visibility:visible;pointer-events:auto}
+
+/* --- global paper background layer (fibrous noise) --- */
+#paper-noise{position:absolute;inset:0;pointer-events:none;opacity:.55;mix-blend-mode:multiply}
+.paper-vignette{position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(120% 90% at 50% 50%, rgba(255,255,255,0) 45%, rgba(87,74,55,.10) 100%);
+}
+
+/* --- reveal choreography --- */
+.slide .reveal{opacity:0;transform:translateY(14px)}
+.slide.active .reveal{animation:rev .8s cubic-bezier(.2,.7,.2,1) both}
+.slide.active .reveal.d1{animation-delay:.15s}
+.slide.active .reveal.d2{animation-delay:.30s}
+.slide.active .reveal.d3{animation-delay:.45s}
+.slide.active .reveal.d4{animation-delay:.60s}
+.slide.active .reveal.d5{animation-delay:.75s}
+@keyframes rev{to{opacity:1;transform:translateY(0)}}
+
+.slide .fade{opacity:0}
+.slide.active .fade{animation:fadeIn .9s ease .2s both}
+@keyframes fadeIn{to{opacity:1}}
+
+/* --- layout building blocks --- */
+.reading-col{position:absolute;left:5%;top:8%;width:24%;height:84%;
+  color:var(--ink);z-index:5;
+  display:flex;flex-direction:column;gap:var(--gap-m);
+}
+.reading-col h1{font-family:var(--font-display);font-weight:400;color:var(--ink);
+  font-size:52px;line-height:1.05;letter-spacing:-.5px;margin:0 0 8px 0;
+  max-width:100%;
+}
+.reading-col h2{font-family:var(--font-display);font-weight:600;color:var(--ink);
+  font-size:36px;line-height:1.1;letter-spacing:-.3px;margin:0;
+}
+.reading-col .eyebrow{font-family:var(--font-mono);font-size:12px;letter-spacing:.22em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:6px;
+}
+.reading-col .kicker{font-family:var(--font-display);font-style:italic;color:var(--ink-2);
+  font-size:19px;line-height:1.35;margin-top:8px;
+}
+.reading-col p.body{font-family:var(--font-body);font-size:20px;line-height:1.5;
+  color:var(--ink-2);margin:0;font-weight:400;max-width:34ch}
+.reading-col .num{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+
+.subject{position:absolute;left:37%;top:24%;width:58%;height:56%;z-index:2}
+
+/* scrim that fades reading column to paper then to transparent over the subject edge */
+.scrim{position:absolute;left:0;top:0;width:40%;height:100%;pointer-events:none;z-index:1;
+  background:linear-gradient(90deg, rgba(245,242,234,.96) 0%, rgba(245,242,234,.94) 26%, rgba(245,242,234,.55) 60%, rgba(245,242,234,0) 100%);
+}
+
+/* --- HUD --- */
+.hud{position:absolute;left:0;right:0;bottom:0;height:36px;z-index:50;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 var(--safe-x);color:var(--muted);font-family:var(--font-mono);font-size:11px;
+  letter-spacing:.15em;text-transform:uppercase;pointer-events:none;
+}
+.hud .pgnum{color:var(--ink);font-weight:500}
+.hud .pgnum .cur{color:var(--track-c);font-weight:600}
+.progress{position:absolute;left:0;bottom:0;height:2px;background:var(--line-2);width:100%;z-index:49}
+.progress-bar{height:100%;background:var(--track-c);width:0;transition:width .5s cubic-bezier(.2,.7,.2,1)}
+.dots{display:flex;gap:10px;pointer-events:auto}
+.dot{width:8px;height:8px;border-radius:50%;background:transparent;border:1px solid var(--muted);
+  cursor:pointer;padding:0;transition:all .3s ease}
+.dot.active{background:var(--track-c);border-color:var(--track-c);transform:scale(1.25)}
+.dot:hover{border-color:var(--ink)}
+
+/* --- buttons --- */
+.btn{font-family:var(--font-mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;
+  padding:10px 16px;border:1px solid var(--ink);background:transparent;color:var(--ink);
+  cursor:pointer;transition:all .25s ease;pointer-events:auto;user-select:none;
+}
+.btn:hover{background:var(--ink);color:var(--bg)}
+.btn.primary{background:var(--ink);color:var(--bg)}
+.btn.primary:hover{background:var(--track-c);border-color:var(--track-c)}
+.btn.ghost{border-color:var(--line);color:var(--muted)}
+.btn.ghost:hover{border-color:var(--ink);background:transparent;color:var(--ink)}
+
+/* --- toggle / segment --- */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:2px;overflow:hidden;
+  font-family:var(--font-mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+  pointer-events:auto;user-select:none;
+}
+.seg button{padding:8px 12px;background:transparent;border:none;cursor:pointer;color:var(--muted);
+  border-right:1px solid var(--line);transition:all .25s ease;font-family:inherit;font-size:inherit;letter-spacing:inherit;text-transform:inherit;
+}
+.seg button:last-child{border-right:none}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.seg button:hover:not(.on){background:var(--bg-2);color:var(--ink)}
+
+/* --- track color chips --- */
+.chip{display:inline-flex;align-items:center;gap:8px;font-family:var(--font-mono);
+  font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+.chip .sw{width:14px;height:3px;background:var(--ink);display:inline-block}
+.chip.a .sw{background:var(--track-a)}
+.chip.b .sw{background:var(--track-b)}
+.chip.c .sw{background:var(--track-c)}
+
+/* --- canvas / svg stage for race bench --- */
+.bench-wrap{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+canvas.bench{display:block;width:100%;height:100%}
+svg.bench{display:block;width:100%;height:100%}
+
+/* corner marks like a plate registration */
+.plate-corner{position:absolute;width:14px;height:14px;pointer-events:none;opacity:.35}
+.plate-corner::before,.plate-corner::after{content:"";position:absolute;background:var(--ink)}
+.plate-corner::before{left:0;top:0;width:14px;height:1px}
+.plate-corner::after{left:0;top:0;width:1px;height:14px}
+.plate-corner.tr{right:0;top:0;transform:scaleX(-1)}
+.plate-corner.bl{left:0;bottom:0;transform:scaleY(-1)}
+.plate-corner.br{right:0;bottom:0;transform:scale(-1)}
+
+/* readout panel style */
+.readout{font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;color:var(--ink-2);
+  display:flex;flex-direction:column;gap:6px;
+}
+.readout .row{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.readout .row .k{color:var(--muted);text-transform:uppercase;letter-spacing:.14em;font-size:10px}
+.readout .row .v{font-variant-numeric:tabular-nums;color:var(--ink);font-weight:500}
+.readout .row.a .v{color:var(--track-a)}
+.readout .row.b .v{color:var(--track-b)}
+.readout .row.c .v{color:var(--track-c)}
+
+/* equation block */
+.eq{font-family:var(--font-display);font-style:italic;font-size:20px;color:var(--ink);
+  line-height:1.6;letter-spacing:.01em;
+}
+.eq .op{color:var(--muted);font-style:normal;margin:0 4px}
+.eq sub{font-size:.65em;vertical-align:-.15em}
+.eq sup{font-size:.65em;vertical-align:.4em}
+
+/* small caps label */
+.tag{font-family:var(--font-mono);font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--muted)}
+
+</style>
+</head>
+<body>
+<div id="bg-layer">
+  <svg id="paper-noise" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="0 0 1280 720" width="100%" height="100%">
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 0.15 0 0 0 0 0.13 0 0 0 0 0.10 0 0 0 0.06 0"/></filter>
+    <rect width="1280" height="720" filter="url(#grain)"/>
+  </svg>
+</div>
+
+<div class="stage">
+  <div class="deck" id="deck">
+
+    <!-- SLIDE 1: Cover / Place Your Bet First -->
+    <section class="slide active" data-slide="1">
+      <div class="scrim"></div>
+      <div class="reading-col">
+        <div class="reveal d1"><div class="eyebrow">Plate I &nbsp;·&nbsp; A Mechanics Race</div></div>
+        <h1 class="reveal d2" style="font-size:44px">Fastest Way<br>Goes Down First</h1>
+        <p class="body reveal d3">Shortest distance does not mean shortest time.</p>
+        <div class="fade d4" style="margin-top:14px;display:flex;flex-direction:column;gap:14px">
+          <div class="tag">Your prediction</div>
+          <div class="seg" id="s1-pred">
+            <button data-v="a">Straight</button>
+            <button data-v="b">Parabola</button>
+            <button data-v="c">Cycloid</button>
+          </div>
+          <button class="btn primary" id="s1-release">Release Together</button>
+        </div>
+        <div class="kicker reveal d5" style="margin-top:auto;max-width:28ch">Three beads. One start A. One finish B. Frictionless, released from rest, racing gravity.</div>
+      </div>
+      <div class="subject">
+        <div class="bench-wrap"><canvas class="bench" id="s1-canvas"></canvas></div>
+      </div>
+      <div class="paper-vignette"></div>
+    </section>
+
+    <!-- SLIDE 2: The Lead Is Won Early -->
+    <section class="slide" data-slide="2">
+      <div class="scrim"></div>
+      <div class="reading-col">
+        <div class="reveal d1"><div class="eyebrow" style="white-space:nowrap">Plate II &nbsp;·&nbsp; The First 35% of the Drop</div></div>
+        <h2 class="reveal d2">The Lead Is Won Early</h2>
+        <p class="body reveal d3">Gaining speed sooner can repay a longer path.</p>
+        <div class="fade d4" style="margin-top:8px">
+          <div class="readout" id="s2-readout">
+            <div class="row a"><span class="k">Straight</span><span class="v" id="s2-v-a">—</span></div>
+            <div class="row b"><span class="k">Parabola</span><span class="v" id="s2-v-b">—</span></div>
+            <div class="row c"><span class="k">Cycloid</span><span class="v" id="s2-v-c">—</span></div>
+          </div>
+          <div style="margin-top:16px">
+            <div class="tag" style="margin-bottom:6px">Time scrubber &nbsp; t = <span class="num" id="s2-t">0.000</span> s</div>
+            <input type="range" id="s2-scrub" min="0" max="1000" value="0" style="width:100%;accent-color:#387E70">
+          </div>
+          <button class="btn ghost" id="s2-play" style="margin-top:8px">Play / Pause</button>
+        </div>
+      </div>
+      <div class="subject" style="left:37%;top:20%;width:58%;height:60%">
+        <div class="bench-wrap"><canvas class="bench" id="s2-canvas"></canvas></div>
+      </div>
+      <div class="paper-vignette"></div>
+    </section>
+
+    <!-- SLIDE 3: Take Hold of the Finish Line -->
+    <section class="slide" data-slide="3">
+      <div class="scrim"></div>
+      <div class="reading-col">
+        <div class="reveal d1"><div class="eyebrow">Plate III &nbsp;·&nbsp; Boundary-Condition Lab</div></div>
+        <h2 class="reveal d2">Take Hold of the<br>Finish Line</h2>
+        <p class="body reveal d3">Move the boundary, and the optimal curve reshapes.</p>
+        <div class="fade d4" style="margin-top:8px">
+          <div class="readout">
+            <div class="row"><span class="k">X (m)</span><span class="v" id="s3-x">2.000</span></div>
+            <div class="row"><span class="k">H (m)</span><span class="v" id="s3-h">1.000</span></div>
+            <div class="row a"><span class="k">t · straight</span><span class="v" id="s3-t-a">—</span></div>
+            <div class="row b"><span class="k">t · parabola</span><span class="v" id="s3-t-b">—</span></div>
+            <div class="row c"><span class="k">t · cycloid</span><span class="v" id="s3-t-c">—</span></div>
+          </div>
+          <button class="btn primary" id="s3-release" style="margin-top:14px">Release</button>
+        </div>
+      </div>
+      <div class="subject" style="left:37%;top:18%;width:58%;height:64%">
+        <div class="bench-wrap"><canvas class="bench" id="s3-canvas"></canvas></div>
+      </div>
+      <div class="paper-vignette"></div>
+    </section>
+
+    <!-- SLIDE 4: Born from a Rolling Circle -->
+    <section class="slide" data-slide="4">
+      <div class="scrim" style="width:36%"></div>
+      <div class="reading-col" style="width:27%">
+        <div class="reveal d1"><div class="eyebrow">Plate IV &nbsp;·&nbsp; Parametric Birth</div></div>
+        <h2 class="reveal d2">Born from a<br>Rolling Circle</h2>
+        <p class="body reveal d3">A point on the rim, tracing as the circle rolls.</p>
+        <div class="eq reveal d4" style="margin-top:6px">
+          x <span class="op">=</span> a (θ &minus; sin θ)<br>
+          y <span class="op">=</span> a (1 &minus; cos θ)
+        </div>
+        <div class="fade d5" style="margin-top:6px">
+          <div class="tag">θ slider &nbsp; <span class="num" id="s4-theta">0.00</span> rad</div>
+          <input type="range" id="s4-scrub" min="0" max="1000" value="0" style="width:100%;accent-color:#387E70">
+          <div style="margin-top:8px;display:flex;gap:8px">
+            <button class="btn ghost" id="s4-play">Roll</button>
+            <button class="btn ghost" id="s4-reset">Reset</button>
+          </div>
+        </div>
+        <div class="kicker reveal d5" style="margin-top:14px;font-size:15px;color:var(--muted);max-width:30ch">
+          The circle is a geometric generator. The racing bead slides without rolling.
+        </div>
+      </div>
+      <div class="subject" style="left:33%;top:14%;width:62%;height:68%">
+        <div class="bench-wrap"><canvas class="bench" id="s4-canvas"></canvas></div>
+      </div>
+      <div class="paper-vignette"></div>
+    </section>
+
+    <!-- SLIDE 5: Let Numbers Audit the Animation -->
+    <section class="slide" data-slide="5">
+      <div class="scrim" style="width:36%"></div>
+      <div class="reading-col" style="width:27%">
+        <div class="reveal d1"><div class="eyebrow">Plate V &nbsp;·&nbsp; The Numerical Audit</div></div>
+        <h2 class="reveal d2">Let Numbers Audit<br>the Animation</h2>
+        <p class="body reveal d3">Refine the integration; the relative error really shrinks.</p>
+        <div class="fade d4" style="margin-top:8px">
+          <div class="tag" style="margin-bottom:6px">Integration</div>
+          <div class="seg" id="s5-seg">
+            <button data-v="coarse">Coarse</button>
+            <button data-v="fine" class="on">Fine</button>
+          </div>
+          <div class="readout" style="margin-top:14px">
+            <div class="row a"><span class="k">Straight err</span><span class="v" id="s5-e-a">—</span></div>
+            <div class="row b"><span class="k">Parabola err</span><span class="v" id="s5-e-b">—</span></div>
+            <div class="row c"><span class="k">Cycloid err</span><span class="v" id="s5-e-c">—</span></div>
+          </div>
+          <div class="tag" style="margin-top:12px;color:var(--muted);max-width:28ch">Errors measured against closed-form time-of-flight integrals.</div>
+        </div>
+      </div>
+      <div class="subject" style="left:33%;top:26%;width:62%;height:52%">
+        <div class="bench-wrap"><canvas class="bench" id="s5-canvas"></canvas></div>
+      </div>
+      <div class="paper-vignette"></div>
+    </section>
+
+    <!-- SLIDE 6: Drop First, Arrive First -->
+    <section class="slide" data-slide="6">
+      <div class="scrim" style="width:38%"></div>
+      <div class="reading-col" style="width:30%">
+        <div class="reveal d1"><div class="eyebrow">Plate VI &nbsp;·&nbsp; Verdict</div></div>
+        <h2 class="reveal d2" style="font-size:44px">Drop First,<br>Arrive First</h2>
+        <p class="body reveal d3" style="font-size:22px;max-width:26ch">Optimal is not shorter—it is faster under the constraints.</p>
+        <div class="fade d4" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
+          <div class="readout">
+            <div class="row a"><span class="k">Straight</span><span class="v" id="s6-t-a">—</span></div>
+            <div class="row b"><span class="k">Parabola</span><span class="v" id="s6-t-b">—</span></div>
+            <div class="row c"><span class="k">Cycloid</span><span class="v" id="s6-t-c">—</span></div>
+            <div class="row" style="margin-top:6px"><span class="k">Δ vs. line</span><span class="v" id="s6-delta">—</span></div>
+            <div class="row"><span class="k">Extra arc</span><span class="v" id="s6-arc">—</span></div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:6px">
+            <button class="btn primary" id="s6-rematch">Rematch</button>
+            <button class="btn ghost" id="s6-delta-btn">Show Delta</button>
+          </div>
+          <div class="tag" style="margin-top:8px;max-width:30ch;color:var(--muted)">Frictionless point-mass sliders. With friction, no curve is guaranteed fastest.</div>
+        </div>
+      </div>
+      <div class="subject" style="left:39%;top:20%;width:56%;height:60%">
+        <div class="bench-wrap"><canvas class="bench" id="s6-canvas"></canvas></div>
+      </div>
+      <div class="paper-vignette"></div>
+    </section>
+
+    <div class="progress"><div class="progress-bar" id="progress-bar"></div></div>
+    <div class="hud">
+      <div class="tag">The Brachistochrone Race Bench</div>
+      <div class="dots" id="dots"></div>
+      <div class="pgnum"><span class="cur" id="cur">01</span> <span style="opacity:.4">/ 06</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   SHARED PHYSICS KERNEL  (single source of truth)
+   ============================================================ */
+const PHYS = (function(){
+  const g = 9.81;
+  // Track parameterization: A=(0,0), B=(X,H). y measured downward.
+  // Each track returns:
+  //   points(N): array of [x,y]
+  //   totalLength(): arc length
+  //   timeAnalytic(): closed-form time (or null)
+  //   timeNumeric(N): numerical time-of-flight with N substeps
+  //   posAtTime(t): [x,y] at time t (inverse of s(t))
+
+  function makeTrack(kind, X, H){
+    // ----- Straight line -----
+    if(kind==='a'){
+      const L = Math.hypot(X,H);
+      const slope = H/X;
+      const pts = (N)=>{
+        const arr=new Array(N);
+        for(let i=0;i<N;i++){ const s=i/(N-1); arr[i]=[X*s, H*s]; }
+        return arr;
+      };
+      const tAn = Math.sqrt(2*(X*X+H*H)/(g*H));
+      // s(t) for line: y = H s (where s∈[0,1] along line), v=√(2gHs), ds_line/dt = v/L
+      // L ds/dt = √(2gHs) → ∫ds/√s = √(2gH)∫dt/L → 2√s = √(2gH)·t/L
+      // → s(t) = (gH t²)/(2 L²)
+      const posAtTime = (t)=>{
+        const s = Math.min(1, (g*H*t*t)/(2*L*L));
+        return [X*s, H*s];
+      };
+      return {kind,X,H,length:()=>L, timeAnalytic:()=>tAn, pts, posAtTime};
+    }
+
+    // ----- Parabola y = H sqrt(x/X) -----
+    if(kind==='b'){
+      // parametrize by s∈[0,1]: x = X s^4, y = H s^2  (because y^2 = H² x/X = H² s^4 / X · (1/X)?? let me re-derive)
+      // Actually: y = H (x/X)^{1/2}. Let u = (x/X)^{1/4} so x = X u^4, y = H u^2. Then y² = H² u^4 and H² x/X = H² u^4. ✓
+      // dx/du = 4X u^3, dy/du = 2H u.
+      // ds/du = sqrt(16 X² u^6 + 4 H² u²) = 2u sqrt(4 X² u^4 + H²)
+      // v = sqrt(2 g y) = sqrt(2 g H) u
+      // dt/du = ds/v = 2u sqrt(4X²u^4+H²) / (sqrt(2gH) u) = 2 sqrt(4X²u^4+H²)/sqrt(2gH)
+      // (finite at u=0)
+      // Total time: T = ∫_0^1 2 sqrt(4X²u^4+H²)/sqrt(2gH) du
+      const sqrt2gH = Math.sqrt(2*g*H);
+      // numerical integration helpers
+      function integrand(u){ return 2*Math.sqrt(4*X*X*u**4 + H*H); }
+      function timeNumerical(N){
+        // Simpson
+        let sum = integrand(0) + integrand(1);
+        for(let i=1;i<N;i++){ sum += (i%2===1?4:2)*integrand(i/N); }
+        return (sum * (1/N) / 3) / sqrt2gH;
+      }
+      // Precompute s(t) lookup by cumulative integration with fine N
+      const NLOOK = 2000;
+      const tCum = new Float64Array(NLOOK+1);
+      {
+        let acc = 0;
+        for(let i=1;i<=NLOOK;i++){
+          const u0=(i-1)/NLOOK, u1=i/NLOOK;
+          const fmid = integrand((u0+u1)/2);
+          acc += fmid * (1/NLOOK);
+          tCum[i] = acc / sqrt2gH;
+        }
+      }
+      const T = tCum[NLOOK];
+      function posAtTime(t){
+        if(t<=0) return [0,0];
+        if(t>=T) return [X,H];
+        // bisection
+        let lo=0, hi=NLOOK;
+        for(let k=0;k<24;k++){
+          const mid=(lo+hi)>>1;
+          if(tCum[mid]<t) lo=mid+1; else hi=mid;
+        }
+        // linear interp
+        const i1=hi, i0=Math.max(0,i1-1);
+        const t0=tCum[i0], t1=tCum[i1];
+        const f=(t-t0)/Math.max(1e-12,(t1-t0));
+        const u0=i0/NLOOK, u1=i1/NLOOK;
+        const u=u0+(u1-u0)*f;
+        return [X*u**4, H*u*u];
+      }
+      function pts(N){
+        const arr=new Array(N);
+        for(let i=0;i<N;i++){ const u=i/(N-1); arr[i]=[X*u**4, H*u*u]; }
+        return arr;
+      }
+      // Arc length via Simpson on ds/du
+      function length(){
+        const f=(u)=>2*u*Math.sqrt(4*X*X*u**4 + H*H);
+        let sum=f(0)+f(1);
+        const N=400;
+        for(let i=1;i<N;i++){ sum += (i%2===1?4:2)*f(i/N); }
+        return sum*(1/N)/3;
+      }
+      return {kind,X,H,length, timeAnalytic:()=>null, timeNumerical, pts, posAtTime, T};
+    }
+
+    // ----- Cycloid -----
+    if(kind==='c'){
+      // solve (θ1 - sin θ1)/(1 - cos θ1) = X/H  for θ1 in (0, 2π)
+      const ratio = X/H;
+      function f(th){ return (th - Math.sin(th))/(1 - Math.cos(th)) - ratio; }
+      // f(0+) → ∞, f(2π-) → -∞ (roughly); actually near 0: (θ - θ + θ³/6)/(θ²/2) → θ/3 → 0; hmm
+      // Let me sample properly. Use bisection on [eps, 2π-eps]. f(eps)<0 near 0? f(0.01) ≈ (0.01-sin.01)/(1-cos.01) - ratio.
+      // For ratio=2 (default X=2,H=1), we need θ1 such that (θ-sinθ)/(1-cosθ)=2. Known: θ1 ≈ 3.234 (a=H/(1-cosθ1)≈0.401)
+      let lo=1e-4, hi=2*Math.PI-1e-4;
+      let flo=f(lo), fhi=f(hi);
+      // ensure bracket
+      // scan to find sign change
+      {
+        let prev=f(lo); let prevT=lo;
+        for(let t=lo+0.01;t<hi;t+=0.01){
+          const cur=f(t);
+          if(prev*cur<0){ lo=prevT; hi=t; flo=prev; fhi=cur; break; }
+          prev=cur; prevT=t;
+        }
+      }
+      for(let i=0;i<80;i++){
+        const mid=(lo+hi)/2, fm=f(mid);
+        if(flo*fm<=0){ hi=mid; fhi=fm; } else { lo=mid; flo=fm; }
+      }
+      const th1=(lo+hi)/2;
+      const a = H/(1-Math.cos(th1));
+      // Time: T = θ1 sqrt(a/g)
+      const T = th1 * Math.sqrt(a/g);
+      // Position at θ: (a(θ - sinθ), a(1 - cosθ))
+      // t(θ) relation: v = √(2gy) = √(2ga(1-cosθ))
+      // ds/dθ = a√( (1-cosθ)² + sin²θ ) = a√(2(1-cosθ)) = 2a sin(θ/2)
+      // dt/dθ = ds/v = 2a sin(θ/2) / √(2ga(1-cosθ)) = 2a sin(θ/2) / √(4ga sin²(θ/2)) = √(a/(2g)) · 1 = √(a/(2g)) · 1
+      // Wait: √(2ga(1-cosθ)) = √(4ga sin²(θ/2)) = 2√(ga) sin(θ/2)
+      // dt/dθ = 2a sin(θ/2) / (2√(ga) sin(θ/2)) = a/√(ga) = √(a/g)
+      // So t(θ) = θ √(a/g). Beautiful linear!
+      // posAtTime: θ = t √(g/a)
+      function posAtTime(t){
+        if(t<=0) return [0,0];
+        const th = Math.min(th1, t * Math.sqrt(g/a));
+        return [a*(th - Math.sin(th)), a*(1 - Math.cos(th))];
+      }
+      function pts(N){
+        const arr=new Array(N);
+        for(let i=0;i<N;i++){
+          const th = th1 * i/(N-1);
+          arr[i] = [a*(th - Math.sin(th)), a*(1 - Math.cos(th))];
+        }
+        return arr;
+      }
+      // Arc length: ∫0^th1 2a sin(θ/2) dθ = 4a(1 - cos(θ1/2))
+      function length(){ return 4*a*(1 - Math.cos(th1/2)); }
+      return {kind,X,H,length, timeAnalytic:()=>T, pts, posAtTime, T, th1, a};
+    }
+  }
+
+  return {g, makeTrack};
+})();
+
+/* ============================================================
+   SHARED RENDERING:  draw the bench on a canvas
+   ============================================================ */
+const BENCH = (function(){
+  const TRACKS = {
+    a: {name:'Straight', color:'#B8754B'},
+    b: {name:'Parabola', color:'#5F8292'},
+    c: {name:'Cycloid',  color:'#387E70'},
+  };
+  function drawScene(ctx, W, H, opts){
+    // opts: {tracks: [{kind,X,H,points}], beads:[{kind,x,y,visible}], showAxes, showLabels,
+    //        focus:{minX,maxX,minY,maxY}, drawB, drawA, dragB, inset}
+    ctx.clearRect(0,0,W,H);
+    // background subtle inner frame?
+    const pad = {l:56, r:56, t:36, b:56};
+    // compute bounds from all track points
+    let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+    opts.tracks.forEach(tr=>{
+      tr.points.forEach(p=>{
+        if(p[0]<minX)minX=p[0]; if(p[0]>maxX)maxX=p[0];
+        if(p[1]<minY)minY=p[1]; if(p[1]>maxY)maxY=p[1];
+      });
+    });
+    if(opts.focus){
+      minX=opts.focus.minX; maxX=opts.focus.maxX; minY=opts.focus.minY; maxY=opts.focus.maxY;
+    }
+    // add small pad in world
+    const dx=(maxX-minX)*0.05 || 0.1;
+    const dy=(maxY-minY)*0.08 || 0.1;
+    minX-=dx; maxX+=dx; minY-=dy; maxY+=dy;
+    // uniform 1:1 scaling
+    const sx = (W - pad.l - pad.r) / (maxX-minX);
+    const sy = (H - pad.t - pad.b) / (maxY-minY);
+    const s = Math.min(sx, sy);
+    const ox = pad.l + ((W - pad.l - pad.r) - (maxX-minX)*s)/2;
+    const oy = pad.t + ((H - pad.t - pad.b) - (maxY-minY)*s)/2;
+    const toScreen = (p)=>[ox + p[0]*s, oy + p[1]*s];
+    const toWorld = (px,py)=>[(px-ox)/s, (py-oy)/s];
+
+    // axes (only if showAxes and not zoomed to focus)
+    if(opts.showAxes !== false){
+      ctx.save();
+      ctx.strokeStyle = '#C9C2B0';
+      ctx.lineWidth = 1;
+      // ground reference line at y = maxY (bottom)
+      const [ax1, ay1] = toScreen([minX, maxY]);
+      const [ax2, ay2] = toScreen([maxX, maxY]);
+      // dashed ticks at each meter
+      ctx.setLineDash([2,4]);
+      const yTicks=[]; for(let y=Math.ceil(minY); y<=Math.floor(maxY); y++) yTicks.push(y);
+      yTicks.forEach(y=>{
+        const [_, yy] = toScreen([0,y]);
+        ctx.beginPath(); ctx.moveTo(pad.l, yy); ctx.lineTo(W-pad.r, yy); ctx.stroke();
+      });
+      const xTicks=[]; for(let x=Math.ceil(minX); x<=Math.floor(maxX); x++) xTicks.push(x);
+      xTicks.forEach(x=>{
+        const [xx, __] = toScreen([x,0]);
+        ctx.beginPath(); ctx.moveTo(xx, pad.t); ctx.lineTo(xx, H-pad.b); ctx.stroke();
+      });
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // A and B markers
+    if(opts.drawA !== false){
+      const [ax,ay] = toScreen([0,0]);
+      ctx.save();
+      ctx.fillStyle='#26343A';
+      ctx.beginPath(); ctx.arc(ax,ay,4,0,Math.PI*2); ctx.fill();
+      ctx.font = 'italic 14px "Libre Caslon Display", serif';
+      ctx.fillStyle='#26343A';
+      ctx.fillText('A', ax-18, ay-8);
+      ctx.restore();
+    }
+    if(opts.drawB !== false){
+      const bpos = opts.B || [opts.tracks[0].X, opts.tracks[0].H];
+      const [bx,by] = toScreen(bpos);
+      ctx.save();
+      ctx.fillStyle='#26343A';
+      ctx.beginPath(); ctx.arc(bx,by,4,0,Math.PI*2); ctx.fill();
+      ctx.font='italic 14px "Libre Caslon Display", serif';
+      ctx.fillStyle='#26343A';
+      ctx.fillText('B', bx+8, by-8);
+      if(opts.dragB){
+        ctx.strokeStyle='#387E70';
+        ctx.setLineDash([3,3]);
+        ctx.lineWidth=1.2;
+        ctx.beginPath(); ctx.arc(bx,by,14,0,Math.PI*2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    }
+
+    // tracks
+    opts.tracks.forEach(tr=>{
+      const meta = TRACKS[tr.kind];
+      const alpha = (tr.alpha==null?1:tr.alpha);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = meta.color;
+      ctx.lineWidth = 1.4;
+      ctx.lineJoin='round'; ctx.lineCap='round';
+      ctx.beginPath();
+      tr.points.forEach((p,i)=>{
+        const [x,y]=toScreen(p);
+        if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      });
+      ctx.stroke();
+      // label
+      if(opts.showLabels !== false && tr.label !== false){
+        // label at 60% along curve
+        const idx = Math.floor(tr.points.length*0.55);
+        const p = tr.points[idx];
+        const [x,y] = toScreen(p);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = meta.color;
+        ctx.font = '600 11px "IBM Plex Mono", monospace';
+        ctx.textAlign='left';
+        // offset perpendicular-ish: just to the right, slightly above
+        ctx.fillText(meta.name.toUpperCase(), x+10, y-6);
+      }
+      ctx.restore();
+    });
+
+    // beads
+    (opts.beads||[]).forEach(bd=>{
+      if(!bd.visible) return;
+      const meta = TRACKS[bd.kind];
+      const [x,y] = toScreen([bd.x,bd.y]);
+      ctx.save();
+      // trailing halo
+      if(bd.trail && bd.trail.length>1){
+        ctx.strokeStyle = meta.color;
+        ctx.globalAlpha = 0.35;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        bd.trail.forEach((p,i)=>{
+          const [px,py]=toScreen(p);
+          if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+        });
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      // bead
+      ctx.fillStyle = meta.color;
+      ctx.beginPath(); ctx.arc(x,y,bd.r||6,0,Math.PI*2); ctx.fill();
+      // ring flash
+      if(bd.flash){
+        ctx.strokeStyle = meta.color;
+        ctx.lineWidth = 1.5;
+        ctx.globalAlpha = 1 - bd.flash; // fade
+        ctx.beginPath(); ctx.arc(x,y,(bd.r||6) + 4 + 12*(1-bd.flash),0,Math.PI*2); ctx.stroke();
+      }
+      ctx.restore();
+    });
+
+    return {toScreen, toWorld, s, pad, ox, oy, minX, maxX, minY, maxY};
+  }
+  return {TRACKS, drawScene};
+})();
+
+/* ============================================================
+   CANVAS SIZING HELPER (DPR cap 1.5)
+   ============================================================ */
+function fitCanvas(canvas, cssW, cssH){
+  const dpr = Math.min(1.5, window.devicePixelRatio||1);
+  canvas.width = cssW * dpr;
+  canvas.height = cssH * dpr;
+  canvas.style.width = cssW+'px';
+  canvas.style.height = cssH+'px';
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  return ctx;
+}
+
+/* ============================================================
+   NAVIGATION
+   ============================================================ */
+const slides = Array.from(document.querySelectorAll('.slide'));
+const TOTAL = slides.length;
+let currentIdx = 0;
+
+function goto(idx){
+  idx = Math.max(0, Math.min(TOTAL-1, idx));
+  const sameNoSwitch = (idx===currentIdx && slides[idx].classList.contains('active') && window._slideInited && window._slideInited[idx+1]);
+  if(sameNoSwitch) return;
+  slides.forEach((s,i)=>{
+    s.classList.toggle('active', i===idx);
+  });
+  currentIdx = idx;
+  document.getElementById('cur').textContent = String(idx+1).padStart(2,'0');
+  document.getElementById('progress-bar').style.width = ((idx+1)/TOTAL*100)+'%';
+  document.querySelectorAll('.dot').forEach((d,i)=>d.classList.toggle('active', i===idx));
+  if(typeof window.slideInits[idx+1]==='function'){
+    try{ window.slideInits[idx+1](); window._slideInited = window._slideInited||{}; window._slideInited[idx+1]=true; }catch(e){ console.error(e); }
+  }
+  window.dispatchEvent(new CustomEvent('slidechange',{detail:{idx}}));
+}
+
+// build dots
+const dotsEl = document.getElementById('dots');
+for(let i=0;i<TOTAL;i++){
+  const b = document.createElement('button');
+  b.className='dot';
+  b.setAttribute('aria-label','Slide '+(i+1));
+  b.addEventListener('click',(e)=>{ e.stopPropagation(); goto(i); });
+  dotsEl.appendChild(b);
+}
+
+window.addEventListener('keydown',(e)=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+  if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){ e.preventDefault(); goto(currentIdx+1); }
+  else if(e.key==='ArrowLeft'||e.key==='PageUp'){ e.preventDefault(); goto(currentIdx-1); }
+});
+
+// prevent click-anywhere-to-flip on interactive regions: our click handlers call stopPropagation
+
+/* ============================================================
+   SHARED: build the default three-track scene
+   ============================================================ */
+function buildDefaultTracks(X=2, H=1, N=220){
+  const ta = PHYS.makeTrack('a', X, H);
+  const tb = PHYS.makeTrack('b', X, H);
+  const tc = PHYS.makeTrack('c', X, H);
+  return {
+    a: {kind:'a', track:ta, points:ta.pts(N), T:ta.timeAnalytic(), time:ta.timeAnalytic()},
+    b: {kind:'b', track:tb, points:tb.pts(N), T:tb.T, time:tb.T},
+    c: {kind:'c', track:tc, points:tc.pts(N), T:tc.T, time:tc.T},
+  };
+}
+
+/* ============================================================
+   SLIDE 1: Place Your Bet First
+   ============================================================ */
+window.slideInits[1] = function(){
+  const canvas = document.getElementById('s1-canvas');
+  const wrap = canvas.parentElement.parentElement;
+  const rect = wrap.getBoundingClientRect();
+  // wrap is .subject inside .slide (1280x720 canvas). use fixed design coords.
+  // .subject left:37% top:24% width:58% height:56% of 1280x720
+  const W = Math.round(1280*0.58);
+  const H = Math.round(720*0.56);
+  const ctx = fitCanvas(canvas, W, H);
+
+  const scene = buildDefaultTracks(2,1);
+  let beads = {
+    a:{kind:'a', x:0,y:0, visible:true, trail:[], r:6},
+    b:{kind:'b', x:0,y:0, visible:true, trail:[], r:6},
+    c:{kind:'c', x:0,y:0, visible:true, trail:[], r:6},
+  };
+  let running=false;
+  let startTime=0;
+  let slowmo = 0.5; // 0.5x slow motion
+  let finishTimes = {a:null,b:null,c:null};
+  let winners = {a:false,b:false,c:false};
+  let winnerFlash = null; // {kind, t0}
+
+  function drawStatic(){
+    BENCH.drawScene(ctx, W, H, {
+      tracks: [
+        {kind:'a', X:2, H:1, points:scene.a.points},
+        {kind:'b', X:2, H:1, points:scene.b.points},
+        {kind:'c', X:2, H:1, points:scene.c.points},
+      ],
+      beads: [],
+      B:[2,1],
+      showLabels:true,
+    });
+  }
+  drawStatic();
+
+  function launch(){
+    running = true;
+    startTime = performance.now();
+    beads.a.x=0;beads.a.y=0;beads.a.trail=[];
+    beads.b.x=0;beads.b.y=0;beads.b.trail=[];
+    beads.c.x=0;beads.c.y=0;beads.c.trail=[];
+    finishTimes={a:null,b:null,c:null};
+    winners={a:false,b:false,c:false};
+    winnerFlash=null;
+    lastFrame = performance.now();
+  }
+
+  let lastFrame = performance.now();
+  function loop(now){
+    if(!running){ return; }
+    const elapsed = (now - startTime)/1000 * slowmo; // simulated seconds
+    // update each bead
+    ['a','b','c'].forEach(k=>{
+      const T = scene[k].T;
+      if(elapsed >= T){
+        if(finishTimes[k]===null){
+          finishTimes[k] = T;
+          beads[k].x = 2; beads[k].y = 1;
+          // winner ring only for the FIRST to finish
+          if(!winners.a && !winners.b && !winners.c){
+            winnerFlash = {kind:k, t0: now};
+          }
+        }
+      } else {
+        const p = scene[k].track.posAtTime(elapsed);
+        beads[k].x = p[0]; beads[k].y = p[1];
+        // keep a short trail
+        const tr = beads[k].trail;
+        tr.push([p[0], p[1]]);
+        if(tr.length>28) tr.shift();
+      }
+    });
+    // draw
+    BENCH.drawScene(ctx, W, H, {
+      tracks: [
+        {kind:'a', X:2, H:1, points:scene.a.points},
+        {kind:'b', X:2, H:1, points:scene.b.points},
+        {kind:'c', X:2, H:1, points:scene.c.points},
+      ],
+      beads: [beads.a, beads.b, beads.c],
+      B:[2,1],
+      showLabels:true,
+    });
+    // winner ring overlay (drawn on top of scene)
+    if(winnerFlash){
+      const t = (now - winnerFlash.t0)/700;
+      if(t<1){
+        const meta = BENCH.TRACKS[winnerFlash.kind];
+        // we need screen coords of B
+        // recompute bounds similar to drawScene
+        const pad={l:56,r:56,t:36,b:56};
+        let s = Math.min((W-pad.l-pad.r)/2.1, (H-pad.t-pad.b)/1.15);
+        const ox = pad.l + ((W-pad.l-pad.r) - 2.1*s)/2;
+        const oy = pad.t + ((H-pad.t-pad.b) - 1.15*s)/2;
+        const bx = ox + 2*s, by = oy + 1*s;
+        ctx.save();
+        ctx.strokeStyle = meta.color;
+        ctx.globalAlpha = 1-t;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(bx,by, 6 + 30*t, 0, Math.PI*2); ctx.stroke();
+        ctx.restore();
+      } else {
+        winnerFlash=null;
+      }
+    }
+    // slow-mo clock readout? we don't have a DOM slot here — keep it in canvas
+    // draw a small "0.5× slow-mo" chip in top-right of canvas
+    ctx.save();
+    ctx.fillStyle = 'rgba(38,52,58,.75)';
+    ctx.font = '11px "IBM Plex Mono", monospace';
+    ctx.textAlign='right';
+    ctx.fillText('0.5× slow-mo', W-14, 20);
+    ctx.fillText('t = '+elapsed.toFixed(2)+' s', W-14, 34);
+    ctx.restore();
+
+    // stop when all finished and flash done
+    if(finishTimes.a && finishTimes.b && finishTimes.c && !winnerFlash){
+      running = false;
+      return;
+    }
+    requestAnimationFrame(loop);
+  }
+
+  // wire Release button
+  const rel = document.getElementById('s1-release');
+  if(!rel._wired){
+    rel._wired = true;
+    rel.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      launch();
+      requestAnimationFrame(loop);
+    });
+    document.querySelectorAll('#s1-pred button').forEach(btn=>{
+      btn.addEventListener('click',(e)=>{
+        e.stopPropagation();
+        document.querySelectorAll('#s1-pred button').forEach(b=>b.classList.remove('on'));
+        btn.classList.add('on');
+      });
+    });
+  }
+
+  // auto-launch once after 800ms so the render window catches it in motion
+  setTimeout(()=>{ launch(); requestAnimationFrame(loop); }, 700);
+};
+
+/* ============================================================
+   SLIDE 2: The Lead Is Won Early  (zoomed first-35%, time scrub)
+   ============================================================ */
+window.slideInits[2] = function(){
+  const canvas = document.getElementById('s2-canvas');
+  const wrap = canvas.parentElement.parentElement;
+  const W = Math.round(1280*0.58);
+  const H = Math.round(720*0.60);
+  const ctx = fitCanvas(canvas, W, H);
+
+  const scene = buildDefaultTracks(2,1);
+  // focus on first 35% of drop: y from 0 to 0.35 (of H=1). x up to about 1.4 (parabola gets further fastest)
+  const focus = {minX:-0.05, maxX:1.4, minY:-0.03, maxY:0.4};
+
+  let tCur = 0;
+  const tMax = 0.55; // seconds (physical, not slow-mo) — enough to see cycloid pull ahead
+  let playing = false;
+  let lastT = 0;
+
+  function drawAt(t){
+    tCur = t;
+    const beads = [];
+    ['a','b','c'].forEach(k=>{
+      const T = scene[k].T;
+      const p = (t<T)? scene[k].track.posAtTime(t) : [2,1];
+      beads.push({kind:k, x:p[0], y:p[1], visible:true, r:6});
+    });
+    BENCH.drawScene(ctx, W, H, {
+      tracks: [
+        {kind:'a', X:2, H:1, points:scene.a.points},
+        {kind:'b', X:2, H:1, points:scene.b.points},
+        {kind:'c', X:2, H:1, points:scene.c.points},
+      ],
+      beads,
+      B:[2,1],
+      focus,
+      showLabels:true,
+      showAxes:true,
+    });
+
+    // small global inset in top-right of canvas showing full race context
+    drawInset(ctx, scene, t);
+
+    // three compact speed bars bottom-right of canvas
+    drawSpeedBars(ctx, scene, t);
+
+    // time readout
+    ctx.save();
+    ctx.fillStyle = 'rgba(38,52,58,.75)';
+    ctx.font = '11px "IBM Plex Mono", monospace';
+    ctx.textAlign='right';
+    ctx.fillText('t = '+t.toFixed(3)+' s', W-14, 18);
+    ctx.restore();
+
+    // update DOM
+    document.getElementById('s2-t').textContent = t.toFixed(3);
+    // v = sqrt(2 g y)
+    function vOf(k){
+      const T = scene[k].T;
+      const p = (t<T)? scene[k].track.posAtTime(t) : [2,1];
+      return Math.sqrt(2*PHYS.g*Math.max(0,p[1]));
+    }
+    document.getElementById('s2-v-a').textContent = vOf('a').toFixed(2)+' m/s';
+    document.getElementById('s2-v-b').textContent = vOf('b').toFixed(2)+' m/s';
+    document.getElementById('s2-v-c').textContent = vOf('c').toFixed(2)+' m/s';
+
+    // scrubber position (map t in [0, tMax] to [0,1000])
+    const sc = document.getElementById('s2-scrub');
+    if(document.activeElement !== sc){
+      sc.value = Math.round(t/tMax*1000);
+    }
+  }
+
+  function drawInset(ctx, scene, t){
+    const iw = 180, ih = 110;
+    const ix = W - iw - 14, iy = 30;
+    ctx.save();
+    // inset backing (paper, slight shadow)
+    ctx.fillStyle = 'rgba(245,242,234,.94)';
+    ctx.strokeStyle = '#C9C2B0';
+    ctx.lineWidth = 1;
+    ctx.fillRect(ix, iy, iw, ih);
+    ctx.strokeRect(ix+0.5, iy+0.5, iw-1, ih-1);
+    // inset scene: full 0..2.2 x, 0..1.15 y
+    const pad=10;
+    const sx=(iw-2*pad)/2.2, sy=(ih-2*pad)/1.15, s=Math.min(sx,sy);
+    const ox = ix + pad + ((iw-2*pad)-2.2*s)/2;
+    const oy = iy + pad + ((ih-2*pad)-1.15*s)/2;
+    const toS=(p)=>[ox+p[0]*s, oy+p[1]*s];
+    // tracks
+    ['a','b','c'].forEach(k=>{
+      const meta=BENCH.TRACKS[k];
+      ctx.strokeStyle=meta.color; ctx.lineWidth=1;
+      ctx.beginPath();
+      scene[k].points.forEach((p,i)=>{
+        const [x,y]=toS(p); if(i===0)ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      });
+      ctx.stroke();
+    });
+    // beads
+    ['a','b','c'].forEach(k=>{
+      const T=scene[k].T;
+      const p = (t<T)? scene[k].track.posAtTime(t) : [2,1];
+      const [x,y]=toS(p);
+      ctx.fillStyle=BENCH.TRACKS[k].color;
+      ctx.beginPath(); ctx.arc(x,y,2.4,0,Math.PI*2); ctx.fill();
+    });
+    // A, B markers
+    const [ax,ay]=toS([0,0]); const [bx,by]=toS([2,1]);
+    ctx.fillStyle='#26343A';
+    ctx.font='italic 10px "Libre Caslon Display", serif';
+    ctx.beginPath(); ctx.arc(ax,ay,2,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(bx,by,2,0,Math.PI*2); ctx.fill();
+    ctx.fillText('A', ax-8, ay-3);
+    ctx.fillText('B', bx+4, by-3);
+    // caption
+    ctx.fillStyle='#6B6A63';
+    ctx.font='9px "IBM Plex Mono", monospace';
+    ctx.textAlign='left';
+    ctx.fillText('GLOBAL', ix+8, iy+12);
+    ctx.restore();
+  }
+
+  function drawSpeedBars(ctx, scene, t){
+    const bw = 170, bh = 66;
+    const bx = W - bw - 14, by = H - bh - 14;
+    ctx.save();
+    ctx.fillStyle='rgba(245,242,234,.94)';
+    ctx.strokeStyle='#C9C2B0';
+    ctx.fillRect(bx,by,bw,bh);
+    ctx.strokeRect(bx+0.5,by+0.5,bw-1,bh-1);
+    ctx.fillStyle='#6B6A63';
+    ctx.font='9px "IBM Plex Mono", monospace';
+    ctx.fillText('SPEED  v = √(2 g y)', bx+10, by+13);
+    function vOf(k){
+      const T = scene[k].T;
+      const p = (t<T)? scene[k].track.posAtTime(t) : [2,1];
+      return Math.sqrt(2*PHYS.g*Math.max(0,p[1]));
+    }
+    const maxV = Math.sqrt(2*PHYS.g*1); // y=H=1
+    ['a','b','c'].forEach((k,i)=>{
+      const v = vOf(k);
+      const y = by+24+i*14;
+      const meta = BENCH.TRACKS[k];
+      // label
+      ctx.fillStyle='#6B6A63';
+      ctx.font='9px "IBM Plex Mono", monospace';
+      ctx.textAlign='left';
+      ctx.fillText(meta.name.slice(0,3).toUpperCase(), bx+10, y+6);
+      // bar
+      const barX = bx+44, barW = 96;
+      ctx.fillStyle='#EEE9DD';
+      ctx.fillRect(barX, y, barW, 5);
+      ctx.fillStyle=meta.color;
+      ctx.fillRect(barX, y, barW*(v/maxV), 5);
+      // value
+      ctx.fillStyle=meta.color;
+      ctx.font='9px "IBM Plex Mono", monospace';
+      ctx.textAlign='right';
+      ctx.fillText(v.toFixed(2), bx+bw-10, y+6);
+    });
+    ctx.restore();
+  }
+
+  drawAt(0);
+
+  // scrub interaction
+  const scrub = document.getElementById('s2-scrub');
+  if(!scrub._wired){
+    scrub._wired = true;
+    scrub.addEventListener('pointerdown',(e)=>{ e.stopPropagation(); playing=false; });
+    scrub.addEventListener('input',(e)=>{
+      e.stopPropagation();
+      const v = parseInt(scrub.value,10)/1000;
+      drawAt(v*tMax);
+    });
+    const play = document.getElementById('s2-play');
+    play.addEventListener('click',(e)=>{
+      e.stopPropagation();
+      playing = !playing;
+      if(playing){
+        lastT = performance.now();
+        requestAnimationFrame(step);
+      }
+    });
+  }
+
+  let simT = 0;
+  function step(now){
+    if(!playing) return;
+    const dt = (now - lastT)/1000;
+    lastT = now;
+    simT += dt;
+    if(simT > tMax) simT = 0;
+    drawAt(simT);
+    requestAnimationFrame(step);
+  }
+
+  // auto demo: animate briefly so the render captures motion
+  let demoT = 0;
+  let demoLast = performance.now();
+  function demo(now){
+    // only if user hasn't taken control
+    if(playing) return;
+    if(document.activeElement === scrub) return;
+    const dt = (now - demoLast)/1000;
+    demoLast = now;
+    demoT += dt*0.9;
+    if(demoT > tMax) demoT = 0;
+    drawAt(demoT);
+    if(document.querySelector('.slide.active')?.dataset.slide==='2'){
+      requestAnimationFrame(demo);
+    }
+  }
+  setTimeout(()=>{ demoLast = performance.now(); requestAnimationFrame(demo); }, 400);
+};
+
+/* ============================================================
+   SLIDE 3: Take Hold of the Finish Line  (drag B, live recompute)
+   ============================================================ */
+window.slideInits[3] = function(){
+  const canvas = document.getElementById('s3-canvas');
+  const W = Math.round(1280*0.58);
+  const H = Math.round(720*0.64);
+  const ctx = fitCanvas(canvas, W, H);
+
+  let X = 2.0, H0 = 1.0;
+  let scene = buildDefaultTracks(X, H0);
+  let beads = null; // {a:{x,y,visible}, ...}
+  let running = false;
+  let startTime = 0;
+  let slowmo = 0.5;
+  let finishTimes = null;
+  let dragging = false;
+
+  function rebuild(){
+    scene = buildDefaultTracks(X, H0, 240);
+  }
+
+  function drawScene(){
+    BENCH.drawScene(ctx, W, H, {
+      tracks: [
+        {kind:'a', X, H:H0, points:scene.a.points},
+        {kind:'b', X, H:H0, points:scene.b.points},
+        {kind:'c', X, H:H0, points:scene.c.points},
+      ],
+      beads: beads || [],
+      B:[X, H0],
+      dragB: true,
+      showLabels: true,
+    });
+    // readouts
+    document.getElementById('s3-x').textContent = X.toFixed(3);
+    document.getElementById('s3-h').textContent = H0.toFixed(3);
+    document.getElementById('s3-t-a').textContent = scene.a.T.toFixed(3)+' s';
+    document.getElementById('s3-t-b').textContent = scene.b.T.toFixed(3)+' s';
+    document.getElementById('s3-t-c').textContent = scene.c.T.toFixed(3)+' s';
+  }
+
+  drawScene();
+
+  function screenToWorld(px, py, mapping){
+    return mapping.toWorld(px, py);
+  }
+
+  // pointer interaction: click/drag on B (or anywhere in canvas) to move B
+  function getMouse(e){
+    const rect = canvas.getBoundingClientRect();
+    const sx = (e.clientX - rect.left) * (W / rect.width);
+    const sy = (e.clientY - rect.top) * (H / rect.height);
+    return [sx, sy];
+  }
+
+  // cache the last mapping
+  let lastMapping = null;
+  function updateMapping(){
+    // Recompute to match BENCH.drawScene's mapping
+    let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+    [scene.a,scene.b,scene.c].forEach(tr=>{
+      tr.points.forEach(p=>{
+        if(p[0]<minX)minX=p[0]; if(p[0]>maxX)maxX=p[0];
+        if(p[1]<minY)minY=p[1]; if(p[1]>maxY)maxY=p[1];
+      });
+    });
+    const pad = {l:56, r:56, t:36, b:56};
+    const dx=(maxX-minX)*0.05 || 0.1;
+    const dy=(maxY-minY)*0.08 || 0.1;
+    minX-=dx; maxX+=dx; minY-=dy; maxY+=dy;
+    const sx = (W - pad.l - pad.r) / (maxX-minX);
+    const sy = (H - pad.t - pad.b) / (maxY-minY);
+    const s = Math.min(sx, sy);
+    const ox = pad.l + ((W - pad.l - pad.r) - (maxX-minX)*s)/2;
+    const oy = pad.t + ((H - pad.t - pad.b) - (maxY-minY)*s)/2;
+    lastMapping = {toWorld:(px,py)=>[(px-ox)/s, (py-oy)/s], toScreen:(p)=>[ox+p[0]*s, oy+p[1]*s]};
+  }
+  updateMapping();
+
+  canvas.addEventListener('pointerdown', (e)=>{
+    e.stopPropagation();
+    dragging = true;
+    running = false; // pause old run
+    beads = null;
+    canvas.setPointerCapture(e.pointerId);
+    const [mx, my] = getMouse(e);
+    const [wx, wy] = lastMapping.toWorld(mx, my);
+    setB(wx, wy);
+  });
+  canvas.addEventListener('pointermove', (e)=>{
+    if(!dragging) return;
+    e.stopPropagation();
+    const [mx, my] = getMouse(e);
+    const [wx, wy] = lastMapping.toWorld(mx, my);
+    setB(wx, wy);
+  });
+  canvas.addEventListener('pointerup', (e)=>{
+    e.stopPropagation();
+    dragging = false;
+    try{ canvas.releasePointerCapture(e.pointerId); }catch(_){}
+  });
+
+  function setB(wx, wy){
+    // clamp X in [1, 3], H in [0.6, 1.6], never above A (H > 0)
+    X = Math.max(1, Math.min(3, wx));
+    H0 = Math.max(0.6, Math.min(1.6, wy));
+    rebuild();
+    updateMapping();
+    drawScene();
+  }
+
+  // Release button: race the current geometry
+  const rel = document.getElementById('s3-release');
+  if(!rel._wired){
+    rel._wired = true;
+    rel.addEventListener('click',(e)=>{
+      e.stopPropagation();
+      beads = [
+        {kind:'a', x:0, y:0, visible:true, r:6, trail:[]},
+        {kind:'b', x:0, y:0, visible:true, r:6, trail:[]},
+        {kind:'c', x:0, y:0, visible:true, r:6, trail:[]},
+      ];
+      finishTimes = {a:null,b:null,c:null};
+      running = true;
+      startTime = performance.now();
+      requestAnimationFrame(s3loop);
+    });
+  }
+
+  function s3loop(now){
+    if(!running) return;
+    const elapsed = (now - startTime)/1000 * slowmo;
+    ['a','b','c'].forEach(k=>{
+      const T = scene[k].T;
+      const bd = beads.find(b=>b.kind===k);
+      if(elapsed >= T){
+        bd.x = X; bd.y = H0;
+        if(finishTimes[k]===null) finishTimes[k]=T;
+      } else {
+        const p = scene[k].track.posAtTime(elapsed);
+        bd.x = p[0]; bd.y = p[1];
+        bd.trail.push([p[0], p[1]]);
+        if(bd.trail.length>28) bd.trail.shift();
+      }
+    });
+    drawScene();
+    if(finishTimes.a && finishTimes.b && finishTimes.c){
+      running = false;
+      return;
+    }
+    requestAnimationFrame(s3loop);
+  }
+
+  // demo: show a mid-drag state so the render captures the interactive moment
+  setTimeout(()=>{
+    // simulate a small drag to (2.6, 1.25)
+    setB(2.6, 1.25);
+    // then auto-release a race
+    setTimeout(()=>{
+      rel.click();
+    }, 200);
+  }, 500);
+};
+
+/* ============================================================
+   SLIDE 4: Born from a Rolling Circle  (cycloid generator)
+   ============================================================ */
+window.slideInits[4] = function(){
+  const canvas = document.getElementById('s4-canvas');
+  const W = Math.round(1280*0.62);
+  const H = Math.round(720*0.68);
+  const ctx = fitCanvas(canvas, W, H);
+
+  const X=2, H0=1;
+  const tc = PHYS.makeTrack('c', X, H0);
+  const ta = PHYS.makeTrack('a', X, H0);
+  const tb = PHYS.makeTrack('b', X, H0);
+  const th1 = tc.th1;
+  const a = tc.a;
+
+  // fade the other two tracks for context
+  const ptsA = ta.pts(220);
+  const ptsB = tb.pts(220);
+  const ptsC = tc.pts(300);
+
+  let theta = 0;
+  let playing = false;
+  let lastT = 0;
+
+  // We want the generating circle to sit on the ground line y=0, roll rightward,
+  // and its rim point traces the cycloid. Circle center = (a·θ, a), radius = a.
+  // Rim point = (a(θ - sinθ), a(1 - cosθ)) — matches our cycloid parametric.
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    // world bounds: fit the cycloid + margin
+    let minX=0, maxX=X, minY=0, maxY=H0;
+    // also include the generating circle top (y=2a at apex when rolling) — but the circle stays at y=a (center) with radius a, so apex at y=0
+    // Actually the circle rolls on the ground line at y=0 (top of canvas); its bottom touches y=2a.
+    // But our cycloid has y going 0..H where H=1. The circle of radius a=0.4 has center at y=a=0.4 (in our downward coord), and its bottom reaches y=2a=0.8.
+    // Let's include up to y = 2a and x from 0 to a*th1 + a
+    const worldMaxX = a*th1 + a*1.1;
+    const worldMaxY = 2*a + 0.15;
+    const pad = {l:70, r:70, t:50, b:60};
+    const sx = (W-pad.l-pad.r)/worldMaxX;
+    const sy = (H-pad.t-pad.b)/worldMaxY;
+    const s = Math.min(sx, sy);
+    const ox = pad.l + ((W-pad.l-pad.r) - worldMaxX*s)/2;
+    const oy = pad.t + ((H-pad.t-pad.b) - worldMaxY*s)/2;
+    const toScreen = (p)=>[ox+p[0]*s, oy+p[1]*s];
+
+    // ground line (y=0)
+    const [gx1, gy0] = toScreen([0,0]);
+    const [gx2, gy1] = toScreen([worldMaxX, 0]);
+    ctx.save();
+    ctx.strokeStyle = '#C9C2B0';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3,4]);
+    ctx.beginPath(); ctx.moveTo(gx1, gy0); ctx.lineTo(gx2, gy1); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // other two tracks faded out
+    ctx.save();
+    ctx.globalAlpha = 0.18;
+    ctx.strokeStyle = '#B8754B'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ptsA.forEach((p,i)=>{ const [x,y]=toScreen(p); if(i===0)ctx.moveTo(x,y); else ctx.lineTo(x,y); }); ctx.stroke();
+    ctx.strokeStyle = '#5F8292';
+    ctx.beginPath(); ptsB.forEach((p,i)=>{ const [x,y]=toScreen(p); if(i===0)ctx.moveTo(x,y); else ctx.lineTo(x,y); }); ctx.stroke();
+    ctx.restore();
+
+    // cycloid full path as thin guide
+    ctx.save();
+    ctx.strokeStyle = 'rgba(56,126,112,.35)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2,4]);
+    ctx.beginPath(); ptsC.forEach((p,i)=>{ const [x,y]=toScreen(p); if(i===0)ctx.moveTo(x,y); else ctx.lineTo(x,y); }); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // drawn cycloid up to current theta (bold)
+    ctx.save();
+    ctx.strokeStyle = '#387E70';
+    ctx.lineWidth = 2.4;
+    ctx.lineJoin='round';
+    ctx.lineCap='round';
+    ctx.beginPath();
+    const N = Math.max(2, Math.floor(300 * theta/th1));
+    for(let i=0;i<=N;i++){
+      const th = theta * i/N;
+      const p = [a*(th - Math.sin(th)), a*(1 - Math.cos(th))];
+      const [x,y] = toScreen(p);
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // generating circle
+    const cCenter = [a*theta, a];
+    const [ccx, ccy] = toScreen(cCenter);
+    const cR = a * s;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(38,52,58,.55)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.arc(ccx, ccy, cR, 0, Math.PI*2); ctx.stroke();
+    // radius line from center to rim point
+    const rim = [a*(theta - Math.sin(theta)), a*(1 - Math.cos(theta))];
+    const [rx, ry] = toScreen(rim);
+    ctx.strokeStyle = 'rgba(38,52,58,.35)';
+    ctx.setLineDash([2,3]);
+    ctx.beginPath(); ctx.moveTo(ccx, ccy); ctx.lineTo(rx, ry); ctx.stroke();
+    ctx.setLineDash([]);
+    // rim point (the tracer)
+    ctx.fillStyle = '#B8754B';
+    ctx.beginPath(); ctx.arc(rx, ry, 5, 0, Math.PI*2); ctx.fill();
+    // small marker at contact point with ground (for rolling)
+    const contact = [a*theta, 0];
+    const [cx, cy] = toScreen(contact);
+    ctx.fillStyle = '#26343A';
+    ctx.beginPath(); ctx.arc(cx, cy, 2.2, 0, Math.PI*2); ctx.fill();
+    // center point
+    ctx.fillStyle = '#26343A';
+    ctx.beginPath(); ctx.arc(ccx, ccy, 2, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+
+    // A and B
+    const [ax, ay] = toScreen([0,0]);
+    ctx.fillStyle = '#26343A';
+    ctx.beginPath(); ctx.arc(ax, ay, 4, 0, Math.PI*2); ctx.fill();
+    ctx.font = 'italic 14px "Libre Caslon Display", serif';
+    ctx.fillText('A', ax-18, ay-8);
+    const [bx, by] = toScreen([X, H0]);
+    ctx.beginPath(); ctx.arc(bx, by, 4, 0, Math.PI*2); ctx.fill();
+    ctx.fillText('B', bx+8, by-8);
+
+    // theta arc indicator near A showing rotation
+    ctx.save();
+    ctx.strokeStyle='rgba(184,117,75,.6)';
+    ctx.lineWidth=1;
+    ctx.beginPath();
+    ctx.arc(ax, ay, 22, -Math.PI/2, -Math.PI/2 + theta, false);
+    ctx.stroke();
+    ctx.fillStyle='#B8754B';
+    ctx.font='italic 12px "Libre Caslon Display", serif';
+    ctx.fillText('θ', ax + 26*Math.cos(-Math.PI/2 + theta/2) - 4, ay + 26*Math.sin(-Math.PI/2 + theta/2) + 4);
+    ctx.restore();
+
+    // labels
+    ctx.save();
+    ctx.fillStyle = '#26343A';
+    ctx.font = '11px "IBM Plex Mono", monospace';
+    ctx.fillText('GENERATING CIRCLE  r = a = '+a.toFixed(3)+' m', pad.l, H-24);
+    ctx.fillStyle = '#B8754B';
+    ctx.fillText('RIM POINT  ·  traces the cycloid', pad.l, H-10);
+    ctx.restore();
+
+    // update DOM
+    document.getElementById('s4-theta').textContent = theta.toFixed(2);
+    const sc = document.getElementById('s4-scrub');
+    if(document.activeElement !== sc){
+      sc.value = Math.round(theta/th1*1000);
+    }
+  }
+
+  draw();
+
+  const scrub = document.getElementById('s4-scrub');
+  if(!scrub._wired){
+    scrub._wired=true;
+    scrub.addEventListener('pointerdown',(e)=>{ e.stopPropagation(); playing=false; });
+    scrub.addEventListener('input',(e)=>{
+      e.stopPropagation();
+      const v = parseInt(scrub.value,10)/1000;
+      theta = v * th1;
+      draw();
+    });
+    document.getElementById('s4-play').addEventListener('click',(e)=>{
+      e.stopPropagation();
+      playing = !playing;
+      if(playing){ lastT = performance.now(); requestAnimationFrame(s4loop); }
+    });
+    document.getElementById('s4-reset').addEventListener('click',(e)=>{
+      e.stopPropagation();
+      playing = false;
+      theta = 0;
+      draw();
+    });
+  }
+
+  function s4loop(now){
+    if(!playing) return;
+    const dt = (now - lastT)/1000;
+    lastT = now;
+    theta += dt * 1.2;
+    if(theta > th1*1.15) theta = 0;
+    draw();
+    requestAnimationFrame(s4loop);
+  }
+
+  // demo: roll to a mid-way state so render captures a well-developed trace
+  let demoT = 0;
+  let demoLast = performance.now();
+  function demo(now){
+    if(playing) return;
+    if(document.activeElement === scrub) return;
+    const dt = (now-demoLast)/1000; demoLast = now;
+    demoT += dt;
+    if(demoT > 3.6){ demoT = 0; }
+    // ease-in to θ1 * 0.7 over ~1.8s, hold, then loop
+    const target = th1 * 0.72;
+    const ramp = Math.min(1, demoT/1.8);
+    const eased = 1 - Math.pow(1-ramp, 3);
+    theta = target * eased;
+    draw();
+    if(document.querySelector('.slide.active')?.dataset.slide==='4'){
+      requestAnimationFrame(demo);
+    }
+  }
+  setTimeout(()=>{ demoLast = performance.now(); requestAnimationFrame(demo); }, 400);
+};
+
+/* ============================================================
+   SLIDE 5: Let Numbers Audit the Animation  (t(s) curves + error)
+   ============================================================ */
+window.slideInits[5] = function(){
+  const canvas = document.getElementById('s5-canvas');
+  const W = Math.round(1280*0.62);
+  const H = Math.round(720*0.52);
+  const ctx = fitCanvas(canvas, W, H);
+
+  const g = 9.81;
+  const X=2, H0=1;
+  const ta = PHYS.makeTrack('a', X, H0);
+  const tb = PHYS.makeTrack('b', X, H0);
+  const tc = PHYS.makeTrack('c', X, H0);
+  const th1 = tc.th1;
+  const a_rad = tc.a;
+
+  const T_a = ta.timeAnalytic();
+  const T_c = tc.timeAnalytic();
+  // Reference parabola time via very-fine Simpson
+  const T_b_ref = (function(){
+    const N = 40000;
+    const f = (u)=>2*Math.sqrt(4*X*X*u**4 + H0*H0);
+    let sum = f(0) + f(1);
+    for(let i=1;i<N;i++){ sum += (i%2===1?4:2)*f(i/N); }
+    return (sum*(1/N)/3)/Math.sqrt(2*g*H0);
+  })();
+
+  // compute T with different quadrature resolutions → real coarse/fine error
+  function computeTimes(N){
+    // Straight: T = ∫_0^1 √(X²+H²) / √(2gHλ) dλ.
+    // Handle singularity analytically for first cell, then trapezoidal on [1/N, 1].
+    function straightT(N){
+      const first = 2*Math.sqrt(X*X+H0*H0)/Math.sqrt(2*g*H0) * Math.sqrt(1/N);
+      const f = (λ)=>Math.sqrt(X*X+H0*H0)/Math.sqrt(2*g*H0*λ);
+      const M = N-1;
+      const h = (1 - 1/N)/M;
+      let s = 0.5*(f(1/N) + f(1));
+      for(let i=1;i<M;i++){ s += f(1/N + i*h); }
+      s *= h;
+      return first + s;
+    }
+    // Parabola: Simpson with N subintervals on the finite integrand
+    function parabolaT(N){
+      const M = (N%2===0)? N : N-1;
+      const f = (u)=>2*Math.sqrt(4*X*X*u**4 + H0*H0)/Math.sqrt(2*g*H0);
+      let s = f(0) + f(1);
+      for(let i=1;i<M;i++){ s += (i%2===1?4:2)*f(i/M); }
+      return s * (1/M) / 3;
+    }
+    // Cycloid: ds/v via piecewise trapezoidal; first segment analytic (θ√(a/g))
+    function cycloidT(N){
+      let sum = 0;
+      let prev = [0,0];
+      for(let i=1;i<=N;i++){
+        const th = th1 * i/N;
+        const p = [a_rad*(th - Math.sin(th)), a_rad*(1 - Math.cos(th))];
+        if(i===1){
+          sum += th * Math.sqrt(a_rad/g);
+        } else {
+          const ds = Math.hypot(p[0]-prev[0], p[1]-prev[1]);
+          const v = Math.sqrt(2*g*p[1]);
+          sum += ds / v;
+        }
+        prev = p;
+      }
+      return sum;
+    }
+    return { a: straightT(N), b: parabolaT(N), c: cycloidT(N) };
+  }
+
+  let mode = 'fine';
+  const N_COARSE = 12;
+  const N_FINE = 500;
+
+  // precompute pts+cum for each track (arc-length progress)
+  function prepCurve(obj){
+    const P = obj.pts(600);
+    const cum = new Float64Array(P.length);
+    for(let i=1;i<P.length;i++){
+      cum[i] = cum[i-1] + Math.hypot(P[i][0]-P[i-1][0], P[i][1]-P[i-1][1]);
+    }
+    return {P, cum, total:cum[P.length-1]};
+  }
+  const curveA = prepCurve(ta);
+  const curveB = prepCurve(tb);
+  const curveC = prepCurve(tc);
+
+  function progressAt(P, cum, total, p){
+    // nearest index by sampling stride
+    let best=0, bestD=Infinity;
+    for(let j=0;j<P.length;j+=3){
+      const d = (P[j][0]-p[0])**2 + (P[j][1]-p[1])**2;
+      if(d<bestD){ bestD=d; best=j; }
+    }
+    return cum[best]/total;
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    const pad = {l:64, r:150, t:34, b:52};
+    const cw = W - pad.l - pad.r;
+    const ch = H - pad.t - pad.b;
+
+    const N = (mode==='fine') ? N_FINE : N_COARSE;
+    const computed = computeTimes(N);
+    const errA = Math.abs(computed.a - T_a)/T_a;
+    const errB = Math.abs(computed.b - T_b_ref)/T_b_ref;
+    const errC = Math.abs(computed.c - T_c)/T_c;
+
+    document.getElementById('s5-e-a').textContent = errA.toExponential(2);
+    document.getElementById('s5-e-b').textContent = errB.toExponential(2);
+    document.getElementById('s5-e-c').textContent = errC.toExponential(2);
+
+    const tMax = 1.15;
+    const yMax = 1.08;
+    const toX = (t)=>pad.l + (t/tMax)*cw;
+    const toY = (p)=>pad.t + ch - (p/yMax)*ch;
+
+    // grid
+    ctx.save();
+    ctx.strokeStyle='#DCD5C3'; ctx.lineWidth=1; ctx.setLineDash([2,4]);
+    for(let t=0.2;t<=1.0;t+=0.2){
+      const x=toX(t);
+      ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t+ch); ctx.stroke();
+    }
+    for(let p=0.25;p<=1;p+=0.25){
+      const y=toY(p);
+      ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l+cw, y); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.strokeStyle='#26343A'; ctx.lineWidth=1.2;
+    ctx.beginPath();
+    ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, pad.t+ch); ctx.lineTo(pad.l+cw, pad.t+ch);
+    ctx.stroke();
+    ctx.restore();
+
+    // axis labels
+    ctx.save();
+    ctx.fillStyle='#6B6A63';
+    ctx.font='10px "IBM Plex Mono", monospace';
+    ctx.textAlign='center';
+    for(let t=0;t<=1;t+=0.2){
+      ctx.fillText(t.toFixed(1), toX(t), pad.t+ch+16);
+    }
+    ctx.textAlign='right';
+    for(let p=0;p<=1;p+=0.25){
+      ctx.fillText(p.toFixed(2), pad.l-8, toY(p)+3);
+    }
+    ctx.textAlign='center';
+    ctx.fillStyle='#26343A';
+    ctx.font='10px "IBM Plex Mono", monospace';
+    ctx.fillText('TIME  (s)', pad.l+cw/2, H-8);
+    ctx.save();
+    ctx.translate(14, pad.t+ch/2);
+    ctx.rotate(-Math.PI/2);
+    ctx.textAlign='center';
+    ctx.fillText('FRACTION OF ARC  REACHED', 0, 0);
+    ctx.restore();
+    ctx.restore();
+
+    // curves
+    const curves = [
+      {kind:'a', obj:ta, T:T_a, color:'#B8754B', curve:curveA},
+      {kind:'b', obj:tb, T:T_b_ref, color:'#5F8292', curve:curveB},
+      {kind:'c', obj:tc, T:T_c, color:'#387E70', curve:curveC},
+    ];
+    curves.forEach((cv,idx)=>{
+      const Ns = 220;
+      ctx.strokeStyle = cv.color;
+      ctx.lineWidth = 1.8;
+      ctx.lineJoin='round';
+      ctx.beginPath();
+      for(let i=0;i<=Ns;i++){
+        const t = cv.T * i/Ns;
+        const p = cv.obj.posAtTime(t);
+        const prog = progressAt(cv.curve.P, cv.curve.cum, cv.curve.total, p);
+        const x = toX(t), y = toY(prog);
+        if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+      // endpoint marker
+      const x = toX(cv.T), y = toY(1);
+      ctx.fillStyle = cv.color;
+      ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fill();
+      // label — stagger vertically by index to avoid overlap
+      const dyLabel = (idx - 1) * -22; // cycloid (idx=2) up, straight (idx=0) down
+      ctx.font='600 11px "IBM Plex Mono", monospace';
+      ctx.textAlign='left';
+      ctx.fillStyle = cv.color;
+      ctx.fillText(BENCH.TRACKS[cv.kind].name, x+9, y-6+dyLabel);
+      ctx.fillStyle = '#26343A';
+      ctx.font='10px "IBM Plex Mono", monospace';
+      ctx.fillText(cv.T.toFixed(3)+' s', x+9, y+6+dyLabel);
+      // leader tick from point to label
+      if(dyLabel !== 0){
+        ctx.strokeStyle = cv.color;
+        ctx.setLineDash([2,2]);
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(x+4, y);
+        ctx.lineTo(x+8, y+dyLabel);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    });
+
+    // mode badge
+    ctx.save();
+    ctx.fillStyle = mode==='fine' ? '#387E70' : '#B8754B';
+    ctx.font='600 11px "IBM Plex Mono", monospace';
+    ctx.textAlign='left';
+    ctx.fillText((mode==='fine'?'FINE · N = 500':'COARSE · N = 12'), pad.l+6, pad.t-12);
+    ctx.restore();
+  }
+
+  draw();
+
+  const seg = document.getElementById('s5-seg');
+  if(!seg._wired){
+    seg._wired = true;
+    seg.querySelectorAll('button').forEach(btn=>{
+      btn.addEventListener('click',(e)=>{
+        e.stopPropagation();
+        seg.querySelectorAll('button').forEach(b=>b.classList.remove('on'));
+        btn.classList.add('on');
+        mode = btn.dataset.v;
+        draw();
+      });
+    });
+  }
+};
+
+/* ============================================================
+   SLIDE 6: Drop First, Arrive First  (replay + delta)
+   ============================================================ */
+window.slideInits[6] = function(){
+  const canvas = document.getElementById('s6-canvas');
+  const W = Math.round(1280*0.56);
+  const H = Math.round(720*0.60);
+  const ctx = fitCanvas(canvas, W, H);
+
+  const X=2, H0=1;
+  const scene = buildDefaultTracks(X, H0, 240);
+  const T_a = scene.a.T;
+  const T_b = scene.b.T;
+  const T_c = scene.c.T;
+  const L_a = scene.a.track.length();
+  const L_b = scene.b.track.length();
+  const L_c = scene.c.track.length();
+
+  let beads = null;
+  let running = false;
+  let startTime = 0;
+  let slowmo = 0.5;
+  let showDelta = false;
+  let finishTimes = null;
+  let winnerFlash = null;
+
+  function updateReadouts(){
+    document.getElementById('s6-t-a').textContent = T_a.toFixed(3)+' s';
+    document.getElementById('s6-t-b').textContent = T_b.toFixed(3)+' s';
+    document.getElementById('s6-t-c').textContent = T_c.toFixed(3)+' s';
+    const dt = T_a - T_c;
+    document.getElementById('s6-delta').textContent = '−'+dt.toFixed(3)+' s';
+    const extraArc = L_c - L_a;
+    document.getElementById('s6-arc').textContent = '+'+extraArc.toFixed(3)+' m';
+  }
+  updateReadouts();
+
+  function drawFrame(){
+    BENCH.drawScene(ctx, W, H, {
+      tracks: [
+        {kind:'a', X, H:H0, points:scene.a.points},
+        {kind:'b', X, H:H0, points:scene.b.points},
+        {kind:'c', X, H:H0, points:scene.c.points},
+      ],
+      beads: beads || [],
+      B:[X,H0],
+      showLabels:true,
+    });
+    // if showDelta: annotate delta time & extra arc with subtle callout near B
+    if(showDelta){
+      // get B screen coords using same mapping (recompute)
+      let minX=0, maxX=X, minY=0, maxY=H0;
+      [scene.a,scene.b,scene.c].forEach(tr=>{
+        tr.points.forEach(p=>{
+          if(p[0]<minX)minX=p[0]; if(p[0]>maxX)maxX=p[0];
+          if(p[1]<minY)minY=p[1]; if(p[1]>maxY)maxY=p[1];
+        });
+      });
+      const pad={l:56,r:56,t:36,b:56};
+      const dx=(maxX-minX)*0.05, dy=(maxY-minY)*0.08;
+      minX-=dx; maxX+=dx; minY-=dy; maxY+=dy;
+      const s = Math.min((W-pad.l-pad.r)/(maxX-minX), (H-pad.t-pad.b)/(maxY-minY));
+      const ox = pad.l + ((W-pad.l-pad.r)-(maxX-minX)*s)/2;
+      const oy = pad.t + ((H-pad.t-pad.b)-(maxY-minY)*s)/2;
+      const bx = ox + X*s, by = oy + H0*s;
+      // callout box
+      ctx.save();
+      const bw = 190, bh = 62;
+      const bxx = bx - bw - 18, byy = by - bh - 12;
+      ctx.fillStyle='rgba(245,242,234,.94)';
+      ctx.strokeStyle='#387E70';
+      ctx.fillRect(bxx, byy, bw, bh);
+      ctx.strokeRect(bxx+0.5, byy+0.5, bw-1, bh-1);
+      ctx.fillStyle='#387E70';
+      ctx.font='600 10px "IBM Plex Mono", monospace';
+      ctx.textAlign='left';
+      ctx.fillText('CYCLOID  VS  STRAIGHT', bxx+12, byy+16);
+      ctx.fillStyle='#26343A';
+      ctx.font='11px "IBM Plex Mono", monospace';
+      ctx.fillText('Δt  =  −'+(T_a-T_c).toFixed(3)+' s', bxx+12, byy+34);
+      ctx.fillText('ΔL  =  +'+(L_c-L_a).toFixed(3)+' m', bxx+12, byy+50);
+      // leader line
+      ctx.strokeStyle='#387E70';
+      ctx.setLineDash([2,3]);
+      ctx.beginPath(); ctx.moveTo(bxx+bw, byy+bh); ctx.lineTo(bx-4, by-4); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+    // winner ring
+    if(winnerFlash){
+      const t = (performance.now() - winnerFlash.t0)/700;
+      if(t<1){
+        const meta = BENCH.TRACKS[winnerFlash.kind];
+        let minX=0, maxX=X, minY=0, maxY=H0;
+        [scene.a,scene.b,scene.c].forEach(tr=>{
+          tr.points.forEach(p=>{
+            if(p[0]<minX)minX=p[0]; if(p[0]>maxX)maxX=p[0];
+            if(p[1]<minY)minY=p[1]; if(p[1]>maxY)maxY=p[1];
+          });
+        });
+        const pad={l:56,r:56,t:36,b:56};
+        const dx2=(maxX-minX)*0.05, dy2=(maxY-minY)*0.08;
+        minX-=dx2; maxX+=dx2; minY-=dy2; maxY+=dy2;
+        const s = Math.min((W-pad.l-pad.r)/(maxX-minX), (H-pad.t-pad.b)/(maxY-minY));
+        const ox = pad.l + ((W-pad.l-pad.r)-(maxX-minX)*s)/2;
+        const oy = pad.t + ((H-pad.t-pad.b)-(maxY-minY)*s)/2;
+        const bxs = ox + X*s, bys = oy + H0*s;
+        ctx.save();
+        ctx.strokeStyle = meta.color;
+        ctx.globalAlpha = 1-t;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(bxs, bys, 6+30*t, 0, Math.PI*2); ctx.stroke();
+        ctx.restore();
+      } else {
+        winnerFlash = null;
+      }
+    }
+    // slow-mo chip
+    ctx.save();
+    ctx.fillStyle='rgba(38,52,58,.75)';
+    ctx.font='11px "IBM Plex Mono", monospace';
+    ctx.textAlign='right';
+    ctx.fillText('0.5× slow-mo', W-14, 20);
+    ctx.restore();
+  }
+
+  drawFrame();
+
+  function launch(){
+    beads = [
+      {kind:'a', x:0, y:0, visible:true, r:6, trail:[]},
+      {kind:'b', x:0, y:0, visible:true, r:6, trail:[]},
+      {kind:'c', x:0, y:0, visible:true, r:6, trail:[]},
+    ];
+    finishTimes = {a:null,b:null,c:null};
+    running = true;
+    startTime = performance.now();
+    winnerFlash = null;
+    requestAnimationFrame(s6loop);
+  }
+
+  function s6loop(now){
+    if(!running) return;
+    const elapsed = (now-startTime)/1000 * slowmo;
+    ['a','b','c'].forEach(k=>{
+      const T = scene[k].T;
+      const bd = beads.find(b=>b.kind===k);
+      if(elapsed >= T){
+        bd.x = X; bd.y = H0;
+        if(finishTimes[k]===null){
+          finishTimes[k] = T;
+          if(!winnersSet){
+            winnersSet = true;
+            winnerFlash = {kind:k, t0: performance.now()};
+          }
+        }
+      } else {
+        const p = scene[k].track.posAtTime(elapsed);
+        bd.x = p[0]; bd.y = p[1];
+        bd.trail.push([p[0],p[1]]);
+        if(bd.trail.length>32) bd.trail.shift();
+      }
+    });
+    drawFrame();
+    if(finishTimes.a && finishTimes.b && finishTimes.c && !winnerFlash){
+      running = false;
+      return;
+    }
+    requestAnimationFrame(s6loop);
+  }
+  var winnersSet = false;
+
+  // wire buttons
+  const rematch = document.getElementById('s6-rematch');
+  const deltaBtn = document.getElementById('s6-delta-btn');
+  if(!rematch._wired){
+    rematch._wired = true;
+    rematch.addEventListener('click',(e)=>{
+      e.stopPropagation();
+      winnersSet = false;
+      launch();
+    });
+    deltaBtn.addEventListener('click',(e)=>{
+      e.stopPropagation();
+      showDelta = !showDelta;
+      deltaBtn.classList.toggle('primary', showDelta);
+      drawFrame();
+    });
+  }
+
+  // demo: launch race then show delta
+  setTimeout(()=>{
+    winnersSet = false;
+    launch();
+  }, 400);
+  setTimeout(()=>{
+    showDelta = true;
+    drawFrame();
+  }, 2400);
+};
+
+window.addEventListener('load', ()=>{
+  window.addEventListener('error', (e)=>{
+    console.error('PAGEERROR:', e.message, e.error && e.error.stack);
+  });
+  window.focus();
+  // url param
+  const q = new URLSearchParams(location.search).get('slide');
+  const start = q ? Math.max(0, Math.min(TOTAL-1, parseInt(q,10)-1)) : 0;
+  // fit
+  function fitDeck(){
+    const sc = Math.min(window.innerWidth/1280, window.innerHeight/720);
+    document.getElementById('deck').style.transform = 'scale('+sc+')';
+  }
+  fitDeck();
+  window.addEventListener('resize', fitDeck);
+  // init first
+  goto(start);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="../../preview-runtime.js?v=e2d35401ec41"></script>
+<meta charset="utf-8"/>
+<title>The Red Archive — How Mars Transformed</title>
+
+
+
+<script>window.slideInits = window.slideInits || {};</script>
+<script src="../../vendor/three-r128.min.js"></script>
+<style>
+:root{
+  --bg:#08070C;
+  --ink:#F3EEE8;
+  --muted:#9E9690;
+  --rust:#E06B3E;
+  --gold:#FFB76B;
+  --basalt:#3E1A12;
+  --cyan:#4BC4F0;
+  --ion:#6CE6FF;
+  --ocean:#2889C8;
+  --font-display:'Cinzel', 'Cormorant Garamond', serif;
+  --font-italic:'Cormorant Garamond', serif;
+  --font-body:'Manrope', system-ui, sans-serif;
+  --font-mono:'JetBrains Mono', ui-monospace, monospace;
+  --safe-x:5%;
+  --safe-y:8%;
+  --gap-s:12px;
+  --gap-m:24px;
+  --gap-l:48px;
+  --fs-min:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--ink);font-family:var(--font-body);overflow:hidden}
+body{font-feature-settings:"ss01","cv11"}
+#bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 71% 50%, #12080a 0%, #060509 60%, #050408 100%)}
+#bg-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+.deck{position:relative;width:1280px;height:720px;overflow:hidden;transform-origin:center center;background:transparent}
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .7s ease, visibility 0s linear .7s}
+.slide.active{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .7s ease, visibility 0s linear 0s}
+/* scrim helper */
+.scrim{position:absolute;pointer-events:none;z-index:2}
+/* content column */
+.col{position:absolute;z-index:5}
+/* HUD */
+.hud{position:absolute;left:0;right:0;bottom:0;height:38px;z-index:50;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-family:var(--font-mono);font-size:12px;color:var(--muted);letter-spacing:.15em;pointer-events:none}
+.hud .brand{opacity:.75}
+.hud .pager{display:flex;align-items:center;gap:14px;pointer-events:auto}
+.hud .pager .dot{width:6px;height:6px;border-radius:50%;background:var(--muted);opacity:.4;cursor:pointer;transition:.3s}
+.hud .pager .dot.active{background:var(--gold);opacity:1;box-shadow:0 0 10px var(--gold)}
+.hud .num{color:var(--ink);font-weight:500}
+.hud .num .total{color:var(--muted);font-weight:400}
+.progress{position:absolute;left:0;right:0;bottom:38px;height:1px;background:rgba(158,150,144,.14);z-index:50}
+.progress > i{display:block;height:100%;background:linear-gradient(90deg, var(--rust), var(--gold));transition:width .6s cubic-bezier(.2,.7,.2,1)}
+/* reveal utility */
+.slide .rev{opacity:0;transform:translateY(14px)}
+.slide.active .rev{animation:revIn .9s cubic-bezier(.2,.7,.2,1) both}
+.slide.active .rev.d1{animation-delay:.15s}
+.slide.active .rev.d2{animation-delay:.30s}
+.slide.active .rev.d3{animation-delay:.45s}
+.slide.active .rev.d4{animation-delay:.60s}
+.slide.active .rev.d5{animation-delay:.75s}
+@keyframes revIn{to{opacity:1;transform:translateY(0)}}
+/* typographic primitives */
+.eyebrow{font-family:var(--font-mono);font-size:12px;letter-spacing:.32em;color:var(--gold);text-transform:uppercase;font-weight:500}
+.rule{width:56px;height:1px;background:linear-gradient(90deg, var(--gold), transparent);margin:14px 0 20px}
+h1.hero{font-family:var(--font-display);font-weight:600;font-size:58px;line-height:1.02;letter-spacing:.01em;color:var(--ink)}
+h1.hero em{font-family:var(--font-italic);font-style:italic;font-weight:500;color:var(--gold);letter-spacing:.005em}
+h2.title{font-family:var(--font-display);font-weight:600;font-size:34px;line-height:1.08;letter-spacing:.005em;color:var(--ink)}
+.subtitle{font-family:var(--font-italic);font-style:italic;font-weight:400;font-size:22px;line-height:1.45;color:var(--ink);opacity:.9}
+.body{font-family:var(--font-body);font-weight:400;font-size:20px;line-height:1.55;color:var(--ink);opacity:.85}
+.caption{font-family:var(--font-mono);font-size:14px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase}
+.metric-num{font-family:var(--font-mono);font-weight:600;color:var(--gold)}
+/* buttons / controls */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border:1px solid rgba(243,238,232,.22);background:rgba(62,26,18,.35);color:var(--ink);font-family:var(--font-mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;cursor:pointer;transition:.3s;border-radius:2px;user-select:none}
+.btn .ind{width:6px;height:6px;border-radius:50%;background:var(--gold);box-shadow:0 0 8px var(--gold);animation:pulseDot 1.6s ease-in-out infinite}
+.btn.on .ind{background:var(--muted);box-shadow:none;animation:none}
+@keyframes pulseDot{0%,100%{opacity:.5}50%{opacity:1}}
+.btn:hover{border-color:var(--gold);color:var(--gold);background:rgba(255,183,107,.08)}
+.btn.on{border-color:var(--gold);color:var(--bg);background:var(--gold)}
+.seg{display:inline-flex;border:1px solid rgba(243,238,232,.22);border-radius:2px;overflow:hidden}
+.seg .btn{border:none;border-right:1px solid rgba(243,238,232,.14);background:transparent;color:var(--ink)}
+.seg .btn:last-child{border-right:none}
+.seg .btn.on{background:var(--gold);color:var(--bg)}
+.era-btn.on{background:linear-gradient(90deg, rgba(255,183,107,.15), rgba(75,196,240,.15));border-color:var(--gold);color:var(--ink)}
+.era-btn.on span:last-child{color:var(--gold) !important}
+.slider-wrap{width:100%;max-width:280px}
+.slider-wrap input[type=range]{-webkit-appearance:none;width:100%;height:2px;background:linear-gradient(90deg, var(--rust), var(--gold));border-radius:2px;outline:none;cursor:pointer}
+.slider-wrap input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--gold);box-shadow:0 0 12px var(--gold);cursor:pointer;border:2px solid var(--bg)}
+.slider-wrap input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--gold);box-shadow:0 0 12px var(--gold);cursor:pointer;border:2px solid var(--bg)}
+</style>
+</head>
+<body>
+<div id="bg-layer"><canvas id="bg-canvas"></canvas></div>
+<div class="stage">
+  <div class="deck" id="deck">
+
+    <section class="slide active" data-slide="1">
+      <!-- SLIDE 01: Cover — World of Rust and Stardust -->
+      <div class="scrim" style="left:0;top:0;width:44%;height:100%;background:linear-gradient(90deg, rgba(8,7,12,0.96) 0%, rgba(8,7,12,0.94) 40%, rgba(8,7,12,0.60) 68%, rgba(8,7,12,0.0) 100%);"></div>
+      <div class="col" style="left:5%;top:20%;width:31%">
+        <div class="eyebrow rev d1">Planetary Science · A Live Archive</div>
+        <div class="rule rev d1"></div>
+        <h1 class="hero rev d2" style="font-size:60px">The Red<br/><em>Archive</em></h1>
+        <p class="subtitle rev d3" style="margin-top:22px;max-width:390px;font-size:21px">Four billion years ago, liquid oceans reflected a blue Martian sky. Today only rust and stardust remain.</p>
+        <div class="rev d4" style="margin-top:34px;display:flex;flex-direction:column;gap:10px;max-width:400px">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid rgba(158,150,144,.25);padding-top:10px">
+            <span class="caption" style="font-size:11px">Diameter</span>
+            <span class="metric-num" style="font-size:18px">6,779 km</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid rgba(158,150,144,.25);padding-top:10px">
+            <span class="caption" style="font-size:11px">Surface Pressure</span>
+            <span class="metric-num" style="font-size:18px">0.6 % Earth</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid rgba(158,150,144,.25);padding-top:10px;border-bottom:1px solid rgba(158,150,144,.25);padding-bottom:10px">
+            <span class="caption" style="font-size:11px">Olympus Mons</span>
+            <span class="metric-num" style="font-size:18px">21.9 km</span>
+          </div>
+        </div>
+        <button class="btn rev d5" id="s1-pause" data-nointer style="margin-top:26px"><span class="ind"></span>Observe · Live</button>
+      </div>
+    </section>
+
+    <section class="slide" data-slide="2">
+      <!-- SLIDE 02: Extreme Topography of the Solar System -->
+      <div class="scrim" style="left:0;top:0;width:38%;height:100%;background:linear-gradient(90deg, rgba(8,7,12,0.96) 0%, rgba(8,7,12,0.92) 55%, rgba(8,7,12,0.0) 100%);"></div>
+      <div class="col" style="left:5%;top:10%;width:29%">
+        <div class="eyebrow rev d1">Chapter I · Topography</div>
+        <div class="rule rev d1"></div>
+        <h2 class="title rev d2" style="font-size:36px">Extreme Topography of the <em style="font-family:var(--font-italic);font-style:italic;color:var(--gold);font-weight:500">Solar System</em></h2>
+        <p class="body rev d3" style="margin-top:22px;font-size:19px;max-width:340px">Mars hosts the tallest volcano and the longest canyon known in the solar system — a planet sculpted by an ancient, vigorous interior.</p>
+        <div class="rev d4" style="margin-top:32px;display:flex;gap:10px">
+          <div class="seg" data-nointer>
+            <button class="btn on" id="s2-vol">Volcano Height</button>
+            <button class="btn" id="s2-can">Canyon Span</button>
+          </div>
+        </div>
+        <div class="rev d5" style="margin-top:28px;font-family:var(--font-mono);font-size:11px;letter-spacing:.2em;color:var(--muted);text-transform:uppercase;max-width:340px;line-height:1.6">
+          Live readout · to-scale comparison with Earth's Mt. Everest
+        </div>
+      </div>
+      <!-- Right side: to-scale profile SVG -->
+      <div class="col" style="left:40%;top:12%;width:56%;height:76%" id="s2-stage">
+        <svg id="s2-svg" viewBox="0 0 700 520" width="100%" height="100%" style="overflow:visible">
+          <defs>
+            <linearGradient id="rustGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#E06E42"/>
+              <stop offset="0.5" stop-color="#8A3A22"/>
+              <stop offset="1" stop-color="#3E1A12"/>
+            </linearGradient>
+            <linearGradient id="basaltGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#6E2E1E"/>
+              <stop offset="1" stop-color="#1E0D09"/>
+            </linearGradient>
+            <linearGradient id="cyanAccent" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#6CE6FF" stop-opacity=".9"/>
+              <stop offset="1" stop-color="#4BC4F0" stop-opacity=".2"/>
+            </linearGradient>
+            <filter id="glowS2"><feGaussianBlur stdDeviation="2.4"/></filter>
+          </defs>
+          <!-- baseline -->
+          <line x1="20" y1="450" x2="680" y2="450" stroke="#9E9690" stroke-width="1" stroke-opacity=".4"/>
+          <!-- scale ticks -->
+          <g id="s2-ticks" font-family="JetBrains Mono" font-size="10" fill="#9E9690" letter-spacing=".1em"></g>
+          <!-- Olympus Mons (drawn to scale, ~21.9 km) -->
+          <path id="s2-olympus" d="M 90 450 Q 130 448 160 440 Q 190 420 210 350 Q 225 250 240 130 Q 250 60 260 45 Q 270 60 280 130 Q 295 250 310 350 Q 330 420 360 440 Q 390 448 430 450 Z" fill="url(#rustGrad)" opacity="0"/>
+          <!-- Mt Everest (8.85 km, tiny by comparison) -->
+          <path id="s2-everest" d="M 470 450 L 500 400 L 520 370 L 535 340 L 550 370 L 570 400 L 600 450 Z" fill="url(#basaltGrad)" opacity="0"/>
+          <!-- Valles Marineris canyon (drawn as long narrow trench, span emphasis) -->
+          <g id="s2-canyon" opacity="0">
+            <path d="M 40 300 L 660 300 L 660 340 Q 600 355 550 350 Q 500 348 460 355 Q 400 358 350 350 Q 280 348 220 355 Q 150 358 90 350 Q 60 348 40 340 Z" fill="url(#rustGrad)" opacity=".85"/>
+            <path d="M 40 300 L 660 300" stroke="#FFB76B" stroke-width="1" stroke-opacity=".6"/>
+            <path d="M 40 340 L 660 340" stroke="#6CE6FF" stroke-width="1" stroke-opacity=".4" stroke-dasharray="4 4"/>
+          </g>
+          <!-- Labels -->
+          <g id="s2-labels" font-family="Manrope" fill="#F3EEE8">
+            <!-- Olympus labels -->
+            <g id="s2-lbl-oly" opacity="0">
+              <line x1="260" y1="45" x2="260" y2="15" stroke="#FFB76B" stroke-width="1"/>
+              <text x="270" y="20" font-size="12" font-weight="600" fill="#FFB76B" letter-spacing=".1em">OLYMPUS MONS</text>
+              <text x="270" y="35" font-size="20" font-weight="700" fill="#F3EEE8" font-family="JetBrains Mono"><tspan id="s2-num-oly">21.9</tspan> km</text>
+            </g>
+            <!-- Everest labels -->
+            <g id="s2-lbl-ev" opacity="0">
+              <line x1="535" y1="340" x2="535" y2="310" stroke="#9E9690" stroke-width="1"/>
+              <text x="545" y="315" font-size="11" fill="#9E9690" letter-spacing=".12em">MT. EVEREST (EARTH)</text>
+              <text x="545" y="330" font-size="16" font-weight="700" fill="#F3EEE8" font-family="JetBrains Mono"><tspan id="s2-num-ev">8.85</tspan> km</text>
+            </g>
+            <!-- Canyon labels -->
+            <g id="s2-lbl-can" opacity="0">
+              <text x="40" y="290" font-size="12" font-weight="600" fill="#6CE6FF" letter-spacing=".12em">VALLES MARINERIS</text>
+              <text x="40" y="380" font-size="22" font-weight="700" fill="#F3EEE8" font-family="JetBrains Mono"><tspan id="s2-num-can">4,000</tspan> km span</text>
+              <text x="40" y="398" font-size="11" fill="#9E9690" letter-spacing=".1em">≈ length of the continental U.S.</text>
+            </g>
+          </g>
+          <!-- axis title -->
+          <text id="s2-axis" x="20" y="500" font-family="JetBrains Mono" font-size="10" fill="#9E9690" letter-spacing=".2em">ALTITUDE · KILOMETRES · TO SCALE</text>
+        </svg>
+      </div>
+    </section>
+
+    <section class="slide" data-slide="3">
+      <!-- SLIDE 03: Interactive 4-Billion-Year Climate Replay -->
+      <div class="scrim" style="left:0;top:0;width:40%;height:100%;background:linear-gradient(90deg, rgba(8,7,12,0.96) 0%, rgba(8,7,12,0.94) 55%, rgba(8,7,12,0.0) 100%);"></div>
+      <div class="col" style="left:5%;top:8%;width:32%;height:88%;display:flex;flex-direction:column">
+        <div class="eyebrow rev d1">Chapter II · Climate Replay</div>
+        <div class="rule rev d1"></div>
+        <h2 class="title rev d2" style="font-size:32px">Four Billion Years of Martian <em style="font-family:var(--font-italic);font-style:italic;color:var(--gold);font-weight:500">Weather</em></h2>
+        <p class="body rev d3" style="margin-top:16px;font-size:17px;max-width:360px;line-height:1.5">Watch the northern basin flood with reflective blue ocean as pressure climbs above 1 bar — then recede into today's frozen desert.</p>
+
+        <div class="rev d4" style="margin-top:22px;display:flex;flex-direction:column;gap:8px" data-nointer>
+          <button class="btn era-btn" data-era="noachian" style="width:100%;justify-content:space-between;padding:11px 14px">
+            <span>Noachian · 4.0 Ga</span>
+            <span style="color:var(--cyan);font-weight:600">Blue Ocean</span>
+          </button>
+          <button class="btn era-btn" data-era="hesperian" style="width:100%;justify-content:space-between;padding:11px 14px">
+            <span>Hesperian · 3.5 Ga</span>
+            <span style="color:var(--rust);font-weight:600">Volcanic</span>
+          </button>
+          <button class="btn era-btn on" data-era="amazonian" style="width:100%;justify-content:space-between;padding:11px 14px">
+            <span>Amazonian · Today</span>
+            <span style="color:var(--gold);font-weight:600">Desert</span>
+          </button>
+        </div>
+
+        <!-- Timeline slider -->
+        <div class="rev d5" style="margin-top:26px" data-nointer>
+          <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:10px;letter-spacing:.18em;color:var(--muted);margin-bottom:8px;text-transform:uppercase">
+            <span>4.0 Ga</span><span>2.0 Ga</span><span>Today</span>
+          </div>
+          <div class="slider-wrap" style="max-width:100%">
+            <input type="range" id="s3-timeline" min="0" max="100" value="100" step="1"/>
+          </div>
+        </div>
+
+        <!-- Gauges -->
+        <div class="rev d5" style="margin-top:auto;padding-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:14px">
+          <div style="border:1px solid rgba(158,150,144,.22);padding:12px;border-radius:2px;background:rgba(62,26,18,.25)">
+            <div class="caption" style="font-size:10px;margin-bottom:6px">Surface Pressure</div>
+            <div style="display:flex;align-items:baseline;gap:6px">
+              <span id="s3-pressure" class="metric-num" style="font-size:26px;color:var(--rust)">6</span>
+              <span class="caption" style="font-size:11px">mbar</span>
+            </div>
+            <div style="height:3px;background:rgba(158,150,144,.15);margin-top:8px;border-radius:2px;overflow:hidden">
+              <div id="s3-pressure-bar" style="height:100%;width:2%;background:linear-gradient(90deg,var(--rust),var(--cyan));transition:width .8s ease"></div>
+            </div>
+          </div>
+          <div style="border:1px solid rgba(158,150,144,.22);padding:12px;border-radius:2px;background:rgba(62,26,18,.25)">
+            <div class="caption" style="font-size:10px;margin-bottom:6px">Ocean Coverage</div>
+            <div style="display:flex;align-items:baseline;gap:6px">
+              <span id="s3-water" class="metric-num" style="font-size:26px;color:var(--cyan)">0</span>
+              <span class="caption" style="font-size:11px">% North</span>
+            </div>
+            <div style="height:3px;background:rgba(158,150,144,.15);margin-top:8px;border-radius:2px;overflow:hidden">
+              <div id="s3-water-bar" style="height:100%;width:0%;background:linear-gradient(90deg,var(--cyan),var(--ion));transition:width .8s ease"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-slide="4">
+      <!-- SLIDE 04: Price of a Lost Magnetic Shield -->
+      <div class="scrim" style="left:0;top:0;width:34%;height:100%;background:linear-gradient(90deg, rgba(8,7,12,0.96) 0%, rgba(8,7,12,0.94) 55%, rgba(8,7,12,0.0) 100%);"></div>
+      <div class="col" style="left:5%;top:10%;width:29%">
+        <div class="eyebrow rev d1">Chapter III · Atmospheric Loss</div>
+        <div class="rule rev d1"></div>
+        <h2 class="title rev d2" style="font-size:32px">The Price of a Lost <em style="font-family:var(--font-italic);font-style:italic;color:var(--ion);font-weight:500">Magnetic Shield</em></h2>
+        <p class="body rev d3" style="margin-top:18px;font-size:18px;max-width:340px;line-height:1.5">Around 4 Ga, Mars' dynamo switched off. Unguarded by a magnetosphere, the solar wind has been stripping the atmosphere ever since — MAVEN measures a loss of <span style="color:var(--ion);font-weight:600">~100 g/m²/yr</span>.</p>
+
+        <div class="rev d4" style="margin-top:30px" data-nointer>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">
+            <span class="caption" style="font-size:11px">Solar Wind Strength</span>
+            <span id="s4-sw-val" class="metric-num" style="font-size:14px;color:var(--ion)">70%</span>
+          </div>
+          <div class="slider-wrap" style="max-width:100%">
+            <input type="range" id="s4-sw" min="10" max="100" value="70" step="1"/>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:10px;letter-spacing:.18em;color:var(--muted);margin-top:6px;text-transform:uppercase">
+            <span>Calm</span><span>Storm</span>
+          </div>
+        </div>
+
+        <div class="rev d5" style="margin-top:34px;border-top:1px solid rgba(158,150,144,.22);padding-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:340px">
+          <div>
+            <div class="caption" style="font-size:10px;margin-bottom:4px">O + H Ion Tail</div>
+            <div style="font-family:var(--font-mono);font-size:22px;color:var(--ion);font-weight:600"><span id="s4-tail">Extending</span></div>
+          </div>
+          <div>
+            <div class="caption" style="font-size:10px;margin-bottom:4px">Observatory</div>
+            <div style="font-family:var(--font-mono);font-size:16px;color:var(--ink);font-weight:500">MAVEN · NASA</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right side annotation -->
+      <div class="col rev d5" style="right:5%;top:14%;width:26%;text-align:right">
+        <div class="caption" style="font-size:11px;color:var(--ion);margin-bottom:8px">← Solar wind impact</div>
+        <div style="font-family:var(--font-italic);font-style:italic;font-size:20px;color:var(--ink);opacity:.9;line-height:1.4">Cometary ion tail streaming anti-sunward</div>
+        <div class="caption" style="font-size:11px;color:var(--muted);margin-top:8px">Observed 2014–2018</div>
+      </div>
+    </section>
+
+    <section class="slide" data-slide="5">
+      <!-- SLIDE 05: Jezero Ancient Delta -->
+      <!-- Right: feathered image -->
+      <div class="col" style="left:38%;top:0;width:62%;height:100%;pointer-events:none">
+        <img loading="lazy" decoding="async" src="assets/jezero_delta.webp" alt="" style="width:100%;height:100%;object-fit:cover;object-position:right center;
+          -webkit-mask-image:linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,1) 22%, rgba(0,0,0,1) 100%);
+          mask-image:linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,1) 22%, rgba(0,0,0,1) 100%);"/>
+      </div>
+      <!-- Left scrim -->
+      <div class="scrim" style="left:0;top:0;width:45%;height:100%;background:linear-gradient(90deg, rgba(8,7,12,0.96) 0%, rgba(8,7,12,0.94) 55%, rgba(8,7,12,0.0) 100%);"></div>
+
+      <div class="col" style="left:5%;top:9%;width:31%">
+        <div class="eyebrow rev d1">Chapter IV · Stratigraphic Record</div>
+        <div class="rule rev d1"></div>
+        <h2 class="title rev d2" style="font-size:32px">Jezero's Ancient <em style="font-family:var(--font-italic);font-style:italic;color:var(--gold);font-weight:500">Delta</em></h2>
+        <p class="body rev d3" style="margin-top:16px;font-size:17px;max-width:340px;line-height:1.5">A 49-km crater holding a frozen river mouth — layered mudstones, carbonates and olivine bearing the chemical fingerprints of ancient shallow water.</p>
+
+        <!-- Stratigraphic markers -->
+        <div class="rev d4" style="margin-top:26px;display:flex;flex-direction:column;gap:10px" data-nointer>
+          <div class="strat-pin" data-pin="1" style="display:flex;align-items:center;gap:14px;padding:10px 12px;border:1px solid rgba(158,150,144,.22);background:rgba(62,26,18,.3);border-radius:2px;cursor:default;transition:.3s">
+            <span style="width:10px;height:10px;border-radius:50%;background:var(--rust);box-shadow:0 0 10px var(--rust);flex-shrink:0"></span>
+            <div style="flex:1">
+              <div style="font-family:var(--font-mono);font-size:10px;letter-spacing:.2em;color:var(--muted);text-transform:uppercase">01 · Fluvial Mudstone</div>
+              <div style="font-family:var(--font-body);font-size:14px;color:var(--ink);margin-top:2px">Fine-grained lakebed deposits</div>
+            </div>
+          </div>
+          <div class="strat-pin" data-pin="2" style="display:flex;align-items:center;gap:14px;padding:10px 12px;border:1px solid rgba(158,150,144,.22);background:rgba(62,26,18,.3);border-radius:2px;cursor:default;transition:.3s">
+            <span style="width:10px;height:10px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px var(--gold);flex-shrink:0"></span>
+            <div style="flex:1">
+              <div style="font-family:var(--font-mono);font-size:10px;letter-spacing:.2em;color:var(--muted);text-transform:uppercase">02 · Carbonate Rim</div>
+              <div style="font-family:var(--font-body);font-size:14px;color:var(--ink);margin-top:2px">Alkaline-water mineral signatures</div>
+            </div>
+          </div>
+          <div class="strat-pin" data-pin="3" style="display:flex;align-items:center;gap:14px;padding:10px 12px;border:1px solid rgba(158,150,144,.22);background:rgba(62,26,18,.3);border-radius:2px;cursor:default;transition:.3s">
+            <span style="width:10px;height:10px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan);flex-shrink:0"></span>
+            <div style="flex:1">
+              <div style="font-family:var(--font-mono);font-size:10px;letter-spacing:.2em;color:var(--muted);text-transform:uppercase">03 · Perseverance Core</div>
+              <div style="font-family:var(--font-body);font-size:14px;color:var(--ink);margin-top:2px">Sealed samples for return to Earth</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rev d5" style="margin-top:24px;font-family:var(--font-mono);font-size:11px;letter-spacing:.2em;color:var(--muted);text-transform:uppercase;line-height:1.6">
+          Jezero Crater · 18.4°N 77.5°E<br/>
+          <span style="color:var(--gold)">Diameter 49 km · Age ≈ 3.5 Ga</span>
+        </div>
+      </div>
+
+      <!-- Right-side stratigraphic pins overlaid on image -->
+      <svg class="col" style="left:38%;top:0;width:62%;height:100%;pointer-events:none" viewBox="0 0 794 720" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <filter id="pinGlow"><feGaussianBlur stdDeviation="3"/></filter>
+        </defs>
+        <!-- Pin 1: Fluvial Mudstone -->
+        <g class="pin-marker" data-pin="1">
+          <circle cx="580" cy="440" r="16" fill="none" stroke="#E06B3E" stroke-width="1.5" opacity=".6"/>
+          <circle cx="580" cy="440" r="6" fill="#E06B3E"/>
+          <circle cx="580" cy="440" r="10" fill="#E06B3E" opacity=".4" filter="url(#pinGlow)"/>
+          <line x1="580" y1="440" x2="680" y2="380" stroke="#E06B3E" stroke-width="1" opacity=".6"/>
+          <text x="685" y="376" font-family="JetBrains Mono" font-size="10" fill="#F3EEE8" letter-spacing=".1em">01</text>
+        </g>
+        <!-- Pin 2: Carbonate Rim -->
+        <g class="pin-marker" data-pin="2">
+          <circle cx="440" cy="330" r="16" fill="none" stroke="#FFB76B" stroke-width="1.5" opacity=".6"/>
+          <circle cx="440" cy="330" r="6" fill="#FFB76B"/>
+          <circle cx="440" cy="330" r="10" fill="#FFB76B" opacity=".4" filter="url(#pinGlow)"/>
+          <line x1="440" y1="330" x2="560" y2="240" stroke="#FFB76B" stroke-width="1" opacity=".6"/>
+          <text x="565" y="236" font-family="JetBrains Mono" font-size="10" fill="#F3EEE8" letter-spacing=".1em">02</text>
+        </g>
+        <!-- Pin 3: Perseverance Core -->
+        <g class="pin-marker" data-pin="3">
+          <circle cx="680" cy="560" r="16" fill="none" stroke="#4BC4F0" stroke-width="1.5" opacity=".6"/>
+          <circle cx="680" cy="560" r="6" fill="#4BC4F0"/>
+          <circle cx="680" cy="560" r="10" fill="#4BC4F0" opacity=".4" filter="url(#pinGlow)"/>
+          <line x1="680" y1="560" x2="740" y2="620" stroke="#4BC4F0" stroke-width="1" opacity=".6"/>
+          <text x="745" y="625" font-family="JetBrains Mono" font-size="10" fill="#F3EEE8" letter-spacing=".1em">03</text>
+        </g>
+      </svg>
+    </section>
+
+    <section class="slide" data-slide="6">
+      <!-- SLIDE 06: From Orbiters to Sample Return -->
+      <div class="col" style="left:5%;top:11%;width:42%">
+        <div class="eyebrow rev d1">Coda · Understanding Fragility</div>
+        <div class="rule rev d1"></div>
+        <h2 class="title rev d2" style="font-size:38px;line-height:1.1">From Orbiters to <em style="font-family:var(--font-italic);font-style:italic;color:var(--gold);font-weight:500">Sample Return</em></h2>
+        <p class="rev d3" style="margin-top:22px;font-family:var(--font-italic);font-style:italic;font-size:24px;line-height:1.4;color:var(--ink);max-width:520px">Understanding how Mars lost its oceans teaches us the fragility of <span style="color:var(--cyan);font-weight:500">Earth</span>.</p>
+      </div>
+
+      <!-- Timeline area -->
+      <div class="col" style="left:5%;top:52%;width:90%;height:34%" id="s6-timeline-wrap">
+        <svg viewBox="0 0 1152 245" width="100%" height="100%" style="overflow:visible" id="s6-svg">
+          <defs>
+            <linearGradient id="tlGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#E06B3E" stop-opacity=".2"/>
+              <stop offset="0.15" stop-color="#E06B3E"/>
+              <stop offset="0.5" stop-color="#FFB76B"/>
+              <stop offset="0.85" stop-color="#6CE6FF"/>
+              <stop offset="1" stop-color="#6CE6FF" stop-opacity=".2"/>
+            </linearGradient>
+            <filter id="tlGlow"><feGaussianBlur stdDeviation="4"/></filter>
+          </defs>
+          <!-- axis line -->
+          <line x1="30" y1="130" x2="1122" y2="130" stroke="url(#tlGrad)" stroke-width="2" opacity=".9"/>
+          <!-- glow underneath -->
+          <line x1="30" y1="130" x2="1122" y2="130" stroke="url(#tlGrad)" stroke-width="6" opacity=".35" filter="url(#tlGlow)"/>
+          <!-- milestones -->
+          <g id="s6-milestones" font-family="Manrope" fill="#F3EEE8"></g>
+        </svg>
+      </div>
+
+      <!-- Bottom signature -->
+      <div class="col rev d5" style="left:5%;bottom:64px;width:60%;display:flex;justify-content:space-between;align-items:baseline;gap:24px;font-family:var(--font-mono);font-size:11px;letter-spacing:.22em;color:var(--muted);text-transform:uppercase">
+        <div>End of archive · <span style="color:var(--gold)">The Red Planet</span> · 4 Ga in six chapters</div>
+        <div style="color:var(--ion)">← → to navigate</div>
+      </div>
+    </section>
+
+    <div class="progress"><i id="prog"></i></div>
+    <div class="hud">
+      <div class="brand">THE RED ARCHIVE · IMAX PLANETARY LIVE</div>
+      <div class="pager" id="pager">
+        <span class="num"><span id="cur">01</span> <span class="total">/ 06</span></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ FIT DECK ============ */
+function fitDeck(){
+  const s = Math.min(window.innerWidth/1280, window.innerHeight/720);
+  document.getElementById('deck').style.transform = 'scale('+s+')';
+}
+window.addEventListener('resize', fitDeck);
+window.addEventListener('load', ()=>{ fitDeck(); window.focus(); });
+fitDeck();
+
+/* ============ NAV ============ */
+const slides = [...document.querySelectorAll('.slide')];
+const TOTAL = slides.length;
+let cur = 1;
+
+function goto(n, dir){
+  n = Math.max(1, Math.min(TOTAL, n));
+  if(n===cur) return;
+  const old = slides[cur-1], next = slides[n-1];
+  old.classList.remove('active');
+  next.classList.add('active');
+  cur = n;
+  document.getElementById('cur').textContent = String(n).padStart(2,'0');
+  document.getElementById('prog').style.width = (n/TOTAL*100)+'%';
+  // update pager dots
+  document.querySelectorAll('#pager .dot').forEach((d,i)=>d.classList.toggle('active', i===n-1));
+  // invoke slide init
+  if(window.slideInits[n]) {
+    try{ window.slideInits[n](); }catch(e){ console.error('slideInit',n,e); }
+  }
+  // dispatch
+  window.dispatchEvent(new CustomEvent('slidechange',{detail:{n,dir}}));
+}
+function next(){ goto(cur+1, 1); }
+function prev(){ goto(cur-1, -1); }
+
+window.addEventListener('keydown', e=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+  if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){ e.preventDefault(); next(); }
+  else if(e.key==='ArrowLeft'||e.key==='PageUp'){ e.preventDefault(); prev(); }
+});
+
+// Click-to-advance on empty background only
+document.getElementById('deck').addEventListener('click', e=>{
+  // if target is inside any interactive/control, ignore
+  if(e.target.closest('.btn, input, .seg, .no-adv, [data-nointer]')) return;
+  // advance on empty click
+  next();
+});
+
+// build pager dots
+(function buildPager(){
+  const pager = document.getElementById('pager');
+  const dotsWrap = document.createElement('span');
+  dotsWrap.style.display='inline-flex'; dotsWrap.style.gap='10px'; dotsWrap.style.marginRight='14px';
+  for(let i=1;i<=TOTAL;i++){
+    const d = document.createElement('span');
+    d.className = 'dot' + (i===1?' active':'');
+    d.addEventListener('click', (e)=>{ e.stopPropagation(); goto(i, i>cur?1:-1); });
+    dotsWrap.appendChild(d);
+  }
+  pager.insertBefore(dotsWrap, pager.firstChild);
+})();
+
+// Init progress
+document.getElementById('prog').style.width = (1/TOTAL*100)+'%';
+
+/* ============ URL ?slide=N ============ */
+let _urlSlidePending = null;
+(function(){
+  const p = new URLSearchParams(location.search).get('slide');
+  if(p){
+    const n = parseInt(p,10);
+    if(n>=1 && n<=TOTAL){
+      _urlSlidePending = n;
+    }
+  }
+})();
+function applyUrlSlide(){
+  if(_urlSlidePending==null) return;
+  const n = _urlSlidePending; _urlSlidePending = null;
+  slides.forEach(s=>s.classList.remove('active'));
+  slides[n-1].classList.add('active');
+  cur = n;
+  document.getElementById('cur').textContent = String(n).padStart(2,'0');
+  document.getElementById('prog').style.width = (n/TOTAL*100)+'%';
+  document.querySelectorAll('#pager .dot').forEach((d,i)=>d.classList.toggle('active', i===n-1));
+  if(window.slideInits[n]) { try{ window.slideInits[n](); }catch(e){ console.error(e); } }
+  Scene.setSlideTarget(n);
+  window.dispatchEvent(new CustomEvent('slidechange',{detail:{n,dir:0}}));
+}
+
+/* ============ GLOBAL THREE.JS SCENE (persistent) ============ */
+const Scene = (function(){
+  const canvas = document.getElementById('bg-canvas');
+  const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1.5));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(42, 1280/720, 0.1, 4000);
+  camera.position.set(0,0,420);
+  camera.lookAt(0,0,0);
+
+  function resize(){
+    const w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w/h;
+    camera.updateProjectionMatrix();
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  /* ---- Simplex-style noise GLSL (Ashima) ---- */
+  const noiseGLSL = `
+  vec3 mod289(vec3 x){return x - floor(x*(1.0/289.0))*289.0;}
+  vec4 mod289(vec4 x){return x - floor(x*(1.0/289.0))*289.0;}
+  vec4 permute(vec4 x){return mod289(((x*34.0)+1.0)*x);}
+  vec4 taylorInvSqrt(vec4 r){return 1.79284291400159 - 0.85373472095314 * r;}
+  float snoise(vec3 v){
+    const vec2 C = vec2(1.0/6.0, 1.0/3.0);
+    const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+    vec3 i  = floor(v + dot(v, C.yyy) );
+    vec3 x0 = v - i + dot(i, C.xxx) ;
+    vec3 g = step(x0.yzx, x0.xyz);
+    vec3 l = 1.0 - g;
+    vec3 i1 = min(g.xyz, l.zxy);
+    vec3 i2 = max(g.xyz, l.zxy);
+    vec3 x1 = x0 - i1 + C.xxx;
+    vec3 x2 = x0 - i2 + C.yyy;
+    vec3 x3 = x0 - D.yyy;
+    i = mod289(i);
+    vec4 p = permute( permute( permute(
+              i.z + vec4(0.0, i1.z, i2.z, 1.0 ))
+            + i.y + vec4(0.0, i1.y, i2.y, 1.0 ))
+            + i.x + vec4(0.0, i1.x, i2.x, 1.0 ));
+    float n_ = 0.142857142857;
+    vec3 ns = n_ * D.wyz - D.xzx;
+    vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+    vec4 x_ = floor(j * ns.z);
+    vec4 y_ = floor(j - 7.0 * x_);
+    vec4 x = x_ *ns.x + ns.yyyy;
+    vec4 y = y_ *ns.x + ns.yyyy;
+    vec4 h = 1.0 - abs(x) - abs(y);
+    vec4 b0 = vec4( x.xy, y.xy );
+    vec4 b1 = vec4( x.zw, y.zw );
+    vec4 s0 = floor(b0)*2.0 + 1.0;
+    vec4 s1 = floor(b1)*2.0 + 1.0;
+    vec4 sh = -step(h, vec4(0.0));
+    vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy ;
+    vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww ;
+    vec3 p0 = vec3(a0.xy,h.x);
+    vec3 p1 = vec3(a0.zw,h.y);
+    vec3 p2 = vec3(a1.xy,h.z);
+    vec3 p3 = vec3(a1.zw,h.w);
+    vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2,p2), dot(p3,p3)));
+    p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+    vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+    m = m * m;
+    return 42.0 * dot( m*m, vec4( dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3) ) );
+  }
+  float fbm(vec3 p){
+    float s = 0.0, a = 0.5, f = 1.0;
+    for(int i=0;i<5;i++){ s += a * snoise(p*f); f *= 2.0; a *= 0.5; }
+    return s;
+  }
+  float ridged(vec3 p){
+    float s = 0.0, a = 0.5, f = 1.0;
+    for(int i=0;i<4;i++){ s += a * (1.0 - abs(snoise(p*f))); f *= 2.0; a *= 0.5; }
+    return s;
+  }
+  `;
+
+  /* ---- Mars shader material ---- */
+  const marsUniforms = {
+    uTime:{value:0},
+    uOceanLevel:{value:0.0},      // 0 = Amazonian desert, 1 = Noachian ocean
+    uAtmoMix:{value:0.0},         // 0 = rusty amber, 1 = cerulean
+    uSolarWind:{value:0.0},       // 0..1 solar wind bombardment intensity (slide 4)
+    uSunDir:{value:new THREE.Vector3(1.0, 0.35, 0.6).normalize()},
+    uHighColor:{value:new THREE.Color(0xE06E42)},
+    uLowColor:{value:new THREE.Color(0x481D14)},
+    uOceanColor:{value:new THREE.Color(0x2889C8)},
+    uOceanSpec:{value:new THREE.Color(0x7CE6FF)},
+    uAtmoRust:{value:new THREE.Color(0xFFB76B)},
+    uAtmoBlue:{value:new THREE.Color(0x4BC4F0)},
+  };
+  const marsMat = new THREE.ShaderMaterial({
+    uniforms:marsUniforms,
+    vertexShader:`
+      varying vec3 vNormal;
+      varying vec3 vWorldPos;
+      varying vec3 vPos;
+      void main(){
+        vNormal = normalize(normalMatrix * normal);
+        vPos = position;
+        vec4 wp = modelMatrix * vec4(position,1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader:`
+      precision highp float;
+      varying vec3 vNormal;
+      varying vec3 vWorldPos;
+      varying vec3 vPos;
+      uniform float uTime;
+      uniform float uOceanLevel;
+      uniform float uAtmoMix;
+      uniform float uSolarWind;
+      uniform vec3 uSunDir;
+      uniform vec3 uHighColor;
+      uniform vec3 uLowColor;
+      uniform vec3 uOceanColor;
+      uniform vec3 uOceanSpec;
+      uniform vec3 uAtmoRust;
+      uniform vec3 uAtmoBlue;
+      ${noiseGLSL}
+      void main(){
+        vec3 p = normalize(vPos);
+        // 5-octave fbm + ridged for terrain
+        float n = fbm(p*2.4 + vec3(0.0, uTime*0.005, 0.0));
+        float r = ridged(p*3.5);
+        float elev = n*0.6 + r*0.4;   // -1..1 roughly
+        // Valles Marineris canyon scar: elongated dark band near equator
+        float canyon = smoothstep(0.06, 0.02, abs(p.y)) * smoothstep(0.4, 0.0, abs(atan(p.z,p.x) - 0.3));
+        elev -= canyon*0.6;
+        // Volcanic rise (Olympus Mons area)
+        vec3 volc = normalize(vec3(0.55, 0.32, 0.75));
+        float dVolc = distance(p, volc);
+        elev += smoothstep(0.22, 0.0, dVolc)*0.7;
+        // Northern lowlands (ocean basin): lat > 0.15 && lower elev
+        float northMask = smoothstep(0.10, 0.45, p.y);
+        // Ocean level threshold: base lowlands at elev < (0.0 - uOceanLevel*0.35)
+        float seaLevel = -0.15 + uOceanLevel*0.35;
+        float isOcean = (1.0 - northMask*0.4) * step(elev, seaLevel) * uOceanLevel;
+        isOcean *= smoothstep(0.0, 0.15, uOceanLevel);
+        // terrain color: interpolate basalt low -> hematite high
+        float t = smoothstep(-0.6, 0.7, elev);
+        vec3 surf = mix(uLowColor, uHighColor, t);
+        // add ridged rust streaks
+        surf = mix(surf, uHighColor*1.05, smoothstep(0.5,0.9,r)*0.25);
+        // polar ice caps
+        float polar = smoothstep(0.86, 0.94, abs(p.y));
+        surf = mix(surf, vec3(0.96,0.94,0.90), polar);
+        // ocean surface
+        vec3 oceanCol = uOceanColor;
+        // specular highlight
+        vec3 N = normalize(vNormal);
+        vec3 L = normalize(uSunDir);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 H = normalize(L+V);
+        float spec = pow(max(dot(N,H),0.0), 60.0);
+        oceanCol = mix(oceanCol, uOceanSpec, spec*0.7);
+        // subtle waves
+        oceanCol += uOceanSpec * 0.08 * sin(p.x*40.0 + uTime*1.2) * sin(p.y*40.0 - uTime*0.9);
+        surf = mix(surf, oceanCol, isOcean);
+        // clouds (Noachian): wispy white when uOceanLevel high
+        float clouds = smoothstep(0.35, 0.75, fbm(p*3.0 + vec3(uTime*0.02,0.0,0.0))) * uOceanLevel * 0.5;
+        clouds *= smoothstep(0.2, 0.6, 1.0-abs(p.y));
+        surf = mix(surf, vec3(1.0), clouds);
+        // lighting: strong side sunlight
+        float diff = max(dot(N,L), 0.0);
+        // terminator: smooth
+        float term = smoothstep(-0.15, 0.35, dot(N,L));
+        vec3 col = surf * (0.12 + diff*1.15) * (0.4 + 0.6*term);
+        // Fresnel thin rim
+        float fres = pow(1.0 - max(dot(N,V),0.0), 3.0);
+        vec3 atmo = mix(uAtmoRust, uAtmoBlue, uAtmoMix);
+        col += atmo * fres * (0.6 + 0.4*uOceanLevel);
+        // solar wind ion stripping highlight (slide 4): bright cyan streaks on dayside anti-solar
+        if(uSolarWind > 0.001){
+          float anti = smoothstep(0.0, 0.6, -dot(N, -L)) * uSolarWind;
+          col += uAtmoBlue * anti * 0.4 * fres;
+        }
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  const marsGeo = new THREE.SphereGeometry(100, 96, 64);
+  const mars = new THREE.Mesh(marsGeo, marsMat);
+  scene.add(mars);
+
+  /* ---- Atmospheric glow sprite (soft radial, alpha->0 by r=0.8) ---- */
+  function makeGlowTex(){
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const g = c.getContext('2d');
+    const grd = g.createRadialGradient(128,128,0, 128,128,128);
+    grd.addColorStop(0.00, 'rgba(255,183,107,0)');
+    grd.addColorStop(0.55, 'rgba(255,183,107,0.0)');
+    grd.addColorStop(0.68, 'rgba(255,183,107,0.35)');
+    grd.addColorStop(0.78, 'rgba(255,183,107,0.12)');
+    grd.addColorStop(0.80, 'rgba(255,183,107,0.0)');
+    grd.addColorStop(1.00, 'rgba(0,0,0,0)');
+    g.fillStyle = grd; g.fillRect(0,0,256,256);
+    const t = new THREE.CanvasTexture(c);
+    t.needsUpdate = true;
+    return t;
+  }
+  const atmoTex = makeGlowTex();
+  const atmoMat = new THREE.SpriteMaterial({map:atmoTex, blending:THREE.AdditiveBlending, depthWrite:false, transparent:true, color:0xFFB76B, opacity:0.85});
+  const atmo = new THREE.Sprite(atmoMat);
+  atmo.scale.set(280, 280, 1);
+  scene.add(atmo);
+
+  /* ---- Procedural radial-gradient circular sprite (for particles) ---- */
+  function makeDotTex(){
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const grd = g.createRadialGradient(32,32,0, 32,32,32);
+    grd.addColorStop(0.00, 'rgba(255,255,255,1)');
+    grd.addColorStop(0.25, 'rgba(255,255,255,0.85)');
+    grd.addColorStop(0.55, 'rgba(255,255,255,0.30)');
+    grd.addColorStop(1.00, 'rgba(255,255,255,0)');
+    g.fillStyle = grd; g.fillRect(0,0,64,64);
+    return new THREE.CanvasTexture(c);
+  }
+  const dotTex = makeDotTex();
+
+  /* ---- 5500 golden dust motes swirling around Mars ---- */
+  const dustCount = 5500;
+  const dustGeo = new THREE.BufferGeometry();
+  const dustPos = new Float32Array(dustCount*3);
+  const dustCol = new Float32Array(dustCount*3);
+  const dustData = []; // {r, theta, phi, speed, size}
+  const cGold = new THREE.Color(0xFFC97D);
+  const cAmber = new THREE.Color(0xEB7E44);
+  for(let i=0;i<dustCount;i++){
+    const r = 130 + Math.random()*280;
+    const theta = Math.random()*Math.PI*2;
+    const phi = (Math.random()-0.5)*Math.PI*0.9;
+    const speed = 0.05 + Math.random()*0.18;
+    dustData.push({r, theta, phi, speed});
+    dustPos[i*3+0] = r*Math.cos(phi)*Math.cos(theta);
+    dustPos[i*3+1] = r*Math.sin(phi)*0.6;
+    dustPos[i*3+2] = r*Math.cos(phi)*Math.sin(theta);
+    const mixk = Math.random();
+    const col = cGold.clone().lerp(cAmber, mixk);
+    dustCol[i*3+0] = col.r; dustCol[i*3+1] = col.g; dustCol[i*3+2] = col.b;
+  }
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+  dustGeo.setAttribute('color', new THREE.BufferAttribute(dustCol, 3));
+  const dustMat = new THREE.PointsMaterial({
+    size:2.4, sizeAttenuation:true,
+    map:dotTex, vertexColors:true,
+    blending:THREE.AdditiveBlending, depthWrite:false, transparent:true,
+    opacity:0.9
+  });
+  const dust = new THREE.Points(dustGeo, dustMat);
+  scene.add(dust);
+
+  /* ---- Two orbital probe dots with luminous arcs ---- */
+  const probeGroup = new THREE.Group();
+  scene.add(probeGroup);
+  const probes = [];
+  function makeOrbit(rx, ry, tilt, color, phase){
+    // elliptical ring
+    const seg = 200;
+    const pts = [];
+    for(let i=0;i<=seg;i++){
+      const a = i/seg * Math.PI*2;
+      pts.push(new THREE.Vector3(Math.cos(a)*rx, Math.sin(a)*ry, 0));
+    }
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const mat = new THREE.LineBasicMaterial({color, transparent:true, opacity:0.35, blending:THREE.AdditiveBlending});
+    const line = new THREE.Line(geo, mat);
+    line.rotation.set(tilt.x, tilt.y, tilt.z);
+    probeGroup.add(line);
+    // probe dot
+    const dot = new THREE.Sprite(new THREE.SpriteMaterial({map:dotTex, color, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false}));
+    dot.scale.set(10,10,1);
+    probeGroup.add(dot);
+    return {line, dot, rx, ry, tilt, phase, speed:0.15 + Math.random()*0.1};
+  }
+  probes.push(makeOrbit(180, 155, {x:0.4, y:0.2, z:0.1}, 0xFFE6B3, 0));
+  probes.push(makeOrbit(210, 190, {x:-0.3, y:-0.5, z:0.2}, 0x9DEBFF, Math.PI*0.7));
+
+  /* ---- 4000 twinkling deep-space stars ---- */
+  const starCount = 4000;
+  const starGeo = new THREE.BufferGeometry();
+  const starPos = new Float32Array(starCount*3);
+  const starCol = new Float32Array(starCount*3);
+  const starPhase = new Float32Array(starCount);
+  for(let i=0;i<starCount;i++){
+    // sphere shell far away
+    const r = 1500 + Math.random()*800;
+    const th = Math.random()*Math.PI*2;
+    const ph = Math.acos(2*Math.random()-1);
+    starPos[i*3+0] = r*Math.sin(ph)*Math.cos(th);
+    starPos[i*3+1] = r*Math.sin(ph)*Math.sin(th);
+    starPos[i*3+2] = r*Math.cos(ph);
+    // color: mostly warm white, some cyan, some gold
+    const t = Math.random();
+    let col;
+    if(t<0.7) col = new THREE.Color(0xF3EEE8);
+    else if(t<0.85) col = new THREE.Color(0xFFB76B);
+    else col = new THREE.Color(0x6CE6FF);
+    starCol[i*3+0] = col.r; starCol[i*3+1] = col.g; starCol[i*3+2] = col.b;
+    starPhase[i] = Math.random()*Math.PI*2;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3));
+  const starMat = new THREE.PointsMaterial({
+    size:2.2, sizeAttenuation:false,
+    map:dotTex, vertexColors:true,
+    blending:THREE.AdditiveBlending, depthWrite:false, transparent:true, opacity:0.85
+  });
+  const stars = new THREE.Points(starGeo, starMat);
+  scene.add(stars);
+
+  /* ---- Solar wind particle stream (slide 4) ---- */
+  const swCount = 3000;
+  const swGeo = new THREE.BufferGeometry();
+  const swPos = new Float32Array(swCount*3);
+  const swCol = new Float32Array(swCount*3);
+  const swData = [];
+  const cWind = new THREE.Color(0xFFC97D);
+  for(let i=0;i<swCount;i++){
+    // spawn across wide area left of Mars, streaming right
+    const x = -500 - Math.random()*200;
+    const y = (Math.random()-0.5)*500;
+    const z = (Math.random()-0.5)*300;
+    swPos[i*3+0] = x; swPos[i*3+1] = y; swPos[i*3+2] = z;
+    swCol[i*3+0] = cWind.r; swCol[i*3+1] = cWind.g; swCol[i*3+2] = cWind.b;
+    swData.push({vx: 350 + Math.random()*200, y, z});
+  }
+  swGeo.setAttribute('position', new THREE.BufferAttribute(swPos, 3));
+  swGeo.setAttribute('color', new THREE.BufferAttribute(swCol, 3));
+  const swMat = new THREE.PointsMaterial({
+    size:4.5, sizeAttenuation:true,
+    map:dotTex, vertexColors:true,
+    blending:THREE.AdditiveBlending, depthWrite:false, transparent:true, opacity:0.0
+  });
+  const solarWind = new THREE.Points(swGeo, swMat);
+  scene.add(solarWind);
+
+  /* ---- Ion tail (cyan streaming right) ---- */
+  const tailCount = 2000;
+  const tailGeo = new THREE.BufferGeometry();
+  const tailPos = new Float32Array(tailCount*3);
+  const tailCol = new Float32Array(tailCount*3);
+  const tailData = [];
+  const cIon = new THREE.Color(0x6CE6FF);
+  for(let i=0;i<tailCount;i++){
+    const x = 100 + Math.random()*500;
+    const y = (Math.random()-0.5)*300;
+    const z = (Math.random()-0.5)*200;
+    tailPos[i*3+0] = x; tailPos[i*3+1] = y; tailPos[i*3+2] = z;
+    tailCol[i*3+0] = cIon.r; tailCol[i*3+1] = cIon.g; tailCol[i*3+2] = cIon.b;
+    tailData.push({vx: 250 + Math.random()*180, y, z, life: Math.random()});
+  }
+  tailGeo.setAttribute('position', new THREE.BufferAttribute(tailPos, 3));
+  tailGeo.setAttribute('color', new THREE.BufferAttribute(tailCol, 3));
+  const tailMat = new THREE.PointsMaterial({
+    size:5.0, sizeAttenuation:true,
+    map:dotTex, vertexColors:true,
+    blending:THREE.AdditiveBlending, depthWrite:false, transparent:true, opacity:0.0
+  });
+  const ionTail = new THREE.Points(tailGeo, tailMat);
+  scene.add(ionTail);
+
+  /* ---- Camera positions per slide (canvas coords -> scene) ----
+     Mars centered on cover at canvas (71%, 50%). We keep mars at world origin,
+     and move the camera to position Mars visually. Camera z ~420 for cover (planet 62% height).
+     For other slides, Mars is offset left (smaller anchor) — we shift camera x/y so Mars appears at desired canvas point.
+  */
+  // For camera to put origin at canvas (px, py) with px,py in NDC (-1..1):
+  // Camera looks along -Z, we can offset camera by (-px * tan(fov/2)*aspect*z, -py * tan(fov/2)*z, z) and lookAt offset.
+  // Simpler: use camera.position and camera.lookAt both shifted.
+  const camTargets = {
+    1: {px: 0.62, py: 0.0, z: 420, marsScale:1.0, dustOp:0.9, starOp:0.85, swOp:0, tailOp:0, ocean:0, atmo:0, atmoColor:0xFFB76B}, // Mars at ~78% canvas
+    2: {px: -0.75, py: 0.15, z: 900, marsScale:1.0, dustOp:0.45, starOp:0.55, swOp:0, tailOp:0, ocean:0, atmo:0, atmoColor:0xFFB76B},
+    3: {px: 0.55, py: -0.05, z: 460, marsScale:1.0, dustOp:0.8, starOp:0.7, swOp:0, tailOp:0, ocean:0, atmo:0, atmoColor:0xFFB76B},
+    4: {px: 0.08, py: -0.05, z: 500, marsScale:1.0, dustOp:0.4, starOp:0.5, swOp:0.7, tailOp:0.7, ocean:0, atmo:0.3, atmoColor:0x6CE6FF},
+    5: {px: -1.2, py: 0.0, z: 900, marsScale:1.0, dustOp:0.15, starOp:0.35, swOp:0, tailOp:0, ocean:0, atmo:0, atmoColor:0xFFB76B}, // Mars pushed way off-screen left
+    6: {px: 0.85, py: 0.6, z: 1400, marsScale:1.0, dustOp:0.5, starOp:0.85, swOp:0, tailOp:0, ocean:0, atmo:0.1, atmoColor:0xFFB76B} // tiny distant Mars upper right
+  };
+  let camState = {px:0.62, py:0, z:420, dustOp:0.9, starOp:0.85, swOp:0, tailOp:0, ocean:0, atmo:0, atmoColor:new THREE.Color(0xFFB76B)};
+  let camTarget = Object.assign({}, camState);
+
+  function setSlideTarget(n, overrides){
+    const t = camTargets[n]; if(!t) return;
+    camTarget = Object.assign({}, t, overrides||{});
+    camTarget.atmoColor = new THREE.Color(camTarget.atmoColor);
+  }
+  setSlideTarget(1);
+
+  // current animated values (lerped)
+  const cur = {px:camState.px, py:camState.py, z:camState.z, dustOp:camState.dustOp, starOp:camState.starOp, swOp:camState.swOp, tailOp:camState.tailOp, ocean:camState.ocean, atmo:camState.atmo};
+  const curAtmo = new THREE.Color(camState.atmoColor);
+
+  let paused = false;
+  let t0 = performance.now();
+  let lastTime = t0;
+
+  function tick(){
+    requestAnimationFrame(tick);
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - lastTime)/1000);
+    lastTime = now;
+    if(!paused){
+      const t = (now - t0)/1000;
+      marsUniforms.uTime.value = t;
+      // lerp camera state
+      const k = Math.min(1, dt*2.2);
+      cur.px += (camTarget.px - cur.px)*k;
+      cur.py += (camTarget.py - cur.py)*k;
+      cur.z  += (camTarget.z  - cur.z )*k;
+      cur.dustOp += (camTarget.dustOp - cur.dustOp)*k;
+      cur.starOp += (camTarget.starOp - cur.starOp)*k;
+      cur.swOp   += (camTarget.swOp   - cur.swOp)*k;
+      cur.tailOp += (camTarget.tailOp - cur.tailOp)*k;
+      cur.ocean  += (camTarget.ocean  - cur.ocean)*k;
+      cur.atmo   += (camTarget.atmo   - cur.atmo)*k;
+      curAtmo.lerp(camTarget.atmoColor, k);
+
+      marsUniforms.uOceanLevel.value = cur.ocean;
+      marsUniforms.uAtmoMix.value = cur.atmo;
+      marsUniforms.uSolarWind.value = cur.swOp;
+      atmoMat.color.copy(curAtmo);
+      atmoMat.opacity = 0.55 + cur.atmo*0.35;
+      dustMat.opacity = cur.dustOp;
+      starMat.opacity = cur.starOp;
+      swMat.opacity = cur.swOp;
+      tailMat.opacity = cur.tailOp;
+
+      // Camera position so mars (at world origin) lands at NDC (cur.px, cur.py)
+      // Camera stays on z=cur.z plane looking at a point offset from origin.
+      // If camera at (0,0,z) looks at (lookX, lookY, 0), then origin appears at NDC (-lookX/halfW, -lookY/halfH).
+      // We want origin at NDC (cur.px, cur.py) → lookX = -cur.px*halfW, lookY = -cur.py*halfH.
+      const fov = camera.fov * Math.PI/180;
+      const halfH = Math.tan(fov/2) * cur.z;
+      const halfW = halfH * camera.aspect;
+      const lookX = -cur.px * halfW;
+      const lookY = -cur.py * halfH;
+      camera.position.set(0, 0, cur.z);
+      camera.lookAt(lookX, lookY, 0);
+
+      // Mars slow rotation
+      mars.rotation.y += dt * 0.05;
+
+      // Dust swirl
+      const pos = dustGeo.attributes.position.array;
+      for(let i=0;i<dustCount;i++){
+        const d = dustData[i];
+        d.theta += d.speed * dt;
+        // slight inward breathing
+        const rr = d.r + Math.sin(t*0.5 + i*0.13)*4;
+        pos[i*3+0] = rr*Math.cos(d.phi)*Math.cos(d.theta);
+        pos[i*3+1] = rr*Math.sin(d.phi)*0.6 + Math.sin(t*0.3 + i*0.07)*2;
+        pos[i*3+2] = rr*Math.cos(d.phi)*Math.sin(d.theta);
+      }
+      dustGeo.attributes.position.needsUpdate = true;
+
+      // Star twinkle via material opacity micro-variation
+      // (kept simple — real twinkle via per-vertex phase would need shader)
+      starMat.opacity = cur.starOp * (0.85 + Math.sin(t*1.7)*0.10);
+
+      // Probe orbits
+      probes.forEach((p, idx)=>{
+        const a = t * p.speed + p.phase;
+        // local point on ellipse
+        const lx = Math.cos(a)*p.rx;
+        const ly = Math.sin(a)*p.ry;
+        // apply tilt (rotate around x then y)
+        const cx = Math.cos(p.tilt.x), sx = Math.sin(p.tilt.x);
+        const cy = Math.cos(p.tilt.y), sy = Math.sin(p.tilt.y);
+        // rotate around X: y' = y cx - z sx ; z' = y sx + z cx  (z=0)
+        let y1 = ly*cx;
+        let z1 = ly*sx;
+        // rotate around Y: x' = x cy + z sy ; z' = -x sy + z cy
+        let x2 = lx*cy + z1*sy;
+        let z2 = -lx*sy + z1*cy;
+        p.dot.position.set(x2, y1, z2);
+        // also rotate the line group's tilt is already applied; but the line was rotated once, ok
+      });
+
+      // Solar wind particles
+      if(cur.swOp > 0.01){
+        const swp = swGeo.attributes.position.array;
+        for(let i=0;i<swCount;i++){
+          const d = swData[i];
+          let x = swp[i*3+0] + d.vx * dt;
+          // if passed through mars region, respawn on the left
+          if(x > 150){
+            x = -500 - Math.random()*200;
+            swp[i*3+1] = (Math.random()-0.5)*500;
+            swp[i*3+2] = (Math.random()-0.5)*300;
+          }
+          swp[i*3+0] = x;
+        }
+        swGeo.attributes.position.needsUpdate = true;
+      }
+      // Ion tail
+      if(cur.tailOp > 0.01){
+        const tp = tailGeo.attributes.position.array;
+        for(let i=0;i<tailCount;i++){
+          const d = tailData[i];
+          let x = tp[i*3+0] + d.vx * dt;
+          if(x > 900){
+            x = 100 + Math.random()*80;
+            d.y = (Math.random()-0.5)*300;
+            d.z = (Math.random()-0.5)*200;
+            tp[i*3+1] = d.y; tp[i*3+2] = d.z;
+          }
+          tp[i*3+0] = x;
+        }
+        tailGeo.attributes.position.needsUpdate = true;
+      }
+    }
+    renderer.render(scene, camera);
+  }
+  tick();
+
+  return {
+    setSlideTarget,
+    setPaused:(v)=>{paused = v;},
+    mars, marsUniforms, dust, dustMat, stars, starMat,
+    solarWind, swMat, ionTail, tailMat,
+    atmo, atmoMat,
+    // helper: force-set ocean/atmo for slide 3 without going through lerp target
+    setOceanInstant:(v)=>{ camTarget.ocean = v; },
+    setAtmoInstant:(v, col)=>{ camTarget.atmo = v; if(col) camTarget.atmoColor = new THREE.Color(col); },
+    setSWInstant:(v)=>{ camTarget.swOp = v; },
+    setTailInstant:(v)=>{ camTarget.tailOp = v; },
+    setDustInstant:(v)=>{ camTarget.dustOp = v; },
+    setStarInstant:(v)=>{ camTarget.starOp = v; },
+  };
+})();
+
+window.__scene = Scene;
+
+// On slide change, set scene target
+window.addEventListener('slidechange', (e)=>{
+  const n = e.detail.n;
+  Scene.setSlideTarget(n);
+});
+// initial state on load
+Scene.setSlideTarget(cur);
+
+/* ============ SLIDE-SPECIFIC INITS ============ */
+window.slideInits[1] = (function(){
+  let inited = false;
+  return function(){
+    if(inited) return; inited = true;
+    const btn = document.getElementById('s1-pause');
+    if(!btn) return;
+    let paused = false;
+    btn.addEventListener('pointerdown', e=>e.stopPropagation());
+    btn.addEventListener('click', e=>{
+      e.stopPropagation();
+      paused = !paused;
+      Scene.setPaused(paused);
+      btn.classList.toggle('on', paused);
+      btn.innerHTML = paused ? '<span class="ind"></span>Paused · Resume' : '<span class="ind"></span>Observe · Live';
+    });
+    // Ensure not paused on entry
+    Scene.setPaused(false);
+    btn.classList.remove('on');
+  };
+})();
+if(cur===1 && window.slideInits[1]) window.slideInits[1]();
+// (applyUrlSlide called at end of script after all slideInits registered)
+
+window.slideInits[2] = (function(){
+  let inited = false;
+  function countUp(el, target, dur, fmt){
+    if(!el) return;
+    fmt = fmt || (v=>v.toFixed(1));
+    const t0 = performance.now();
+    (function tick(t){
+      const k = Math.min(1,(t-t0)/dur);
+      const e = 1-Math.pow(1-k,3);
+      el.textContent = fmt(e*target);
+      if(k<1) requestAnimationFrame(tick); else el.textContent = fmt(target);
+    })(performance.now());
+  }
+  function fade(el, to, dur){
+    if(!el) return;
+    el.style.transition = 'opacity '+dur+'ms ease';
+    el.style.opacity = to;
+  }
+  function showVolcano(){
+    fade(document.getElementById('s2-olympus'), 1, 800);
+    fade(document.getElementById('s2-everest'), 1, 800);
+    fade(document.getElementById('s2-lbl-oly'), 1, 900);
+    fade(document.getElementById('s2-lbl-ev'), 1, 900);
+    fade(document.getElementById('s2-canyon'), 0, 300);
+    fade(document.getElementById('s2-lbl-can'), 0, 300);
+    countUp(document.getElementById('s2-num-oly'), 21.9, 1400, v=>v.toFixed(1));
+    countUp(document.getElementById('s2-num-ev'), 8.85, 1400, v=>v.toFixed(2));
+    // update ticks: altitude 0-25 km
+    drawTicks('altitude');
+  }
+  function showCanyon(){
+    fade(document.getElementById('s2-olympus'), 0, 300);
+    fade(document.getElementById('s2-everest'), 0, 300);
+    fade(document.getElementById('s2-lbl-oly'), 0, 300);
+    fade(document.getElementById('s2-lbl-ev'), 0, 300);
+    fade(document.getElementById('s2-canyon'), 1, 800);
+    fade(document.getElementById('s2-lbl-can'), 1, 900);
+    countUp(document.getElementById('s2-num-can'), 4000, 1500, v=>Math.round(v).toLocaleString());
+    drawTicks('span');
+  }
+  function drawTicks(mode){
+    const g = document.getElementById('s2-ticks');
+    const axis = document.getElementById('s2-axis');
+    if(!g) return;
+    g.innerHTML = '';
+    if(mode==='altitude'){
+      axis.textContent = 'ALTITUDE · KILOMETRES · TO SCALE';
+      for(let km=0; km<=25; km+=5){
+        const y = 450 - km * (410/25);
+        const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+        line.setAttribute('x1',20);line.setAttribute('x2',30);line.setAttribute('y1',y);line.setAttribute('y2',y);
+        line.setAttribute('stroke','#9E9690');line.setAttribute('stroke-width','1');line.setAttribute('stroke-opacity','.5');
+        g.appendChild(line);
+        const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+        t.setAttribute('x',35);t.setAttribute('y',y+3);t.textContent = km+' km';
+        g.appendChild(t);
+      }
+    } else {
+      axis.textContent = 'SPAN · KILOMETRES · TO SCALE';
+      for(let km=0; km<=4500; km+=1000){
+        const x = 40 + km * (620/4500);
+        const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+        line.setAttribute('x1',x);line.setAttribute('x2',x);line.setAttribute('y1',410);line.setAttribute('y2',420);
+        line.setAttribute('stroke','#9E9690');line.setAttribute('stroke-width','1');line.setAttribute('stroke-opacity','.5');
+        g.appendChild(line);
+        const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+        t.setAttribute('x',x-14);t.setAttribute('y',435);t.textContent = km.toLocaleString();
+        g.appendChild(t);
+      }
+    }
+  }
+  return function(){
+    if(!inited){
+      inited = true;
+      const vBtn = document.getElementById('s2-vol');
+      const cBtn = document.getElementById('s2-can');
+      [vBtn, cBtn].forEach(b=>{
+        if(!b) return;
+        b.addEventListener('pointerdown', e=>e.stopPropagation());
+      });
+      vBtn.addEventListener('click', e=>{
+        e.stopPropagation();
+        vBtn.classList.add('on'); cBtn.classList.remove('on');
+        showVolcano();
+      });
+      cBtn.addEventListener('click', e=>{
+        e.stopPropagation();
+        cBtn.classList.add('on'); vBtn.classList.remove('on');
+        showCanyon();
+      });
+    }
+    // Reset to volcano view on entry
+    document.getElementById('s2-vol').classList.add('on');
+    document.getElementById('s2-can').classList.remove('on');
+    showVolcano();
+  };
+})();
+
+window.slideInits[3] = (function(){
+  let inited = false;
+  // Era -> {ocean, atmo, atmoColor, dustOp, pressure(mbar), waterPct, label}
+  const ERAS = {
+    noachian:  {ocean:1.0,  atmo:1.0, atmoColor:0x4BC4F0, dustOp:0.5, pressure:1010, water:78},
+    hesperian: {ocean:0.35, atmo:0.4, atmoColor:0xE06B3E, dustOp:0.85, pressure:120, water:22},
+    amazonian: {ocean:0.0,  atmo:0.0, atmoColor:0xFFB76B, dustOp:0.85, pressure:6,   water:0}
+  };
+  function lerp(a,b,t){return a+(b-a)*t;}
+  function lerpColor(a,b,t){
+    const ca=new THREE.Color(a), cb=new THREE.Color(b);
+    return ca.lerp(cb,t).getHex();
+  }
+  // slider value 0 (Noachian) → 100 (Amazonian)
+  function stateFromSlider(v){
+    // v in [0,100]; 0..50 = Noachian->Hesperian, 50..100 = Hesperian->Amazonian
+    const t = v/100;
+    let A, B, k;
+    if(t < 0.5){ A = ERAS.noachian; B = ERAS.hesperian; k = t/0.5; }
+    else       { A = ERAS.hesperian; B = ERAS.amazonian; k = (t-0.5)/0.5; }
+    return {
+      ocean: lerp(A.ocean, B.ocean, k),
+      atmo: lerp(A.atmo, B.atmo, k),
+      atmoColor: lerpColor(A.atmoColor, B.atmoColor, k),
+      dustOp: lerp(A.dustOp, B.dustOp, k),
+      pressure: Math.round(lerp(A.pressure, B.pressure, k)),
+      water: Math.round(lerp(A.water, B.water, k))
+    };
+  }
+  function applyState(s){
+    Scene.setSlideTarget(3, {
+      ocean: s.ocean, atmo: s.atmo, atmoColor: s.atmoColor, dustOp: s.dustOp
+    });
+    document.getElementById('s3-pressure').textContent = s.pressure.toLocaleString();
+    document.getElementById('s3-water').textContent = s.water;
+    document.getElementById('s3-pressure-bar').style.width = Math.min(100, s.pressure/10)+'%';
+    document.getElementById('s3-water-bar').style.width = s.water+'%';
+    // color pressure reading
+    const pEl = document.getElementById('s3-pressure');
+    pEl.style.color = s.pressure > 500 ? 'var(--cyan)' : (s.pressure > 50 ? 'var(--rust)' : 'var(--gold)');
+  }
+  function setEra(name){
+    document.querySelectorAll('.era-btn').forEach(b=>b.classList.toggle('on', b.dataset.era===name));
+    const slider = document.getElementById('s3-timeline');
+    if(slider) slider.value = (name==='noachian')?0:(name==='hesperian')?50:100;
+    applyState(stateFromSlider(parseFloat(slider.value)));
+  }
+  return function(){
+    if(!inited){
+      inited = true;
+      const slider = document.getElementById('s3-timeline');
+      slider.addEventListener('pointerdown', e=>e.stopPropagation());
+      slider.addEventListener('mousedown', e=>e.stopPropagation());
+      slider.addEventListener('input', e=>{
+        e.stopPropagation();
+        document.querySelectorAll('.era-btn').forEach(b=>b.classList.remove('on'));
+        applyState(stateFromSlider(parseFloat(slider.value)));
+      });
+      document.querySelectorAll('.era-btn').forEach(b=>{
+        b.addEventListener('pointerdown', e=>e.stopPropagation());
+        b.addEventListener('click', e=>{
+          e.stopPropagation();
+          setEra(b.dataset.era);
+        });
+      });
+    }
+    // Reset to Amazonian on entry
+    setEra('amazonian');
+  };
+})();
+
+window.slideInits[4] = (function(){
+  let inited = false;
+  return function(){
+    if(!inited){
+      inited = true;
+      const sw = document.getElementById('s4-sw');
+      const val = document.getElementById('s4-sw-val');
+      sw.addEventListener('pointerdown', e=>e.stopPropagation());
+      sw.addEventListener('mousedown', e=>e.stopPropagation());
+      sw.addEventListener('input', e=>{
+        e.stopPropagation();
+        const v = parseFloat(sw.value);
+        val.textContent = Math.round(v)+'%';
+        const k = v/100;
+        Scene.setSWInstant(k*0.9);
+        Scene.setTailInstant(k*0.9);
+        Scene.setSlideTarget(4, {swOp:k*0.9, tailOp:k*0.9, atmo:0.15+k*0.35});
+      });
+    }
+    // reset on entry
+    const sw = document.getElementById('s4-sw');
+    sw.value = 70;
+    document.getElementById('s4-sw-val').textContent = '70%';
+    Scene.setSlideTarget(4, {swOp:0.63, tailOp:0.63, atmo:0.39});
+  };
+})();
+
+window.slideInits[5] = (function(){
+  let inited = false;
+  return function(){
+    if(inited) return; inited = true;
+    const pins = document.querySelectorAll('.strat-pin');
+    const markers = document.querySelectorAll('.pin-marker');
+    function highlight(id){
+      pins.forEach(p=>{
+        const on = p.dataset.pin === id;
+        p.style.borderColor = on ? 'var(--gold)' : 'rgba(158,150,144,.22)';
+        p.style.background = on ? 'rgba(255,183,107,.12)' : 'rgba(62,26,18,.3)';
+      });
+      markers.forEach(m=>{
+        const on = m.dataset.pin === id;
+        m.style.opacity = on ? '1' : '0.75';
+      });
+    }
+    pins.forEach(p=>{
+      p.addEventListener('mouseenter', ()=>highlight(p.dataset.pin));
+      p.addEventListener('mouseleave', ()=>highlight(null));
+    });
+    // Default highlight pin 1
+    highlight('1');
+  };
+})();
+
+window.slideInits[6] = (function(){
+  let inited = false;
+  const MILESTONES = [
+    {year:1976, name:'Viking 1 & 2',      tag:'First landing',          color:'#E06B3E', desc:'First successful Martian landings. Returned 5,700 photos.'},
+    {year:1997, name:'Mars Pathfinder',   tag:'OLA & Sojourner',        color:'#EB7E44', desc:'First rover. Sojourner drove 100 m in Ares Vallis.'},
+    {year:2004, name:'Spirit & Opportunity', tag:'Twin Meridian & Endeavour', color:'#FFB76B', desc:'Found mineral evidence of ancient liquid water.'},
+    {year:2012, name:'Curiosity',         tag:'Gale Crater',            color:'#FFB76B', desc:'CheMin & SAM confirmed habitable pH-neutral lake.'},
+    {year:2021, name:'Perseverance · Zhurong', tag:'Jezero Delta',       color:'#4BC4F0', desc:'Cached 26+ cores. Zhurong drilled Utopia Planitia.'},
+    {year:2033, name:'Sample Return',     tag:'Humanity\'s Archive',    color:'#6CE6FF', desc:'Planned retrieval of sealed cores for Earth laboratories.'}
+  ];
+  function draw(){
+    const g = document.getElementById('s6-milestones');
+    if(!g) return;
+    g.innerHTML = '';
+    const NS = 'http://www.w3.org/2000/svg';
+    const minY = 1970, maxY = 2040;
+    MILESTONES.forEach((m, i)=>{
+      const x = 30 + (m.year - minY)/(maxY - minY) * (1122-30);
+      // alternating above/below
+      const above = i%2 === 0;
+      const ly = above ? 88 : 172;
+      const ty = above ? 78 : 184;
+      // vertical connector
+      const line = document.createElementNS(NS,'line');
+      line.setAttribute('x1',x);line.setAttribute('x2',x);
+      line.setAttribute('y1',130);line.setAttribute('y2',ly);
+      line.setAttribute('stroke',m.color);line.setAttribute('stroke-width','1');line.setAttribute('stroke-opacity','.55');
+      g.appendChild(line);
+      // node dot
+      const glow = document.createElementNS(NS,'circle');
+      glow.setAttribute('cx',x);glow.setAttribute('cy',130);glow.setAttribute('r',10);
+      glow.setAttribute('fill',m.color);glow.setAttribute('opacity','.35');
+      glow.setAttribute('filter','url(#tlGlow)');
+      g.appendChild(glow);
+      const dot = document.createElementNS(NS,'circle');
+      dot.setAttribute('cx',x);dot.setAttribute('cy',130);dot.setAttribute('r',5);
+      dot.setAttribute('fill',m.color);
+      g.appendChild(dot);
+      const ring = document.createElementNS(NS,'circle');
+      ring.setAttribute('cx',x);ring.setAttribute('cy',130);ring.setAttribute('r',8);
+      ring.setAttribute('fill','none');ring.setAttribute('stroke',m.color);ring.setAttribute('stroke-width','1');ring.setAttribute('opacity','.7');
+      g.appendChild(ring);
+      // year label
+      const yr = document.createElementNS(NS,'text');
+      yr.setAttribute('x',x);yr.setAttribute('y',ty);
+      yr.setAttribute('font-family','JetBrains Mono');yr.setAttribute('font-size','14');
+      yr.setAttribute('font-weight','600');yr.setAttribute('fill',m.color);
+      yr.setAttribute('text-anchor','middle');yr.setAttribute('letter-spacing','.05em');
+      yr.textContent = m.year;
+      g.appendChild(yr);
+      // name
+      const nm = document.createElementNS(NS,'text');
+      nm.setAttribute('x',x);nm.setAttribute('y',ty + (above ? -18 : 16));
+      nm.setAttribute('font-family','Manrope');nm.setAttribute('font-size','13');
+      nm.setAttribute('font-weight','600');nm.setAttribute('fill','#F3EEE8');
+      nm.setAttribute('text-anchor','middle');
+      nm.textContent = m.name;
+      g.appendChild(nm);
+      // tag
+      const tg = document.createElementNS(NS,'text');
+      tg.setAttribute('x',x);tg.setAttribute('y',ty + (above ? -34 : 32));
+      tg.setAttribute('font-family','JetBrains Mono');tg.setAttribute('font-size','9');
+      tg.setAttribute('letter-spacing','.16em');tg.setAttribute('fill','#9E9690');
+      tg.setAttribute('text-anchor','middle');tg.setAttribute('text-transform','uppercase');
+      tg.textContent = m.tag.toUpperCase();
+      g.appendChild(tg);
+      // future marker dashed ring for sample return
+      if(m.year >= 2030){
+        const dash = document.createElementNS(NS,'circle');
+        dash.setAttribute('cx',x);dash.setAttribute('cy',130);dash.setAttribute('r',14);
+        dash.setAttribute('fill','none');dash.setAttribute('stroke',m.color);
+        dash.setAttribute('stroke-width','1');dash.setAttribute('stroke-dasharray','3 3');
+        dash.setAttribute('opacity','.6');
+        g.appendChild(dash);
+      }
+    });
+    // entrance: stagger fade-in via CSS
+    const children = g.children;
+    for(let i=0;i<children.length;i++){
+      children[i].style.opacity = '0';
+      children[i].style.transition = 'opacity .6s ease';
+      children[i].style.transitionDelay = (0.4 + i*0.02)+'s';
+      requestAnimationFrame(()=>{ children[i].style.opacity = '1'; });
+    }
+  }
+  return function(){
+    if(inited) return; inited = true;
+    draw();
+  };
+})();
+
+// Apply URL ?slide=N after ALL slideInits are registered
+applyUrlSlide();
+</script>
+</body>
+</html>

@@ -1,0 +1,959 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>画层之下：一幅虚构油画的技术观察</title>
+<script>window.slideInits = window.slideInits || {};</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&family=Noto+Sans+SC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#171A15;
+  --bg-2:#0F120E;
+  --ink:#E9E4D5;
+  --ink-dim:rgba(233,228,213,.62);
+  --ink-mute:rgba(233,228,213,.35);
+  --accent:#B69A65;      /* 暖金 */
+  --accent-soft:rgba(182,154,101,.55);
+  --accent-2:#8FA79A;    /* 灰绿 */
+  --line:rgba(233,228,213,.14);
+  --font-display:'Noto Serif SC','Source Han Serif SC',serif;
+  --font-body:'Noto Sans SC','PingFang SC',sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,monospace;
+  --safe-x:64px;
+  --safe-y:56px;
+  --gap-s:12px;
+  --gap-m:24px;
+  --gap-l:48px;
+  --fs-min:20px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:var(--bg-2);color:var(--ink);
+  font-family:var(--font-body);overflow:hidden;-webkit-font-smoothing:antialiased}
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg-2)}
+.deck{position:relative;width:1280px;height:720px;overflow:hidden;
+  background:var(--bg);transform-origin:center center;
+  box-shadow:0 40px 120px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.03)}
+#bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none}
+.stage .deck{z-index:1}
+
+/* slide base */
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;
+  transform:translateX(40px);filter:blur(6px);
+  transition:opacity .7s ease,filter .7s ease,transform .7s cubic-bezier(.2,.7,.2,1),
+             visibility 0s linear .7s}
+.slide.active{opacity:1;visibility:visible;pointer-events:auto;transform:none;filter:none;
+  transition:opacity .7s ease,filter .7s ease,transform .7s cubic-bezier(.2,.7,.2,1),
+             visibility 0s linear 0s}
+.slide.prev{transform:translateX(-40px)}
+
+/* staggered reveal */
+.slide .reveal{opacity:0;transform:translateY(14px)}
+.slide.active .reveal{animation:rev .8s cubic-bezier(.2,.7,.2,1) both}
+.slide.active .reveal.d1{animation-delay:.18s}
+.slide.active .reveal.d2{animation-delay:.32s}
+.slide.active .reveal.d3{animation-delay:.46s}
+.slide.active .reveal.d4{animation-delay:.60s}
+.slide.active .reveal.d5{animation-delay:.74s}
+@keyframes rev{to{opacity:1;transform:translateY(0)}}
+
+/* scrim helper — directional gradient using bg color */
+.scrim-l{position:absolute;top:0;bottom:0;pointer-events:none;
+  background:linear-gradient(90deg,var(--bg) 0%,var(--bg) 55%,rgba(23,26,21,0) 100%)}
+.scrim-r{position:absolute;top:0;bottom:0;pointer-events:none;
+  background:linear-gradient(-90deg,var(--bg) 0%,var(--bg) 55%,rgba(23,26,21,0) 100%)}
+.scrim-b{position:absolute;left:0;right:0;bottom:0;pointer-events:none;
+  background:linear-gradient(0deg,var(--bg) 0%,rgba(23,26,21,.85) 45%,rgba(23,26,21,0) 100%)}
+.scrim-t{position:absolute;left:0;right:0;top:0;pointer-events:none;
+  background:linear-gradient(180deg,var(--bg) 0%,rgba(23,26,21,.85) 45%,rgba(23,26,21,0) 100%)}
+
+/* HUD */
+.hud{position:absolute;left:0;right:0;bottom:0;height:38px;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;z-index:50;pointer-events:none;font-family:var(--font-mono);
+  font-size:11px;color:var(--ink-mute);letter-spacing:.14em}
+.hud .brand{text-transform:uppercase}
+.hud .pager{display:flex;align-items:center;gap:10px;pointer-events:auto}
+.hud .pager .dot{width:6px;height:6px;border-radius:50%;background:var(--ink-mute);
+  cursor:pointer;transition:background .3s,transform .3s}
+.hud .pager .dot.active{background:var(--accent);transform:scale(1.4)}
+.hud .num{color:var(--ink-dim);font-variant-numeric:tabular-nums}
+.progress{position:absolute;left:0;right:0;bottom:0;height:1px;background:rgba(233,228,213,.06);z-index:50}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--accent-2),var(--accent));
+  width:0;transition:width .7s cubic-bezier(.2,.7,.2,1)}
+
+/* corner mark (thin gold) */
+.corner{position:absolute;width:14px;height:14px;pointer-events:none;z-index:40}
+.corner.tl{top:14px;left:14px;border-top:1px solid var(--accent);border-left:1px solid var(--accent)}
+.corner.tr{top:14px;right:14px;border-top:1px solid var(--accent);border-right:1px solid var(--accent)}
+.corner.bl{bottom:14px;left:14px;border-bottom:1px solid var(--accent);border-left:1px solid var(--accent)}
+.corner.br{bottom:14px;right:14px;border-bottom:1px solid var(--accent);border-right:1px solid var(--accent)}
+
+/* utility */
+.h-eyebrow{font-family:var(--font-mono);font-size:11px;letter-spacing:.32em;
+  color:var(--accent);text-transform:uppercase}
+.h-title{font-family:var(--font-display);font-weight:700;color:var(--ink);
+  line-height:1.15;text-wrap:balance}
+.h-sub{font-family:var(--font-body);color:var(--ink-dim);line-height:1.7;text-wrap:pretty}
+.h-mono{font-family:var(--font-mono);color:var(--ink-dim);letter-spacing:.06em}
+.rule{height:1px;background:linear-gradient(90deg,var(--accent) 0,var(--accent) 40px,rgba(182,154,101,0) 100%);
+  border:none;margin:12px 0}
+
+/* ============= PAGE 1 ============= */
+#s1{background:var(--bg)}
+#s1 .paint-wrap{position:absolute;top:0;right:0;bottom:0;width:64%;overflow:hidden}
+#s1 .paint-wrap img{width:100%;height:100%;object-fit:cover;object-position:65% 50%;
+  filter:saturate(.7) contrast(1.05) brightness(.95) hue-rotate(-6deg);
+  transform:scale(1.15);
+  animation:s1zoom 8s cubic-bezier(.2,.7,.2,1) forwards}
+@keyframes s1zoom{
+  from{transform:scale(1.22) translateX(-2%)}
+  to{transform:scale(1.08) translateX(0)}
+}
+#s1 .paint-wrap::before{content:'';position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(120% 90% at 70% 50%,rgba(23,26,21,0) 40%,rgba(23,26,21,.55) 100%);z-index:2}
+#s1 .paint-wrap::after{content:'';position:absolute;inset:0;pointer-events:none;
+  box-shadow:inset 0 0 220px 30px rgba(15,18,14,.85);z-index:3}
+#s1 .left{position:absolute;top:0;bottom:0;left:0;width:50%;
+  display:flex;flex-direction:column;justify-content:center;padding:0 60px 0 var(--safe-x);z-index:5}
+#s1 .left-scrim{position:absolute;top:0;bottom:0;left:0;width:60%;pointer-events:none;z-index:4;
+  background:linear-gradient(90deg,var(--bg) 0%,var(--bg) 45%,rgba(23,26,21,.65) 75%,rgba(23,26,21,0) 100%)}
+#s1 h1{font-family:var(--font-display);font-weight:900;font-size:78px;line-height:1.02;
+  color:var(--ink);letter-spacing:.02em;text-wrap:balance}
+#s1 h1 em{font-style:normal;color:var(--accent);font-weight:700}
+#s1 .kicker{font-family:var(--font-mono);font-size:11px;letter-spacing:.4em;
+  color:var(--accent);text-transform:uppercase;margin-bottom:22px}
+#s1 .lead{margin-top:26px;font-size:20px;line-height:1.75;color:var(--ink-dim);
+  max-width:340px}
+#s1 .meta{margin-top:36px;display:flex;gap:24px;font-family:var(--font-mono);font-size:11px;
+  letter-spacing:.16em;color:var(--ink-mute)}
+#s1 .meta span b{color:var(--accent);font-weight:400}
+
+/* Loupe on cover */
+#s1 .loupe-btn{position:absolute;left:var(--safe-x);bottom:80px;z-index:6;
+  font-family:var(--font-mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;
+  color:var(--ink);background:transparent;border:1px solid var(--accent-soft);
+  padding:10px 16px;cursor:pointer;transition:all .3s;display:flex;align-items:center;gap:10px}
+#s1 .loupe-btn::before{content:'';width:6px;height:6px;background:var(--accent);border-radius:50%;
+  box-shadow:0 0 8px var(--accent)}
+#s1 .loupe-btn:hover{background:rgba(182,154,101,.08);border-color:var(--accent)}
+#s1 .loupe-btn.on{color:var(--bg);background:var(--accent)}
+#s1 .loupe{position:absolute;width:180px;height:180px;border-radius:50%;
+  border:1px solid var(--accent);overflow:hidden;pointer-events:none;
+  box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 0 0 1px rgba(233,228,213,.1);
+  z-index:7;opacity:0;transform:scale(.6);transition:opacity .35s,transform .35s;
+  left:640px;top:280px}
+#s1 .loupe.on{opacity:1;transform:scale(1)}
+#s1 .loupe img{width:100%;height:100%;object-fit:cover;
+  filter:saturate(.7) contrast(1.15) brightness(1) hue-rotate(-6deg);
+  transform:scale(3);transform-origin:center}
+#s1 .loupe::after{content:'';position:absolute;inset:0;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(23,26,21,0) 55%,rgba(23,26,21,.35) 100%);
+  box-shadow:inset 0 0 30px rgba(0,0,0,.6)}
+#s1 .loupe-cross{position:absolute;left:50%;top:50%;width:12px;height:12px;
+  transform:translate(-50%,-50%);pointer-events:none}
+#s1 .loupe-cross::before,#s1 .loupe-cross::after{content:'';position:absolute;
+  background:var(--accent)}
+#s1 .loupe-cross::before{left:0;right:0;top:50%;height:1px}
+#s1 .loupe-cross::after{top:0;bottom:0;left:50%;width:1px}
+
+/* ============= PAGE 2 ============= */
+#s2 .grid{position:absolute;inset:0}
+#s2 .left{position:absolute;left:var(--safe-x);top:var(--safe-y);width:35%;z-index:5;
+  display:flex;flex-direction:column;gap:20px}
+#s2 .right{position:absolute;right:0;top:0;bottom:0;width:60%;overflow:hidden;z-index:2}
+#s2 .right img{width:100%;height:100%;object-fit:cover;object-position:62% 42%;
+  filter:saturate(.65) contrast(1.08) brightness(.9) hue-rotate(-6deg)}
+#s2 .scrim{position:absolute;left:0;top:0;bottom:0;width:50%;z-index:4;pointer-events:none;
+  background:linear-gradient(90deg,var(--bg) 0%,var(--bg) 45%,rgba(23,26,21,.5) 75%,rgba(23,26,21,0) 100%)}
+#s2 h2{font-family:var(--font-display);font-weight:700;font-size:40px;line-height:1.15;color:var(--ink)}
+#s2 .lead{font-size:18px;line-height:1.75;color:var(--ink-dim);max-width:340px;margin-top:6px}
+#s2 .layers{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+#s2 .layer{display:flex;gap:14px;padding:14px 16px;border:1px solid var(--line);
+  background:rgba(15,18,14,.55);cursor:pointer;transition:all .35s;position:relative;overflow:hidden}
+#s2 .layer:hover,#s2 .layer.on{border-color:var(--accent-soft);background:rgba(182,154,101,.06)}
+#s2 .layer.on::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--accent)}
+#s2 .layer .idx{font-family:var(--font-mono);font-size:11px;color:var(--accent);letter-spacing:.16em;
+  padding-top:3px;min-width:22px}
+#s2 .layer .name{font-family:var(--font-display);font-size:18px;color:var(--ink);font-weight:600;
+  margin-bottom:4px}
+#s2 .layer .role{font-size:13px;color:var(--ink-dim);line-height:1.55}
+#s2 .layer.on .role{color:var(--ink)}
+/* cross-section inset */
+#s2 .section{position:absolute;right:var(--safe-x);top:calc(var(--safe-y) + 20px);
+  width:220px;z-index:6;
+  background:linear-gradient(180deg,rgba(15,18,14,.9),rgba(15,18,14,.75));
+  border:1px solid var(--line);padding:14px}
+#s2 .section .lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.2em;
+  color:var(--accent);margin-bottom:10px;text-transform:uppercase}
+#s2 .section svg{display:block;width:100%;height:120px}
+#s2 .section .note{font-size:11px;color:var(--ink-mute);margin-top:8px;line-height:1.5;font-family:var(--font-mono)}
+#s2 .section .bar{display:flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:10px;
+  color:var(--ink-dim);margin-top:6px;letter-spacing:.08em;transition:color .3s}
+#s2 .section .bar .sw{width:18px;height:6px;border-radius:1px}
+#s2 .section .bar.on{color:var(--ink)}
+
+/* ============= PAGE 3 ============= */
+#s3 .header{position:absolute;left:var(--safe-x);right:var(--safe-x);top:var(--safe-y);
+  display:flex;justify-content:space-between;align-items:flex-end;z-index:5}
+#s3 h2{font-family:var(--font-display);font-weight:700;font-size:38px;color:var(--ink);line-height:1.15}
+#s3 .header .aside{font-family:var(--font-mono);font-size:11px;letter-spacing:.22em;
+  color:var(--ink-dim);text-transform:uppercase;text-align:right;line-height:1.7}
+#s3 .compare{position:absolute;left:11%;right:11%;top:24%;height:66%;
+  overflow:hidden;background:#0A0B09;border:1px solid rgba(182,154,101,.25);
+  box-shadow:0 30px 80px rgba(0,0,0,.6);cursor:ew-resize;user-select:none;touch-action:none;z-index:3}
+#s3 .cmp-svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#s3 .handle{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);
+  left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;
+  box-shadow:0 0 12px rgba(182,154,101,.5)}
+#s3 .handle-grip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:44px;height:44px;border-radius:50%;background:var(--accent);
+  display:flex;align-items:center;justify-content:center;color:var(--bg);
+  font-family:var(--font-mono);font-size:14px;letter-spacing:.05em;font-weight:700;
+  box-shadow:0 6px 22px rgba(0,0,0,.55),0 0 0 4px rgba(23,26,21,.5);z-index:6;pointer-events:none}
+#s3 .handle-grip::before{content:'◂ ▸';font-size:10px;letter-spacing:.15em}
+#s3 .label-l,#s3 .label-r{position:absolute;top:14px;font-family:var(--font-mono);
+  font-size:10px;letter-spacing:.28em;text-transform:uppercase;
+  padding:6px 10px;background:rgba(15,18,14,.7);border:1px solid var(--line);z-index:5;
+  color:var(--ink-dim)}
+#s3 .label-l{left:14px}
+#s3 .label-r{right:14px;color:var(--accent)}
+#s3 .legend{position:absolute;left:7%;right:7%;bottom:5.5%;height:5%;
+  display:flex;align-items:center;justify-content:space-between;z-index:4;
+  font-family:var(--font-mono);font-size:11px;color:var(--ink-dim);letter-spacing:.12em}
+#s3 .legend .pos{display:flex;align-items:center;gap:8px}
+#s3 .legend .swatch{width:12px;height:12px;border:1px solid var(--accent);border-radius:50%;
+  position:relative}
+#s3 .legend .swatch::after{content:'';position:absolute;inset:3px;background:var(--accent);border-radius:50%}
+#s3 .pct{font-family:var(--font-mono);font-size:11px;color:var(--accent);letter-spacing:.16em}
+
+/* ============= PAGE 4 ============= */
+#s4 .left{position:absolute;left:var(--safe-x);top:var(--safe-y);width:32%;z-index:5;
+  display:flex;flex-direction:column;gap:16px}
+#s4 .right{position:absolute;right:0;top:0;bottom:0;width:60%;overflow:hidden;z-index:2}
+#s4 .right img{width:100%;height:100%;object-fit:cover;object-position:75% 75%;
+  filter:saturate(.65) contrast(1.05) brightness(.92) hue-rotate(-6deg);
+  transition:filter .5s ease}
+#s4 .right.mode-irr img{filter:grayscale(1) contrast(1.4) brightness(.75)}
+#s4 .right.mode-uv img{filter:grayscale(.4) contrast(1.2) brightness(.85) hue-rotate(210deg) saturate(1.4)}
+#s4 .right .ov{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .5s}
+#s4 .right.mode-irr .ov-irr{opacity:1}
+#s4 .right.mode-uv .ov-uv{opacity:1}
+#s4 .scrim{position:absolute;left:0;top:0;bottom:0;width:50%;z-index:4;pointer-events:none;
+  background:linear-gradient(90deg,var(--bg) 0%,var(--bg) 45%,rgba(23,26,21,.5) 75%,rgba(23,26,21,0) 100%)}
+#s4 h2{font-family:var(--font-display);font-weight:700;font-size:36px;line-height:1.15;color:var(--ink)}
+#s4 .lead{font-size:16px;line-height:1.7;color:var(--ink-dim);max-width:320px}
+#s4 .modes{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+#s4 .mode{padding:12px 14px;border:1px solid var(--line);background:rgba(15,18,14,.55);
+  cursor:pointer;transition:all .35s;position:relative;overflow:hidden}
+#s4 .mode:hover,#s4 .mode.on{border-color:var(--accent-soft);background:rgba(182,154,101,.06)}
+#s4 .mode.on::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--accent)}
+#s4 .mode .name{font-family:var(--font-display);font-size:16px;color:var(--ink);font-weight:600}
+#s4 .mode .desc{font-size:12px;color:var(--ink-dim);line-height:1.55;margin-top:4px}
+#s4 .mode.on .desc{color:var(--ink)}
+#s4 .caveat{margin-top:14px;padding:12px 14px;border:1px dashed var(--accent-soft);
+  font-size:12px;color:var(--ink-dim);line-height:1.6}
+#s4 .caveat b{color:var(--accent);font-weight:500;font-family:var(--font-mono);font-size:10px;
+  letter-spacing:.2em;display:block;margin-bottom:4px;text-transform:uppercase}
+#s4 .anchor{position:absolute;width:14px;height:14px;border:1px solid var(--accent);border-radius:50%;
+  transform:translate(-50%,-50%);z-index:5;pointer-events:none;
+  box-shadow:0 0 10px rgba(182,154,101,.5)}
+#s4 .anchor::after{content:'';position:absolute;left:50%;top:50%;width:3px;height:3px;
+  background:var(--accent);border-radius:50%;transform:translate(-50%,-50%)}
+
+/* ============= PAGE 5 ============= */
+#s5 .left{position:absolute;left:var(--safe-x);top:var(--safe-y);width:32%;z-index:5;
+  display:flex;flex-direction:column;gap:14px}
+#s5 .right{position:absolute;right:0;top:0;bottom:0;width:60%;overflow:hidden;z-index:2}
+#s5 .right img{width:100%;height:100%;object-fit:cover;object-position:60% 50%;
+  filter:saturate(.65) contrast(1.06) brightness(.92) hue-rotate(-6deg)}
+#s5 .scrim{position:absolute;left:0;top:0;bottom:0;width:50%;z-index:4;pointer-events:none;
+  background:linear-gradient(90deg,var(--bg) 0%,var(--bg) 45%,rgba(23,26,21,.5) 75%,rgba(23,26,21,0) 100%)}
+#s5 .leadlines{position:absolute;right:0;top:0;bottom:0;width:60%;z-index:3;pointer-events:none}
+#s5 .leadlines svg{width:100%;height:100%;display:block}
+#s5 .leadlines .ll{stroke:var(--accent);stroke-width:1.2;fill:none;
+  stroke-dasharray:var(--len);stroke-dashoffset:var(--len);
+  transition:stroke-dashoffset 1.6s cubic-bezier(.6,0,.3,1)}
+#s5.active .leadlines .ll{stroke-dashoffset:0}
+#s5 .leadlines .ll.d2{transition-delay:.25s}
+#s5 .leadlines .ll.d3{transition-delay:.5s}
+#s5 .leadlines .dot{fill:var(--accent);opacity:0}
+#s5.active .leadlines .dot{animation:dotIn .5s .8s forwards, dotPulse 2.5s 1.3s infinite}
+#s5.active .leadlines .dot.d2{animation-delay:1.05s,1.55s}
+#s5.active .leadlines .dot.d3{animation-delay:1.3s,1.8s}
+@keyframes dotIn{to{opacity:1}}
+@keyframes dotPulse{0%,100%{filter:drop-shadow(0 0 3px var(--accent))}
+  50%{filter:drop-shadow(0 0 8px var(--accent))}}
+#s5 h2{font-family:var(--font-display);font-weight:700;font-size:34px;line-height:1.18;color:var(--ink)}
+#s5 .lead{font-size:15px;line-height:1.65;color:var(--ink-dim);max-width:320px}
+#s5 .items{margin-top:6px;display:flex;flex-direction:column;gap:10px}
+#s5 .item{padding:11px 14px;border:1px solid var(--line);background:rgba(15,18,14,.55);
+  cursor:pointer;transition:all .35s;position:relative}
+#s5 .item:hover,#s5 .item.on{border-color:var(--accent-soft);background:rgba(182,154,101,.06)}
+#s5 .item.on::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--accent)}
+#s5 .item .name{font-family:var(--font-display);font-size:15px;color:var(--ink);font-weight:600}
+#s5 .item .tag{font-family:var(--font-mono);font-size:10px;color:var(--accent);
+  letter-spacing:.18em;margin-top:5px;text-transform:uppercase}
+#s5 .evidence{position:absolute;right:var(--safe-x);bottom:calc(var(--safe-y) + 8px);
+  padding:12px 16px;border:1px solid var(--accent-soft);background:rgba(15,18,14,.85);
+  z-index:6;min-width:220px;opacity:0;transform:translateY(8px);transition:all .35s}
+#s5 .evidence.on{opacity:1;transform:none}
+#s5 .evidence .t{font-family:var(--font-mono);font-size:10px;letter-spacing:.22em;
+  color:var(--accent);text-transform:uppercase;margin-bottom:6px}
+#s5 .evidence .d{font-size:12px;color:var(--ink);line-height:1.55}
+#s5 .zoom{position:absolute;width:170px;height:170px;border-radius:50%;overflow:hidden;
+  border:1px solid var(--accent);z-index:5;pointer-events:none;
+  box-shadow:0 20px 50px rgba(0,0,0,.6);opacity:0;transform:scale(.6);transition:all .35s}
+#s5 .zoom.on{opacity:1;transform:scale(1)}
+#s5 .zoom img{width:100%;height:100%;object-fit:cover;filter:saturate(.7) contrast(1.1) hue-rotate(-6deg);
+  transform-origin:center;transform:scale(3)}
+
+/* ============= PAGE 6 ============= */
+#s6 .left{position:absolute;left:var(--safe-x);top:var(--safe-y);bottom:var(--safe-y);
+  width:39%;z-index:5;display:flex;flex-direction:column;justify-content:center;gap:22px}
+#s6 .right{position:absolute;right:0;top:0;bottom:0;width:55%;overflow:hidden;z-index:2}
+#s6 .right img{width:100%;height:100%;object-fit:cover;object-position:62% 50%;
+  filter:saturate(.7) contrast(1.05) brightness(.95) hue-rotate(-6deg);
+  transform:scale(1.02)}
+#s6 .scrim{position:absolute;left:0;top:0;bottom:0;width:55%;z-index:4;pointer-events:none;
+  background:linear-gradient(90deg,var(--bg) 0%,var(--bg) 45%,rgba(23,26,21,.55) 78%,rgba(23,26,21,0) 100%)}
+#s6 h2{font-family:var(--font-display);font-weight:700;font-size:44px;line-height:1.15;color:var(--ink)}
+#s6 h2 em{font-style:normal;color:var(--accent);font-weight:700}
+#s6 .lead{font-size:18px;line-height:1.8;color:var(--ink-dim);max-width:380px}
+#s6 .quote{font-family:var(--font-display);font-size:16px;color:var(--ink);
+  padding-left:16px;border-left:2px solid var(--accent);line-height:1.7;font-style:italic}
+#s6 .btns{display:flex;gap:12px;margin-top:6px}
+#s6 .btn{font-family:var(--font-mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;
+  padding:12px 18px;background:transparent;border:1px solid var(--accent-soft);color:var(--ink);
+  cursor:pointer;transition:all .3s}
+#s6 .btn:hover{background:rgba(182,154,101,.08);border-color:var(--accent)}
+#s6 .btn.primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+#s6 .btn.primary:hover{background:transparent;color:var(--accent)}
+#s6 .foot{position:absolute;left:var(--safe-x);bottom:var(--safe-y);z-index:5;
+  font-family:var(--font-mono);font-size:10px;letter-spacing:.22em;color:var(--ink-mute);
+  text-transform:uppercase;line-height:1.7;max-width:380px}
+</style>
+</head>
+<body>
+<div id="bg-layer"></div>
+<div class="stage">
+  <div class="deck" id="deck">
+
+    <!-- SLIDE 1: 封面 — 可见的表面 -->
+    <section class="slide active" data-slide="1" id="s1">
+      <div class="paint-wrap"><img src="assets/painting.webp" alt=""></div>
+      <div class="left-scrim"></div>
+      <div class="left">
+        <div class="kicker reveal d1">Fictional · Technical Observation</div>
+        <h1 class="reveal d2">画层<br>之<em>下</em></h1>
+        <p class="lead reveal d3">先观察表面，<br>再讨论看不见的层。</p>
+        <div class="meta reveal d4">
+          <span>画作 <b>虚构教学</b></span>
+          <span>观察 <b>非实测</b></span>
+        </div>
+      </div>
+      <button class="loupe-btn reveal d5" id="loupeBtn">查看肌理</button>
+      <div class="loupe" id="loupe">
+        <img src="assets/painting.webp" alt="" id="loupeImg">
+        <div class="loupe-cross"></div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: 观点 — 一幅画，不止一层 -->
+    <section class="slide" data-slide="2" id="s2">
+      <div class="right"><img src="assets/painting.webp" alt=""></div>
+      <div class="scrim"></div>
+      <div class="left">
+        <div class="h-eyebrow reveal d1">02 · Layer Structure</div>
+        <h2 class="reveal d2">一幅画，<br>不止一层。</h2>
+        <p class="lead reveal d3">层结构解释材料关系，不等于已测得厚度。</p>
+        <div class="layers">
+          <div class="layer reveal d3" data-l="1">
+            <div class="idx">01</div>
+            <div>
+              <div class="name">底材</div>
+              <div class="role">亚麻织物 + 底稿，决定画面走向与张力。</div>
+            </div>
+          </div>
+          <div class="layer reveal d4" data-l="2">
+            <div class="idx">02</div>
+            <div>
+              <div class="name">颜料</div>
+              <div class="role">色层与肌理所在，也是观察的直接对象。</div>
+            </div>
+          </div>
+          <div class="layer reveal d5" data-l="3">
+            <div class="idx">03</div>
+            <div>
+              <div class="name">清漆</div>
+              <div class="role">覆盖保护层，随时间氧化、泛黄、反光。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="section reveal d4">
+        <div class="lbl">Cross-section · Not to scale</div>
+        <svg viewBox="0 0 200 120" preserveAspectRatio="none">
+          <!-- varnish -->
+          <rect id="s2-l3" x="10" y="18" width="180" height="10" fill="#B69A65" opacity=".35" style="transition:opacity .3s,fill .3s"/>
+          <rect x="10" y="18" width="180" height="10" fill="none" stroke="rgba(182,154,101,.5)" stroke-width=".6"/>
+          <!-- paint -->
+          <rect id="s2-l2" x="10" y="46" width="180" height="34" fill="#8FA79A" opacity=".28" style="transition:opacity .3s,fill .3s"/>
+          <rect x="10" y="46" width="180" height="34" fill="none" stroke="rgba(143,167,154,.5)" stroke-width=".6"/>
+          <!-- brush strokes hint -->
+          <path d="M14 62 Q40 58 60 63 T110 60 T160 65 T188 62" fill="none" stroke="rgba(233,228,213,.25)" stroke-width=".8"/>
+          <!-- ground -->
+          <rect id="s2-l1" x="10" y="88" width="180" height="22" fill="#5C4B33" opacity=".55" style="transition:opacity .3s,fill .3s"/>
+          <rect x="10" y="88" width="180" height="22" fill="none" stroke="rgba(233,228,213,.25)" stroke-width=".6"/>
+          <!-- weave -->
+          <g stroke="rgba(233,228,213,.15)" stroke-width=".5">
+            <line x1="10" y1="94" x2="190" y2="94"/>
+            <line x1="10" y1="100" x2="190" y2="100"/>
+            <line x1="10" y1="106" x2="190" y2="106"/>
+          </g>
+          <g stroke="rgba(233,228,213,.1)" stroke-width=".4">
+            <line x1="30" y1="88" x2="30" y2="110"/><line x1="60" y1="88" x2="60" y2="110"/>
+            <line x1="90" y1="88" x2="90" y2="110"/><line x1="120" y1="88" x2="120" y2="110"/>
+            <line x1="150" y1="88" x2="150" y2="110"/><line x1="180" y1="88" x2="180" y2="110"/>
+          </g>
+          <!-- pointer arrow -->
+          <path d="M195 34 L205 34 M200 30 L205 34 L200 38" fill="none" stroke="var(--accent)" stroke-width=".8"/>
+        </svg>
+        <div class="bar" id="s2-b1"><span class="sw" style="background:#5C4B33"></span>底材 · Ground</div>
+        <div class="bar" id="s2-b2"><span class="sw" style="background:#8FA79A"></span>颜料 · Paint</div>
+        <div class="bar" id="s2-b3"><span class="sw" style="background:#B69A65"></span>清漆 · Varnish</div>
+        <div class="note">纵剖面示意，比例失真。<br>用于示意材料关系。</div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: 对比 — 拉开一道可核对的边界 -->
+    <section class="slide" data-slide="3" id="s3">
+      <div class="header">
+        <div>
+          <div class="h-eyebrow reveal d1" style="margin-bottom:8px">03 · Verifiable Boundary</div>
+          <h2 class="reveal d2">拉开一道<br>可核对的边界。</h2>
+        </div>
+        <div class="aside reveal d2">
+          拖动金色手柄<br>
+          左右共享同一张原图
+        </div>
+      </div>
+
+      <div class="compare reveal d3" id="compare">
+        <!-- Both sides are the SAME <image> inside the SAME SVG viewBox,
+             so anchors and underdrawing share an identical coordinate system.
+             clip-path on the two <use> elements changes only the visible range. -->
+        <svg class="cmp-svg" viewBox="0 0 1536 1024" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <image id="paintImg" href="assets/painting.webp" x="0" y="0" width="1536" height="1024"
+                   preserveAspectRatio="xMidYMid slice"/>
+            <clipPath id="clipL" clipPathUnits="userSpaceOnUse">
+              <rect id="clipLrect" x="0" y="0" width="768" height="1024"/>
+            </clipPath>
+            <clipPath id="clipR" clipPathUnits="userSpaceOnUse">
+              <rect id="clipRrect" x="768" y="0" width="768" height="1024"/>
+            </clipPath>
+            <filter id="charcoal" x="0" y="0" width="100%" height="100%">
+              <feColorMatrix type="matrix" values="
+                0.29 0.58 0.11 0 0
+                0.29 0.58 0.11 0 0
+                0.29 0.58 0.11 0 0
+                0    0    0    1 0"/>
+              <feComponentTransfer>
+                <feFuncR type="linear" slope="1.35" intercept="-0.15"/>
+                <feFuncG type="linear" slope="1.35" intercept="-0.15"/>
+                <feFuncB type="linear" slope="1.35" intercept="-0.15"/>
+              </feComponentTransfer>
+            </filter>
+            <filter id="soft" x="-10%" y="-10%" width="120%" height="120%">
+              <feGaussianBlur stdDeviation=".5"/>
+            </filter>
+          </defs>
+          <!-- LEFT: generated painting (warm) -->
+          <g clip-path="url(#clipL)">
+            <use href="#paintImg"/>
+          </g>
+          <!-- RIGHT: underdrawing treatment (grayscale charcoal) + sketch lines -->
+          <g clip-path="url(#clipR)">
+            <use href="#paintImg" filter="url(#charcoal)"/>
+            <!-- Underdrawing correction: an earlier, more open right-hand pose,
+                 traced around the actual hand in painting.png. Coordinates are
+                 in the image's native 1536×1024 space, so they align perfectly
+                 with the visible hand and with the anchors below. -->
+            <g stroke="rgba(233,228,213,.82)" stroke-width="1.6" fill="none"
+               stroke-linecap="round" stroke-linejoin="round" filter="url(#soft)">
+              <!-- forearm entering from cuff -->
+              <path d="M1120 780 Q1150 762 1180 750" opacity=".55"/>
+              <path d="M1108 800 Q1140 780 1176 770 Q1210 762 1246 764" opacity=".7"/>
+              <!-- palm outline — earlier, more open version -->
+              <path d="M1246 764 Q1264 738 1268 706 Q1264 678 1248 664 Q1224 654 1202 664" opacity=".74"/>
+              <!-- thumb pulled back in the sketch -->
+              <path d="M1248 664 Q1262 636 1258 606 Q1250 584 1232 584" opacity=".7"/>
+              <!-- index finger extended differently -->
+              <path d="M1202 664 Q1180 636 1166 604 Q1158 578 1166 560" opacity=".74"/>
+              <!-- middle/ring fingers looser grouping -->
+              <path d="M1176 676 Q1154 654 1142 622 Q1134 596 1142 574" opacity=".58"/>
+              <!-- knuckle accent -->
+              <path d="M1224 654 Q1234 648 1244 652" opacity=".48"/>
+              <!-- quill shaft — held further from tip in the sketch -->
+              <path d="M1204 606 Q1224 528 1252 448 Q1278 380 1300 328" opacity=".5" stroke-dasharray="4 5"/>
+              <!-- small compositional adjustment mark near cuff -->
+              <path d="M1092 810 L1100 818 M1100 810 L1092 818" opacity=".75" stroke-width="1.3"/>
+            </g>
+          </g>
+          <!-- Anchors: shared coordinate system, drawn on top of BOTH sides -->
+          <g id="cmpAnchors">
+            <!-- Nose tip at ~(998, 405) -->
+            <g transform="translate(998,405)">
+              <circle r="14" fill="none" stroke="#B69A65" stroke-width="1.4"/>
+              <circle r="3.5" fill="#B69A65"/>
+            </g>
+            <!-- Right wrist at ~(1210, 800) -->
+            <g transform="translate(1210,800)">
+              <circle r="14" fill="none" stroke="#B69A65" stroke-width="1.4"/>
+              <circle r="3.5" fill="#B69A65"/>
+            </g>
+          </g>
+        </svg>
+        <!-- Labels -->
+        <div class="label-l">生成画作 · Generated</div>
+        <div class="label-r">人工底稿 · Underdrawing</div>
+        <!-- Handle -->
+        <div class="handle" id="cmpHandle"></div>
+        <div class="handle-grip" id="cmpGrip"></div>
+      </div>
+
+      <div class="legend reveal d4">
+        <div class="pos">
+          <div class="swatch"></div>
+          <span>鼻尖 / 手腕 · 锚点两侧重合</span>
+        </div>
+        <div class="pct" id="cmpPct">50%</div>
+        <div class="pos">
+          <span>仅手部姿态一处改稿</span>
+          <span style="color:var(--accent)">/</span>
+          <span>其他区域像素级同源</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: 流程 — 光谱不同，问题不同 -->
+    <section class="slide" data-slide="4" id="s4">
+      <div class="right" id="s4Right">
+        <img src="assets/painting.webp" alt="">
+        <div class="ov ov-irr">
+          <!-- IRR hint: brighter underdrawing-like lines in the sleeve region -->
+          <svg viewBox="0 0 1280 720" preserveAspectRatio="none" style="width:100%;height:100%">
+            <g stroke="rgba(255,240,220,.35)" stroke-width="1" fill="none" stroke-linecap="round">
+              <path d="M780 470 Q810 460 840 452 Q870 448 900 452"/>
+              <path d="M820 500 Q850 490 880 486 Q910 486 940 494"/>
+              <path d="M860 540 Q890 532 920 530"/>
+            </g>
+          </svg>
+        </div>
+        <div class="ov ov-uv">
+          <!-- UV fluorescence hint: warm halo patches where varnish unevenness -->
+          <svg viewBox="0 0 1280 720" preserveAspectRatio="none" style="width:100%;height:100%">
+            <defs>
+              <radialGradient id="uv1"><stop offset="0" stop-color="#E8B25A" stop-opacity=".55"/><stop offset="1" stop-color="#E8B25A" stop-opacity="0"/></radialGradient>
+              <radialGradient id="uv2"><stop offset="0" stop-color="#D68C3F" stop-opacity=".4"/><stop offset="1" stop-color="#D68C3F" stop-opacity="0"/></radialGradient>
+            </defs>
+            <ellipse cx="850" cy="490" rx="130" ry="80" fill="url(#uv1)"/>
+            <ellipse cx="960" cy="580" rx="90" ry="55" fill="url(#uv2)"/>
+            <ellipse cx="770" cy="560" rx="70" ry="45" fill="url(#uv2)"/>
+          </svg>
+        </div>
+        <div class="anchor" style="left:80%;top:78%"></div>
+      </div>
+      <div class="scrim"></div>
+      <div class="left">
+        <div class="h-eyebrow reveal d1">04 · Different Bands, Different Questions</div>
+        <h2 class="reveal d2">光谱不同，<br>问题不同。</h2>
+        <p class="lead reveal d3">同一段袖口，三种观察给出三种线索；每种都能看错。</p>
+        <div class="modes">
+          <div class="mode reveal d3 on" data-m="vis">
+            <div class="name">可见光</div>
+            <div class="desc">表层色彩与肌理，是"看到的画作"。</div>
+          </div>
+          <div class="mode reveal d4" data-m="irr">
+            <div class="name">红外反射 · 原理示意</div>
+            <div class="desc">有时揭示底稿，取决于颜料与材料。</div>
+          </div>
+          <div class="mode reveal d5" data-m="uv">
+            <div class="name">紫外荧光 · 原理示意</div>
+            <div class="desc">提示表层差异（补漆、清漆不均）。</div>
+          </div>
+        </div>
+        <div class="caveat reveal d5">
+          <b>可帮助观察 · 不能据此判定</b>
+          波长更长不等于无限穿透；每种成像都是"某种假设下的图像"。
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: 案例 — 记录证据，也记录不确定 -->
+    <section class="slide" data-slide="5" id="s5">
+      <div class="right"><img src="assets/painting.webp" alt=""></div>
+      <div class="scrim"></div>
+      <div class="leadlines">
+        <!-- Lead lines radiate from an origin near the right wrist outward to labels on the left.
+             The right panel occupies x=[640,1280] of the deck, i.e. width 640, height 720.
+             Anchor origins (in leadlines SVG coords 0..1280 x 0..720):
+               wrist ≈ (985, 560)  ;  varnish highlight ≈ (1080, 420)  ;  craquelure patch ≈ (870, 320)
+             Label endpoints (in the same coord system, but visually they enter the left panel). -->
+        <svg viewBox="0 0 1280 720" preserveAspectRatio="none">
+          <path class="ll d1" style="--len:520" d="M985 560 L740 560 L620 560"/>
+          <path class="ll d2" style="--len:520" d="M1080 420 L820 420 L620 420"/>
+          <path class="ll d3" style="--len:520" d="M870 320 L740 320 L620 320"/>
+          <!-- origin dots on the painting side -->
+          <circle class="dot d1" cx="985" cy="560" r="4"/>
+          <circle class="dot d2" cx="1080" cy="420" r="4"/>
+          <circle class="dot d3" cx="870" cy="320" r="4"/>
+        </svg>
+      </div>
+      <div class="left">
+        <div class="h-eyebrow reveal d1">05 · Record & Uncertainty</div>
+        <h2 class="reveal d2">记录证据，<br>也记录不确定。</h2>
+        <p class="lead reveal d3">图像可以提出假设，结论需要多种证据。</p>
+        <div class="items">
+          <div class="item reveal d3" data-i="1">
+            <div class="name">手部轮廓</div>
+            <div class="tag">图像观察 · 教学构造</div>
+          </div>
+          <div class="item reveal d4" data-i="2">
+            <div class="name">清漆表现</div>
+            <div class="tag">图像观察 · 需要材料检测</div>
+          </div>
+          <div class="item reveal d5" data-i="3">
+            <div class="name">表面裂纹</div>
+            <div class="tag">图像观察 · 需要材料检测</div>
+          </div>
+        </div>
+      </div>
+      <div class="evidence" id="s5ev">
+        <div class="t">证据类型</div>
+        <div class="d" id="s5evd">选择左侧任一记录，查看其证据层级。</div>
+      </div>
+      <div class="zoom" id="s5zoom"><img src="assets/painting.webp" alt="" id="s5zoomImg"></div>
+    </section>
+
+    <!-- SLIDE 6: 总结 — 保留问题，留下记录 -->
+    <section class="slide" data-slide="6" id="s6">
+      <div class="right"><img src="assets/painting.webp" alt=""></div>
+      <div class="scrim"></div>
+      <div class="left">
+        <div class="h-eyebrow reveal d1">06 · Keep the Question</div>
+        <h2 class="reveal d2">保留问题，<br>留下<em>记录</em>。</h2>
+        <p class="lead reveal d3">技术观察不是魔法透视，<br>更不是自动鉴真。</p>
+        <div class="quote reveal d4">
+          我们看到的每一"层"，<br>
+          都是<b style="color:var(--accent);font-style:normal">某种方法</b>给出的图像。
+        </div>
+        <div class="btns reveal d5">
+          <button class="btn primary" id="btnRecompare">重看比较</button>
+          <button class="btn" id="btnClean">关闭所有标记</button>
+        </div>
+      </div>
+      <div class="foot reveal d5">
+        虚构教学画作 · 非馆藏编号 · 无实测<br>
+        所有底稿与光谱图像均为原理示意
+      </div>
+    </section>
+
+    <!-- corners -->
+    <div class="corner tl"></div><div class="corner tr"></div>
+    <div class="corner bl"></div><div class="corner br"></div>
+
+    <!-- HUD -->
+    <div class="hud">
+      <div class="brand">A Technical Observation · N=06</div>
+      <div class="pager" id="pager"></div>
+      <div class="num" id="num">01 / 06</div>
+    </div>
+    <div class="progress"><i id="prog"></i></div>
+  </div>
+</div>
+
+<script>
+/* ---------- background layer ---------- */
+(function(){
+  const c=document.createElement('canvas');
+  c.style.cssText='width:100%;height:100%;display:block';
+  document.getElementById('bg-layer').appendChild(c);
+  const ctx=c.getContext('2d');
+  function resize(){
+    const dpr=Math.min(window.devicePixelRatio||1,1.5);
+    c.width=window.innerWidth*dpr;c.height=window.innerHeight*dpr;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  resize();window.addEventListener('resize',resize);
+  // pre-render grain tile
+  const tile=document.createElement('canvas');tile.width=tile.height=180;
+  const tctx=tile.getContext('2d');
+  const td=tctx.createImageData(180,180);
+  for(let i=0;i<td.data.length;i+=4){
+    const v=Math.random()*22;
+    td.data[i]=v;td.data[i+1]=v*1.05;td.data[i+2]=v*.9;td.data[i+3]=18;
+  }
+  tctx.putImageData(td,0,0);
+  let t=0;
+  function draw(){
+    t+=.008;
+    const W=window.innerWidth,H=window.innerHeight;
+    // deep olive gradient
+    const g=ctx.createRadialGradient(W*.55,H*.5,120,W*.5,H*.5,Math.max(W,H)*.75);
+    g.addColorStop(0,'#1D211B');
+    g.addColorStop(.5,'#14170F');
+    g.addColorStop(1,'#080906');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    // slow drifting warm glow
+    const gx=W*(.5+Math.sin(t*.3)*.05);
+    const gy=H*(.5+Math.cos(t*.24)*.04);
+    const g2=ctx.createRadialGradient(gx,gy,0,gx,gy,Math.max(W,H)*.5);
+    g2.addColorStop(0,'rgba(182,154,101,.06)');
+    g2.addColorStop(1,'rgba(182,154,101,0)');
+    ctx.fillStyle=g2;ctx.fillRect(0,0,W,H);
+    // grain
+    const pat=ctx.createPattern(tile,'repeat');
+    ctx.fillStyle=pat;ctx.globalAlpha=.9;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;
+    // vignette
+    const vg=ctx.createRadialGradient(W*.5,H*.5,Math.min(W,H)*.3,W*.5,H*.5,Math.max(W,H)*.72);
+    vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.55)');
+    ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ---------- per-slide inits ---------- */
+window.slideInits[1] = function(){
+  if(window.__s1_init) return; window.__s1_init=true;
+  const btn=document.getElementById('loupeBtn');
+  const loupe=document.getElementById('loupe');
+  const limg=document.getElementById('loupeImg');
+  const paintWrap=document.querySelector('#s1 .paint-wrap');
+  btn.addEventListener('click',e=>{
+    e.stopPropagation();
+    btn.classList.toggle('on');
+    loupe.classList.toggle('on');
+  });
+  // move loupe sampling center (does NOT distort painting)
+  paintWrap.addEventListener('mousemove',e=>{
+    if(!loupe.classList.contains('on')) return;
+    const r=paintWrap.getBoundingClientRect();
+    // convert client to deck coords (1280x720)
+    const sx=1280/ r.width;
+    const x=(e.clientX - r.left)*sx;
+    const y=(e.clientY - r.top)*sx;
+    // loupe sits in deck coords; paintWrap starts at deck x = 1280 - 1280*.64 = 460.8
+    const wrapLeft = 1280 - 1280*0.64;
+    const lx = wrapLeft + x - 90;
+    const ly = y - 90;
+    loupe.style.left = lx+'px';
+    loupe.style.top  = ly+'px';
+    // sample center via object-position on the small img
+    // paintWrap uses object-position 65% 50%; compute normalized mouse within displayed image
+    // We approximate: set loupe img transform-origin to align sampling.
+    const nx = (x / (1280*0.64)) * 100;
+    const ny = (y / 720) * 100;
+    limg.style.objectPosition = nx+'% '+ny+'%';
+  });
+};
+
+window.slideInits[6] = function(){
+  if(window.__s6_init) return; window.__s6_init=true;
+  document.getElementById('btnRecompare').addEventListener('click',e=>{
+    e.stopPropagation();
+    window.__goto(3);
+  });
+  document.getElementById('btnClean').addEventListener('click',e=>{
+    e.stopPropagation();
+    // "close all markers" = show pure image: dim the scrim slightly & remove accent corners
+    document.querySelector('#s6 .scrim').style.opacity = '.7';
+  });
+};
+
+window.slideInits[5] = function(){
+  if(window.__s5_init) return; window.__s5_init=true;
+  const items=document.querySelectorAll('#s5 .item');
+  const ev=document.getElementById('s5ev');
+  const evd=document.getElementById('s5evd');
+  const zoom=document.getElementById('s5zoom');
+  const zoomImg=document.getElementById('s5zoomImg');
+  const data={
+    1:{t:'图像观察 · 教学构造',
+       d:'底稿线是本页为教学目的绘制的构造线，非实测红外反射图像。',
+       pos:'77% 78%', op:'3', zoomXY:[77,78]},
+    2:{t:'图像观察 · 需要材料检测',
+       d:'清漆反光差异只能提出"表层不均"的假设，是否修复须取样检测。',
+       pos:'84% 58%', op:'3.4', zoomXY:[84,58]},
+    3:{t:'图像观察 · 需要材料检测',
+       d:'表面裂纹可见走向与密度，成因（干燥、应力、老化）须结合材料判断。',
+       pos:'68% 44%', op:'3.2', zoomXY:[68,44]}
+  };
+  function activate(id){
+    items.forEach(x=>x.classList.toggle('on', +x.dataset.i===id));
+    const d=data[id];
+    ev.classList.add('on');
+    document.querySelector('#s5ev .t').textContent=d.t;
+    evd.textContent=d.d;
+    // zoom loupe positioned over the painting area
+    zoom.style.left = 'calc(' + d.zoomXY[0] + '% - 85px + 640px * 0)';
+    // zoom sits inside #s5; the right panel starts at x=640 (deck coord), width=640.
+    // We want zoom centered at painting point (zoomXY%). Painting panel maps deck x=[640,1280].
+    const cx = 640 + (d.zoomXY[0]/100) * 640;
+    const cy = (d.zoomXY[1]/100) * 720;
+    zoom.style.left = (cx - 85)+'px';
+    zoom.style.top  = (cy - 85)+'px';
+    // sampling via object-position on zoom img, plus scale up for true zoom
+    zoomImg.style.objectPosition = d.zoomXY[0]+'% '+d.zoomXY[1]+'%';
+    zoomImg.style.transform = 'scale(3.2)';
+    zoom.classList.add('on');
+  }
+  items.forEach(x=>x.addEventListener('click',e=>{e.stopPropagation();activate(+x.dataset.i)}));
+  setTimeout(()=>activate(1), 900);
+};
+
+window.slideInits[4] = function(){
+  if(window.__s4_init) return; window.__s4_init=true;
+  const right=document.getElementById('s4Right');
+  const modes=document.querySelectorAll('#s4 .mode');
+  function setMode(m){
+    modes.forEach(x=>x.classList.toggle('on', x.dataset.m===m));
+    right.classList.remove('mode-vis','mode-irr','mode-uv');
+    right.classList.add('mode-'+m);
+  }
+  modes.forEach(x=>x.addEventListener('click',e=>{e.stopPropagation();setMode(x.dataset.m)}));
+  setTimeout(()=>setMode('vis'), 700);
+};
+
+window.slideInits[3] = function(){
+  if(window.__s3_init) return; window.__s3_init=true;
+  const cmp=document.getElementById('compare');
+  const clipLrect=document.getElementById('clipLrect');
+  const clipRrect=document.getElementById('clipRrect');
+  const handle=document.getElementById('cmpHandle');
+  const grip=document.getElementById('cmpGrip');
+  const pctEl=document.getElementById('cmpPct');
+  const W=1536;  // image width in SVG userSpace
+  let pos = window.__s3_pos ?? 50;   // percent 0..100
+  function apply(p){
+    p = Math.max(0, Math.min(100, p));
+    window.__s3_pos = p;
+    const split = (p/100) * W;
+    clipLrect.setAttribute('x', 0);
+    clipLrect.setAttribute('width', split);
+    clipRrect.setAttribute('x', split);
+    clipRrect.setAttribute('width', W - split);
+    handle.style.left = p + '%';
+    grip.style.left   = p + '%';
+    pctEl.textContent = Math.round(p) + '%';
+  }
+  apply(pos);
+  let dragging=false;
+  function fromClient(cx){
+    const r=cmp.getBoundingClientRect();
+    return ((cx - r.left) / r.width) * 100;
+  }
+  cmp.addEventListener('pointerdown',e=>{
+    e.stopPropagation();
+    dragging=true;
+    cmp.setPointerCapture(e.pointerId);
+    apply(fromClient(e.clientX));
+  });
+  cmp.addEventListener('pointermove',e=>{
+    if(!dragging) return;
+    e.stopPropagation();
+    apply(fromClient(e.clientX));
+  });
+  cmp.addEventListener('pointerup',e=>{
+    dragging=false;
+    try{cmp.releasePointerCapture(e.pointerId)}catch(_){}
+  });
+  cmp.addEventListener('pointercancel',()=>{dragging=false});
+  cmp.addEventListener('click',e=>e.stopPropagation());
+};
+
+window.slideInits[2] = function(){
+  if(window.__s2_init) return; window.__s2_init=true;
+  const layers=document.querySelectorAll('#s2 .layer');
+  const bars={1:document.getElementById('s2-b1'),2:document.getElementById('s2-b2'),3:document.getElementById('s2-b3')};
+  const rects={1:document.getElementById('s2-l1'),2:document.getElementById('s2-l2'),3:document.getElementById('s2-l3')};
+  function highlight(id){
+    layers.forEach(l=>l.classList.toggle('on', +l.dataset.l===id));
+    Object.keys(bars).forEach(k=>bars[k].classList.toggle('on', +k===id));
+    Object.keys(rects).forEach(k=>{
+      if(!rects[k]) return;
+      rects[k].setAttribute('opacity', +k===id ? '.85' : (k==='1'?'.55':(k==='2'?'.28':'.35')));
+    });
+  }
+  layers.forEach(l=>{
+    l.addEventListener('click',e=>{e.stopPropagation();highlight(+l.dataset.l)});
+  });
+  // default: paint layer
+  setTimeout(()=>highlight(2), 700);
+};
+
+/* ---------- deck fit ---------- */
+(function(){
+  const deck=document.getElementById('deck');
+  function fit(){
+    const s=Math.min(window.innerWidth/1280,window.innerHeight/720);
+    deck.style.transform='scale('+s+')';
+  }
+  fit();window.addEventListener('resize',fit);
+})();
+
+/* ---------- navigation ---------- */
+(function(){
+  const slides=[...document.querySelectorAll('.slide')];
+  const N=slides.length;
+  const num=document.getElementById('num');
+  const prog=document.getElementById('prog');
+  const pager=document.getElementById('pager');
+  for(let i=0;i<N;i++){
+    const d=document.createElement('div');d.className='dot'+(i===0?' active':'');
+    d.dataset.i=i+1;
+    d.addEventListener('click',e=>{e.stopPropagation();goto(i+1)});
+    pager.appendChild(d);
+  }
+  const dots=[...pager.children];
+  let cur=1;
+  function goto(n){
+    n=Math.max(1,Math.min(N,n));
+    if(n===cur)return;
+    slides.forEach((s,i)=>{
+      s.classList.remove('active','prev');
+      if(i+1===n) s.classList.add('active');
+      else if(i+1<n) s.classList.add('prev');
+    });
+    cur=n;
+    dots.forEach((d,i)=>d.classList.toggle('active',i+1===n));
+    num.textContent=String(n).padStart(2,'0')+' / '+String(N).padStart(2,'0');
+    prog.style.width=(n/N*100)+'%';
+    if(window.slideInits[n]) try{window.slideInits[n]()}catch(e){console.error(e)}
+    document.dispatchEvent(new CustomEvent('slidechange',{detail:{n}}));
+  }
+  window.__goto=goto;
+  window.addEventListener('keydown',e=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+    if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();goto(cur+1)}
+    else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();goto(cur-1)}
+    else if(e.key==='Home'){goto(1)} else if(e.key==='End'){goto(N)}
+  });
+  // click to advance (only non-interactive)
+  document.getElementById('deck').addEventListener('click',e=>{
+    if(e.target.closest('button, .layer, .mode, .item, .compare, .dot, .btn, input, [data-nointeract]'))return;
+    goto(cur+1);
+  });
+  window.addEventListener('load',()=>{
+    window.focus();
+    const q=new URLSearchParams(location.search).get('slide');
+    if(q){const n=parseInt(q,10);if(n>=1&&n<=N){goto(n)}}
+    else { prog.style.width=(1/N*100)+'%'; if(window.slideInits[1]) try{window.slideInits[1]()}catch(e){console.error(e)} }
+  });
+})();
+</script>
+</body>
+</html>

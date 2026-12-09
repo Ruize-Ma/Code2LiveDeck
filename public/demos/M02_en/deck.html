@@ -1,0 +1,1956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Fork in the Light — Black Holes, Curvature, and the Escape Boundary</title>
+<meta name="viewport" content="width=1280, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;1,9..144,300;1,9..144,500&family=Manrope:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>window.slideInits = window.slideInits || {};</script>
+<script src="../../vendor/three-r128.min.js"></script>
+<style>
+:root{
+  --bg:#050812;
+  --bg2:#0a1226;
+  --ink:#F0F4FA;
+  --muted:#98A5BC;
+  --core:#FFF8E2;
+  --ring:#F5A642;
+  --disk:#B8581E;
+  --photon:#6CE0FF;
+  --well:#4DA8D8;
+  --sapphire:#2E4B73;
+  --safe-x:5%;
+  --safe-y:8%;
+  --gap-s:12px;
+  --gap-m:24px;
+  --gap-l:48px;
+  --fs-min:16px;
+  --font-display:'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-body:'Manrope', system-ui, sans-serif;
+  --font-mono:'JetBrains Mono', ui-monospace, monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:#000;color:var(--ink);
+  font-family:var(--font-body);overflow:hidden}
+#bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 70% 50%, #0b1230 0%, #050812 55%, #020409 100%)}
+#bg-layer canvas{display:block;width:100%;height:100%}
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+.deck{position:relative;width:1280px;height:720px;overflow:hidden;
+  transform-origin:center center;
+  background:transparent}
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .55s cubic-bezier(.2,.7,.2,1)}
+.slide.active{opacity:1;visibility:visible;pointer-events:auto}
+.slide.entering .rise{animation:rise .8s cubic-bezier(.2,.7,.2,1) both}
+.slide.entering .rise-2{animation:rise .95s .12s cubic-bezier(.2,.7,.2,1) both}
+.slide.entering .rise-3{animation:rise 1.05s .24s cubic-bezier(.2,.7,.2,1) both}
+.slide.entering .fade{animation:fadeIn 1.1s .3s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+/* left directional scrim — no vertical hard seam */
+.left-scrim{position:absolute;top:0;left:0;width:60%;height:100%;pointer-events:none;
+  background:linear-gradient(90deg, rgba(5,8,18,.98) 0%, rgba(5,8,18,.98) 24%, rgba(5,8,18,.88) 32%, rgba(5,8,18,.55) 40%, rgba(5,8,18,.18) 48%, rgba(5,8,18,0) 58%);
+  z-index:2}
+.right-scrim{position:absolute;top:0;right:0;width:52%;height:100%;pointer-events:none;
+  background:linear-gradient(-90deg, rgba(5,8,18,.94) 0%, rgba(5,8,18,.94) 22%, rgba(5,8,18,.6) 38%, rgba(5,8,18,0) 62%);
+  z-index:2}
+.bottom-scrim{position:absolute;bottom:0;left:0;width:100%;height:36%;pointer-events:none;
+  background:linear-gradient(0deg, rgba(5,8,18,.85) 0%, rgba(5,8,18,.3) 55%, rgba(5,8,18,0) 100%);
+  z-index:2}
+
+/* Typography */
+.eyebrow{font-family:var(--font-mono);font-size:12px;letter-spacing:.28em;
+  text-transform:uppercase;color:var(--photon);opacity:.85}
+.eyebrow.gold{color:var(--ring)}
+.h-hero{font-family:var(--font-display);font-style:italic;font-weight:400;
+  font-size:58px;line-height:1.02;letter-spacing:-.01em;color:var(--core)}
+.h-hero .em{color:var(--ring);font-style:italic}
+.h-title{font-family:var(--font-display);font-weight:500;
+  font-size:36px;line-height:1.08;letter-spacing:-.005em;color:var(--ink)}
+.h-title .em{color:var(--ring);font-style:italic;font-weight:400}
+.body{font-family:var(--font-body);font-weight:300;font-size:20px;line-height:1.5;
+  color:var(--ink);opacity:.92;max-width:36ch}
+.caption{font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;
+  color:var(--muted);text-transform:uppercase}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+
+/* HUD */
+.hud{position:absolute;left:0;right:0;bottom:0;height:48px;z-index:60;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 24px;pointer-events:none}
+.hud .brand{font-family:var(--font-mono);font-size:11px;letter-spacing:.28em;
+  color:var(--muted);text-transform:uppercase;pointer-events:auto}
+.hud .brand b{color:var(--ring);font-weight:500}
+.hud .pager{display:flex;gap:6px;align-items:center;pointer-events:auto}
+.hud .pager button{
+  width:22px;height:22px;border-radius:50%;border:1px solid rgba(152,165,188,.35);
+  background:rgba(152,165,188,.06);color:var(--muted);
+  font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;
+  cursor:pointer;transition:all .25s;
+  display:flex;align-items:center;justify-content:center;padding:0}
+.hud .pager button:hover{border-color:var(--photon);color:var(--photon)}
+.hud .pager button.active{background:var(--ring);border-color:var(--ring);color:#0a0a0a;
+  box-shadow:0 0 12px rgba(245,166,66,.5)}
+.hud .progress{position:absolute;bottom:0;left:0;height:2px;background:linear-gradient(90deg,var(--photon),var(--ring));
+  width:0%;transition:width .5s cubic-bezier(.2,.7,.2,1);z-index:61}
+
+/* generic interactive card */
+.console{position:absolute;background:linear-gradient(180deg, rgba(10,18,38,.65), rgba(5,8,18,.85));
+  border:1px solid rgba(108,224,255,.18);border-radius:10px;padding:18px 20px;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  z-index:20}
+.console h4{font-family:var(--font-mono);font-size:11px;letter-spacing:.24em;
+  text-transform:uppercase;color:var(--photon);margin-bottom:14px;font-weight:500}
+.slider-row{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.slider-row label{font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--muted);min-width:56px}
+.slider-row .val{font-family:var(--font-mono);font-size:13px;color:var(--core);
+  min-width:70px;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;
+  flex:1;height:4px;border-radius:2px;
+  background:linear-gradient(90deg, rgba(108,224,255,.5), rgba(245,166,66,.5));
+  outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;
+  width:14px;height:14px;border-radius:50%;background:var(--core);
+  border:2px solid var(--ring);box-shadow:0 0 10px rgba(245,166,66,.7);cursor:pointer}
+input[type=range]::-moz-range-thumb{
+  width:14px;height:14px;border-radius:50%;background:var(--core);
+  border:2px solid var(--ring);box-shadow:0 0 10px rgba(245,166,66,.7);cursor:pointer}
+.btn{font-family:var(--font-mono);font-size:11px;letter-spacing:.2em;
+  text-transform:uppercase;padding:9px 14px;border-radius:6px;
+  border:1px solid rgba(108,224,255,.35);background:rgba(10,18,38,.5);
+  color:var(--ink);cursor:pointer;transition:all .22s;font-weight:500}
+.btn:hover{background:rgba(108,224,255,.14);border-color:var(--photon);
+  box-shadow:0 0 12px rgba(108,224,255,.25)}
+.btn.gold{border-color:rgba(245,166,66,.5);color:var(--ring)}
+.btn.gold:hover{background:rgba(245,166,66,.15);border-color:var(--ring);
+  box-shadow:0 0 14px rgba(245,166,66,.35)}
+.btn.on{background:var(--ring);color:#0a0a0a;border-color:var(--ring)}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-block;padding:4px 10px;border-radius:14px;
+  font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;
+  border:1px solid rgba(152,165,188,.35);color:var(--muted);
+  background:rgba(152,165,188,.05);text-transform:uppercase;cursor:pointer;
+  transition:all .2s}
+.chip.on{border-color:var(--ring);color:var(--ring);
+  background:rgba(245,166,66,.08);box-shadow:0 0 8px rgba(245,166,66,.3)}
+.chip:hover{border-color:var(--photon);color:var(--photon)}
+
+/* Slide 1 layout */
+#s1 .read{position:absolute;left:5%;top:16%;width:29%;z-index:10}
+#s1 .title{margin-bottom:22px}
+#s1 .body{margin-bottom:26px}
+#s1 .controls{position:absolute;left:5%;bottom:9%;z-index:10}
+#s1 .cover-side-meta{position:absolute;left:5%;bottom:16%;z-index:10;
+  display:flex;flex-direction:column;gap:8px}
+#s1 .cover-side-meta .item{font-family:var(--font-mono);font-size:11px;letter-spacing:.24em;
+  text-transform:uppercase;color:var(--muted)}
+#s1 .cover-side-meta .item b{color:var(--ring);font-weight:500}
+
+/* Slide 2 */
+#s2 .read{position:absolute;left:5%;top:12%;width:28%;z-index:10}
+#s2 .console{left:5%;bottom:12%;width:33%;z-index:15}
+#s2 .stage-note{position:absolute;right:4%;top:12%;width:22%;z-index:10;text-align:right}
+
+/* Slide 3 */
+#s3 .formula{position:absolute;left:5%;top:10%;right:5%;z-index:10}
+#s3 .ruler{position:absolute;left:5%;right:5%;top:42%;bottom:14%;z-index:10}
+#s3 .presets{position:absolute;left:5%;right:5%;bottom:6%;z-index:12;
+  display:flex;gap:14px;justify-content:center}
+#s3 .preset-card{padding:12px 22px;border-radius:10px;
+  border:1px solid rgba(152,165,188,.25);background:rgba(10,18,38,.65);
+  cursor:pointer;transition:all .25s;text-align:center;min-width:150px}
+#s3 .preset-card.on{border-color:var(--ring);
+  background:linear-gradient(180deg, rgba(245,166,66,.14), rgba(10,18,38,.85));
+  box-shadow:0 0 18px rgba(245,166,66,.35)}
+#s3 .preset-card .name{font-family:var(--font-display);font-style:italic;
+  font-size:18px;color:var(--ink);margin-bottom:4px}
+#s3 .preset-card .val{font-family:var(--font-mono);font-size:14px;color:var(--ring);
+  font-variant-numeric:tabular-nums}
+#s3 .preset-card .sub{font-family:var(--font-mono);font-size:10px;letter-spacing:.2em;
+  color:var(--muted);text-transform:uppercase;margin-top:2px}
+
+/* Slide 4 */
+#s4 .read{position:absolute;left:5%;top:12%;width:24%;z-index:10}
+#s4 .console{left:5%;bottom:10%;width:26%;z-index:15}
+#s4 .stage-note{position:absolute;right:5%;top:12%;width:22%;z-index:10;text-align:right}
+#s4 .stage-note .caption{color:var(--photon)}
+#s4 .stage-note .lg{font-family:var(--font-display);font-style:italic;
+  font-size:22px;color:var(--core);line-height:1.2;margin-top:6px}
+#s4 .stage-note .legend{margin-top:14px;text-align:right}
+#s4 .stage-note .legend .row{display:flex;justify-content:flex-end;align-items:center;gap:10px;
+  font-family:var(--font-mono);font-size:12px;color:var(--ink);margin-top:6px;letter-spacing:.06em}
+#s4 .stage-note .legend .swatch{width:18px;height:2px;border-radius:1px}
+#s4 .stage-note .legend .swatch.gold{background:var(--ring)}
+#s4 .stage-note .legend .swatch.dash{background:repeating-linear-gradient(90deg,var(--core) 0 4px, transparent 4px 8px)}
+
+/* Slide 5 */
+#s5 .read{position:absolute;right:5%;top:12%;width:29%;z-index:10;text-align:right}
+#s5 .console{right:5%;bottom:10%;width:29%;z-index:15}
+#s5 .clocks{position:absolute;right:5%;top:36%;width:29%;z-index:11;
+  display:flex;justify-content:space-between;gap:16px}
+#s5 .clock-box{width:150px;text-align:center}
+#s5 .clock-box svg{width:130px;height:130px}
+#s5 .clock-box .label{font-family:var(--font-mono);font-size:10px;letter-spacing:.24em;
+  text-transform:uppercase;color:var(--muted);margin-top:8px}
+#s5 .clock-box .rate{font-family:var(--font-mono);font-size:14px;color:var(--ring);
+  font-variant-numeric:tabular-nums;margin-top:4px}
+#s5 .stage-label{position:absolute;left:6%;top:12%;z-index:10;max-width:26%}
+#s5 .stage-label .caption{color:var(--photon)}
+#s5 .stage-label h3{font-family:var(--font-display);font-style:italic;font-size:22px;
+  color:var(--core);margin-top:6px}
+#s5 .stage-note{position:absolute;left:6%;bottom:10%;z-index:10;max-width:30%;
+  font-family:var(--font-body);font-size:14px;color:var(--muted);line-height:1.5}
+
+/* Slide 6 */
+#s6 .title-row{position:absolute;left:5%;top:8%;right:5%;z-index:10}
+#s6 .strip{position:absolute;left:5%;right:5%;height:22%;z-index:10;
+  border:1px solid rgba(152,165,188,.18);border-radius:12px;
+  background:linear-gradient(90deg, rgba(10,18,38,.75), rgba(5,8,18,.35));
+  padding:18px 24px;display:flex;gap:20px;align-items:center;cursor:pointer;
+  transition:all .3s}
+#s6 .strip:hover, #s6 .strip.on{border-color:var(--ring);
+  background:linear-gradient(90deg, rgba(245,166,66,.1), rgba(5,8,18,.5));
+  box-shadow:0 0 24px rgba(245,166,66,.2)}
+#s6 .strip.s1{top:26%}
+#s6 .strip.s2{top:50%}
+#s6 .strip.s3{top:74%}
+#s6 .strip .num{font-family:var(--font-display);font-style:italic;font-size:44px;
+  color:var(--ring);opacity:.6;line-height:1;min-width:56px}
+#s6 .strip .txt{flex:1}
+#s6 .strip .name{font-family:var(--font-display);font-weight:500;font-size:22px;
+  color:var(--ink);margin-bottom:4px}
+#s6 .strip .desc{font-family:var(--font-body);font-size:13px;color:var(--muted);
+  line-height:1.45;max-width:60ch}
+#s6 .strip .desc .y{color:var(--photon)}
+#s6 .strip .desc .n{color:var(--ring)}
+#s6 .strip .prev{width:120px;height:60px;flex-shrink:0;position:relative}
+#s6 .strip .prev svg{width:100%;height:100%}
+
+/* Cover title treatment */
+.cover-eyebrow{font-family:var(--font-mono);font-size:11px;letter-spacing:.36em;
+  text-transform:uppercase;color:var(--photon);margin-bottom:20px}
+.cover-eyebrow .dot{display:inline-block;width:6px;height:6px;border-radius:50%;
+  background:var(--ring);margin-right:10px;vertical-align:middle;
+  box-shadow:0 0 8px var(--ring)}
+.cover-title{font-family:var(--font-display);font-style:italic;font-weight:300;
+  font-size:74px;line-height:.98;letter-spacing:-.015em;color:var(--core);
+  margin-bottom:6px}
+.cover-title .em{color:var(--ring);font-weight:400}
+.cover-sub{font-family:var(--font-display);font-style:italic;font-weight:300;
+  font-size:22px;color:var(--muted);letter-spacing:.02em;margin-top:14px;
+  max-width:24ch;line-height:1.4}
+.cover-meta{margin-top:36px;display:flex;gap:22px;align-items:center}
+.cover-meta .item{font-family:var(--font-mono);font-size:10px;letter-spacing:.24em;
+  text-transform:uppercase;color:var(--muted)}
+.cover-meta .item b{color:var(--ring);font-weight:500}
+
+/* Utility */
+.divider{width:40px;height:1px;background:linear-gradient(90deg,var(--ring),transparent);
+  margin:16px 0}
+.big-eq{font-family:var(--font-display);font-style:italic;font-weight:400;
+  color:var(--core);letter-spacing:.005em}
+.big-eq .var{color:var(--ring)}
+.big-eq .sup{font-size:.55em;vertical-align:super}
+.big-eq .frac{display:inline-block;text-align:center;vertical-align:middle}
+.big-eq .frac .num,.big-eq .frac .den{display:block;font-size:.5em;line-height:1}
+.big-eq .frac .num{border-bottom:1.5px solid var(--muted);padding-bottom:2px}
+.big-eq .frac .den{padding-top:2px}
+</style>
+</head>
+<body>
+
+<div id="bg-layer"></div>
+
+<div class="stage">
+  <div class="deck" id="deck">
+
+    <!-- SLIDE 1: Cover — Before the Deep Well -->
+    <section class="slide active" data-slide="1" id="s1">
+      <div class="left-scrim"></div>
+      <div class="read">
+        <div class="rise">
+          <div class="cover-eyebrow"><span class="dot"></span>Interstellar &middot; Live</div>
+          <h1 class="cover-title">Fork in<br>the <span class="em">Light.</span></h1>
+          <div class="cover-sub">Black holes, curvature,<br>and the escape boundary.</div>
+        </div>
+        <div class="rise-2" style="margin-top:32px">
+          <p class="body" style="font-size:18px;max-width:26ch">The grid is an intuitive metaphor. Light paths are the testable physics.</p>
+        </div>
+      </div>
+      <div class="cover-side-meta rise-3">
+        <div class="item"><b>06</b> slides</div>
+        <div class="item"><b>RK4</b> null geodesics</div>
+        <div class="item">Use &larr; &rarr; keys</div>
+      </div>
+      <div class="controls rise-3">
+        <div class="btn-row">
+          <button class="btn gold on" id="s1-grid">Show Grid</button>
+          <button class="btn" id="s1-photons">Photons: On</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: Radius vs Mass -->
+    <section class="slide" data-slide="2" id="s2">
+      <div class="left-scrim"></div>
+      <div class="read rise">
+        <div class="eyebrow gold">02 &middot; Radius vs. Mass</div>
+        <h2 class="h-title" style="margin-top:14px">Compressing a sphere<br>does <span class="em">not</span> strengthen<br>its exterior field.</h2>
+        <div class="divider"></div>
+        <p class="body" style="font-size:18px;margin-top:16px;max-width:30ch">
+          Fix the mass. Shrink the radius toward the Schwarzschild limit.
+          The exterior grid at a fixed distance stays exactly the same —
+          only the surface brightness climbs.
+        </p>
+      </div>
+
+      <div class="stage-note rise-2">
+        <div class="caption">External field &middot; fixed r</div>
+        <div class="mono" style="font-size:32px;color:var(--core);margin-top:8px;letter-spacing:-.01em">g(r) = GM/r²</div>
+        <div class="caption" style="margin-top:8px;color:var(--muted)">unchanged as R → R<sub>S</sub></div>
+      </div>
+
+      <div class="console rise-3">
+        <h4>Parameter Console</h4>
+        <div class="slider-row">
+          <label>Radius</label>
+          <input type="range" id="s2-radius" min="1.1" max="3.0" step="0.01" value="2.4">
+          <div class="val" id="s2-radius-val">2.40 R<sub>S</sub></div>
+        </div>
+        <div style="font-family:var(--font-mono);font-size:10px;letter-spacing:.2em;
+          text-transform:uppercase;color:var(--muted);margin:14px 0 8px">Mass tier</div>
+        <div class="btn-row" id="s2-mass-row">
+          <button class="chip on" data-m="1">1&times; M</button>
+          <button class="chip" data-m="2">2&times; M</button>
+          <button class="chip" data-m="3">3&times; M</button>
+        </div>
+        <div style="margin-top:16px;display:flex;justify-content:space-between;
+          font-family:var(--font-mono);font-size:11px;color:var(--muted)">
+          <span>Surface T<sub>eff</sub></span>
+          <span id="s2-temp" style="color:var(--ring)">1.0&times;</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;
+          font-family:var(--font-mono);font-size:11px;color:var(--muted);margin-top:4px">
+          <span>Compactness GM/Rc²</span>
+          <span id="s2-compact" style="color:var(--photon)">0.21</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: One Scale Formula -->
+    <section class="slide" data-slide="3" id="s3">
+      <div class="bottom-scrim"></div>
+      <div class="formula rise">
+        <div class="eyebrow gold" style="text-align:center">03 &middot; A single length that scales everything</div>
+        <div style="text-align:center;margin-top:20px">
+          <span class="big-eq" style="font-size:78px">
+            <span class="var">R</span><sub style="font-size:.45em;color:var(--muted)">S</sub>
+            &nbsp;=&nbsp;
+            <span class="frac">
+              <span class="num">2 G M</span>
+              <span class="den">c<span class="sup">2</span></span>
+            </span>
+          </span>
+        </div>
+        <div style="text-align:center;margin-top:22px;color:var(--muted);font-size:16px;
+          font-family:var(--font-body);max-width:60ch;margin-left:auto;margin-right:auto">
+          The Schwarzschild radius grows linearly with mass. Halve the mass, halve the horizon.
+          The span from a pebble to a galaxy-spanning monster covers 24 orders of magnitude.
+        </div>
+      </div>
+
+      <div class="ruler rise-2">
+        <svg id="s3-svg" viewBox="0 0 1180 200" preserveAspectRatio="xMidYMid meet"
+             style="width:100%;height:100%;display:block">
+          <defs>
+            <linearGradient id="s3-grad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#2E4B73"/>
+              <stop offset="0.4" stop-color="#4DA8D8"/>
+              <stop offset="0.75" stop-color="#F5A642"/>
+              <stop offset="1" stop-color="#FFF8E2"/>
+            </linearGradient>
+            <radialGradient id="s3-marker" cx="0.5" cy="0.5" r="0.5">
+              <stop offset="0" stop-color="#FFF8E2"/>
+              <stop offset="0.4" stop-color="#F5A642"/>
+              <stop offset="1" stop-color="#F5A642" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <!-- horizontal ruler line -->
+          <line x1="60" y1="100" x2="1120" y2="100" stroke="url(#s3-grad)" stroke-width="2"/>
+          <!-- ticks & labels — log scale from 10^-3 m to 10^11 m -->
+          <g id="s3-ticks"></g>
+          <!-- marker -->
+          <g id="s3-marker-g" transform="translate(60,100)">
+            <circle r="24" fill="url(#s3-marker)"/>
+            <circle r="6" fill="#FFF8E2"/>
+            <line x1="0" y1="-30" x2="0" y2="-56" stroke="#F5A642" stroke-width="1.5"/>
+          </g>
+          <text id="s3-marker-label" x="60" y="34" text-anchor="middle"
+                fill="#FFF8E2" font-family="JetBrains Mono, monospace" font-size="14"
+                font-weight="500">— — —</text>
+        </svg>
+      </div>
+
+      <div class="presets rise-3">
+        <div class="preset-card on" data-rs="8.87e-3" data-name="Earth" data-unit="mm" data-mlog="-2.05">
+          <div class="name">Earth</div>
+          <div class="val">8.87 mm</div>
+          <div class="sub">5.97 &times; 10<sup>24</sup> kg</div>
+        </div>
+        <div class="preset-card" data-rs="2950" data-name="Sun" data-unit="km" data-mlog="3.47">
+          <div class="name">Sun</div>
+          <div class="val">2.95 km</div>
+          <div class="sub">1.99 &times; 10<sup>30</sup> kg</div>
+        </div>
+        <div class="preset-card" data-rs="6.1e9" data-name="Sgr A*" data-unit="M km" data-mlog="10.09">
+          <div class="name">Sgr A*</div>
+          <div class="val">12.2 M km</div>
+          <div class="sub">4.15 &times; 10<sup>6</sup> M<sub>&sun;</sub></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: Launch a Beam of Light (RK4 Lab) -->
+    <section class="slide" data-slide="4" id="s4">
+      <div class="left-scrim"></div>
+      <div class="read rise">
+        <div class="eyebrow">04 &middot; Exact RK4 Geodesics</div>
+        <h2 class="h-title" style="margin-top:12px">Launch a<br>beam of <span class="em">light.</span></h2>
+        <div class="divider"></div>
+        <p class="body" style="font-size:15px;margin-top:12px;max-width:24ch">
+          We integrate the exact Schwarzschild null geodesic
+          <span class="mono" style="color:var(--photon);font-size:13px">u'' + u = 1.5 u²</span>
+          by 4th-order Runge-Kutta.
+          The impact parameter <span class="mono" style="color:var(--ring)">b</span> decides everything.
+        </p>
+      </div>
+
+      <div class="stage-note rise-2">
+        <div class="caption">Photon sphere</div>
+        <div class="mono" style="font-size:22px;color:var(--core);margin-top:6px">r = 1.5 R<sub>S</sub></div>
+        <div class="caption" style="margin-top:8px">Critical impact</div>
+        <div class="mono" style="font-size:22px;color:var(--ring);margin-top:6px">b<sub>c</sub> = 2.598 R<sub>S</sub></div>
+        <div class="legend">
+          <div class="row"><span>Captured</span><span class="swatch" style="background:#F5A642"></span></div>
+          <div class="row"><span>Critical orbit</span><span class="swatch dash"></span></div>
+          <div class="row"><span>Deflected escape</span><span class="swatch" style="background:#6CE0FF"></span></div>
+        </div>
+      </div>
+
+      <div class="console rise-3">
+        <h4>Impact parameter b / R<sub>S</sub></h4>
+        <div class="slider-row">
+          <label>b</label>
+          <input type="range" id="s4-b" min="1.5" max="6.0" step="0.0005" value="2.3">
+          <div class="val" id="s4-b-val">2.300</div>
+        </div>
+        <div style="font-family:var(--font-mono);font-size:10px;letter-spacing:.2em;
+          text-transform:uppercase;color:var(--muted);margin:12px 0 8px">Presets</div>
+        <div class="btn-row" id="s4-presets">
+          <button class="chip" data-b="2.3">2.3 Capture</button>
+          <button class="chip on" data-b="2.5985">2.5985 Crit</button>
+          <button class="chip" data-b="3.4">3.4 Escape</button>
+        </div>
+        <div style="margin-top:16px" class="btn-row">
+          <button class="btn gold" id="s4-launch">Launch Photon</button>
+          <button class="btn" id="s4-burst">Burst 7</button>
+          <button class="btn" id="s4-reset">Reset</button>
+        </div>
+        <div style="margin-top:14px;display:flex;justify-content:space-between;
+          font-family:var(--font-mono);font-size:11px;color:var(--muted)">
+          <span>Status</span>
+          <span id="s4-status" style="color:var(--ring)">— idle —</span>
+        </div>
+      </div>
+
+      <canvas id="s4-canvas" style="position:absolute;left:32%;top:14%;
+        width:60%;height:66%;z-index:5;pointer-events:auto"></canvas>
+    </section>
+
+    <!-- SLIDE 5: Distant Clock vs Near Clock -->
+    <section class="slide" data-slide="5" id="s5">
+      <div class="right-scrim"></div>
+      <div class="stage-label rise">
+        <div class="eyebrow">05 &middot; Gravitational Time Dilation</div>
+        <h3>A distant clock, a near clock.</h3>
+      </div>
+      <div class="stage-note rise-2">
+        <div style="font-family:var(--font-body);font-size:14px;line-height:1.55">
+          Two hovering clocks at rest at different radii. The one closer to the horizon ticks
+          slower by a factor of <span class="mono" style="color:var(--photon)">&radic;(1 &minus; R<sub>S</sub>/r)</span>.
+          This is a comparison of <em>static</em> observers — not free-falling ones.
+        </div>
+      </div>
+
+      <div class="read rise">
+        <div class="h-title" style="font-size:32px">Time itself<br><span class="em">stretches</span> downward.</div>
+        <div class="divider" style="margin-left:auto"></div>
+        <div style="margin-top:14px">
+          <div class="caption">Dilation factor</div>
+          <div class="mono" style="font-size:44px;color:var(--core);margin-top:6px;
+            font-family:var(--font-mono);letter-spacing:-.01em" id="s5-factor">0.7071</div>
+          <div class="caption" style="margin-top:4px;color:var(--muted)">
+            &radic;(1 &minus; R<sub>S</sub>/r)
+          </div>
+        </div>
+      </div>
+
+      <div class="clocks rise-2">
+        <div class="clock-box">
+          <svg viewBox="0 0 100 100" id="s5-clock-far">
+            <defs>
+              <radialGradient id="s5-glow-far" cx="0.5" cy="0.5" r="0.5">
+                <stop offset="0" stop-color="#6CE0FF" stop-opacity="0.35"/>
+                <stop offset="1" stop-color="#6CE0FF" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <circle cx="50" cy="50" r="46" fill="url(#s5-glow-far)"/>
+            <circle cx="50" cy="50" r="38" fill="rgba(10,18,38,0.6)"
+              stroke="#6CE0FF" stroke-width="1.5"/>
+            <!-- ticks -->
+            <g stroke="#6CE0FF" stroke-width="1" opacity="0.7">
+              <line x1="50" y1="14" x2="50" y2="18"/>
+              <line x1="50" y1="82" x2="50" y2="86"/>
+              <line x1="14" y1="50" x2="18" y2="50"/>
+              <line x1="82" y1="50" x2="86" y2="50"/>
+            </g>
+            <line id="s5-far-hr" x1="50" y1="50" x2="50" y2="26"
+              stroke="#F0F4FA" stroke-width="2.5" stroke-linecap="round"/>
+            <line id="s5-far-min" x1="50" y1="50" x2="50" y2="18"
+              stroke="#6CE0FF" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="50" cy="50" r="2" fill="#F0F4FA"/>
+          </svg>
+          <div class="label">Distant &middot; r = &infin;</div>
+          <div class="rate">1.0000×</div>
+        </div>
+        <div class="clock-box">
+          <svg viewBox="0 0 100 100" id="s5-clock-near">
+            <defs>
+              <radialGradient id="s5-glow-near" cx="0.5" cy="0.5" r="0.5">
+                <stop offset="0" stop-color="#F5A642" stop-opacity="0.4"/>
+                <stop offset="1" stop-color="#F5A642" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <circle cx="50" cy="50" r="46" fill="url(#s5-glow-near)"/>
+            <circle cx="50" cy="50" r="38" fill="rgba(10,18,38,0.6)"
+              stroke="#F5A642" stroke-width="1.5"/>
+            <g stroke="#F5A642" stroke-width="1" opacity="0.7">
+              <line x1="50" y1="14" x2="50" y2="18"/>
+              <line x1="50" y1="82" x2="50" y2="86"/>
+              <line x1="14" y1="50" x2="18" y2="50"/>
+              <line x1="82" y1="50" x2="86" y2="50"/>
+            </g>
+            <line id="s5-near-hr" x1="50" y1="50" x2="50" y2="26"
+              stroke="#F0F4FA" stroke-width="2.5" stroke-linecap="round"/>
+            <line id="s5-near-min" x1="50" y1="50" x2="50" y2="18"
+              stroke="#F5A642" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="50" cy="50" r="2" fill="#F0F4FA"/>
+          </svg>
+          <div class="label" id="s5-near-label">Near &middot; r = 4.00 R<sub>S</sub></div>
+          <div class="rate" id="s5-near-rate">0.8660×</div>
+        </div>
+      </div>
+
+      <div class="console rise-3">
+        <h4>Probe radius r / R<sub>S</sub></h4>
+        <div class="slider-row">
+          <label>r</label>
+          <input type="range" id="s5-r" min="1.1" max="10" step="0.01" value="4">
+          <div class="val" id="s5-r-val">4.00</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;
+          font-family:var(--font-mono);font-size:11px">
+          <div style="color:var(--muted)">Redshift z</div>
+          <div style="color:var(--ring);text-align:right" id="s5-redshift">0.414</div>
+          <div style="color:var(--muted)">Near clock period</div>
+          <div style="color:var(--photon);text-align:right" id="s5-period">1.414&times;</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: Same Phenomenon, Three Views -->
+    <section class="slide" data-slide="6" id="s6">
+      <div class="bottom-scrim"></div>
+      <div class="title-row rise">
+        <div class="eyebrow gold">06 &middot; Three lenses on one physics</div>
+        <h2 class="h-title" style="margin-top:10px;font-size:34px">
+          Same phenomenon, <span class="em">three views.</span>
+        </h2>
+        <p class="body" style="font-size:15px;margin-top:8px;max-width:70ch">
+          Each representation explains a slice of the story. Only the geodesic is testable.
+          Click a strip to spotlight it — selecting <em>Light Path</em> replays the current
+          impact parameter from Slide 4.
+        </p>
+      </div>
+
+      <div class="strip s1 rise-2" data-view="well">
+        <div class="num">01</div>
+        <div class="txt">
+          <div class="name">Luminous Well <span style="color:var(--muted);font-family:var(--font-body);font-style:normal;font-size:14px;font-weight:300">— the metaphor</span></div>
+          <div class="desc">
+            <span class="y">Explains:</span> why light bends, why there is a threshold.<br>
+            <span class="n">Cannot claim:</span> exact deflection angle, capture probability.
+          </div>
+        </div>
+        <div class="prev">
+          <svg viewBox="0 0 120 60">
+            <defs>
+              <radialGradient id="s6-well-glow" cx="0.5" cy="1" r="0.7">
+                <stop offset="0" stop-color="#F5A642"/>
+                <stop offset="0.4" stop-color="#4DA8D8"/>
+                <stop offset="1" stop-color="#2E4B73" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <!-- grid well -->
+            <g stroke="#4DA8D8" stroke-width="0.8" fill="none" opacity="0.75">
+              <path d="M 0 15 Q 60 55 120 15"/>
+              <path d="M 0 25 Q 60 60 120 25"/>
+              <path d="M 0 35 Q 60 65 120 35"/>
+              <path d="M 0 45 Q 60 70 120 45"/>
+              <line x1="20" y1="18" x2="20" y2="55"/>
+              <line x1="40" y1="25" x2="40" y2="60"/>
+              <line x1="60" y1="30" x2="60" y2="65"/>
+              <line x1="80" y1="25" x2="80" y2="60"/>
+              <line x1="100" y1="18" x2="100" y2="55"/>
+            </g>
+            <circle cx="60" cy="35" r="6" fill="url(#s6-well-glow)"/>
+            <circle cx="60" cy="35" r="3" fill="#000"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="strip s2 rise-2" data-view="light">
+        <div class="num">02</div>
+        <div class="txt">
+          <div class="name">RK4 Geodesic Integrator <span style="color:var(--muted);font-family:var(--font-body);font-style:normal;font-size:14px;font-weight:300">— the physics</span></div>
+          <div class="desc">
+            <span class="y">Explains:</span> exact trajectories, critical b<sub>c</sub> = 2.598 R<sub>S</sub>, capture cross-section.<br>
+            <span class="n">Cannot claim:</span> a visual intuition for beginners; no spinning / frame dragging.
+          </div>
+        </div>
+        <div class="prev">
+          <svg viewBox="0 0 120 60">
+            <circle cx="60" cy="30" r="6" fill="#000" stroke="#FFF8E2" stroke-width="0.6"/>
+            <circle cx="60" cy="30" r="9" fill="none" stroke="#F5A642" stroke-width="0.6" stroke-dasharray="1.5 1.5"/>
+            <path d="M 5 20 Q 45 22 55 26 T 115 12" fill="none" stroke="#6CE0FF" stroke-width="1.2"/>
+            <path d="M 5 30 Q 40 30 55 32 T 115 30" fill="none" stroke="#FFF8E2" stroke-width="1.2"/>
+            <path d="M 5 40 Q 40 42 55 40 Q 60 32 62 26 L 61 25" fill="none" stroke="#F5A642" stroke-width="1.2"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="strip s3 rise-2" data-view="scale">
+        <div class="num">03</div>
+        <div class="txt">
+          <div class="name">Scale Readouts <span style="color:var(--muted);font-family:var(--font-body);font-style:normal;font-size:14px;font-weight:300">— the map</span></div>
+          <div class="desc">
+            <span class="y">Explains:</span> how R<sub>S</sub> scales linearly with mass, from millimetres to megaparsecs.<br>
+            <span class="n">Cannot claim:</span> dynamics — a static number on a log axis.
+          </div>
+        </div>
+        <div class="prev">
+          <svg viewBox="0 0 120 60">
+            <line x1="10" y1="40" x2="110" y2="40" stroke="#4DA8D8" stroke-width="1"/>
+            <g stroke="#F5A642" stroke-width="1">
+              <line x1="15" y1="35" x2="15" y2="45"/>
+              <line x1="40" y1="35" x2="40" y2="45"/>
+              <line x1="65" y1="35" x2="65" y2="45"/>
+              <line x1="90" y1="35" x2="90" y2="45"/>
+              <line x1="108" y1="35" x2="108" y2="45"/>
+            </g>
+            <circle cx="65" cy="40" r="4" fill="#F5A642"/>
+            <text x="15" y="55" fill="#98A5BC" font-family="JetBrains Mono" font-size="6">mm</text>
+            <text x="40" y="55" fill="#98A5BC" font-family="JetBrains Mono" font-size="6">m</text>
+            <text x="65" y="55" fill="#98A5BC" font-family="JetBrains Mono" font-size="6">km</text>
+            <text x="90" y="55" fill="#98A5BC" font-family="JetBrains Mono" font-size="6">M km</text>
+            <text x="103" y="55" fill="#98A5BC" font-family="JetBrains Mono" font-size="6">Mpc</text>
+            <text x="65" y="25" fill="#FFF8E2" font-family="JetBrains Mono" font-size="7" text-anchor="middle">R_S</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <div class="hud">
+      <div class="brand">FORK IN THE LIGHT <b>&middot;</b> GARGANTUA</div>
+      <div class="pager" id="pager"></div>
+      <div class="progress" id="progress"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   FIT — scale deck to viewport
+   ============================================================ */
+function fitDeck(){
+  const d = document.getElementById('deck');
+  const s = Math.min(window.innerWidth/1280, window.innerHeight/720);
+  d.style.transform = `scale(${s})`;
+}
+window.addEventListener('resize', fitDeck);
+window.addEventListener('load', ()=>{ fitDeck(); window.focus(); });
+
+/* ============================================================
+   THREE — single persistent scene, camera moves per slide
+   ============================================================ */
+const THREE_OK = (typeof THREE !== 'undefined');
+let renderer, scene, camera, clock;
+let starField, blackHoleGroup, accretion, photonRing, wellLines, photonStream, wellGroup, bhSphere;
+let slide3DObjects = { s2:null, s3:null, s4:null, s5:null, s6:null };
+
+// soft radial sprite for particles
+function makeSpriteTexture(){
+  const c = document.createElement('canvas'); c.width=c.height=64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32,32,0, 32,32,32);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.25,'rgba(255,255,255,0.85)');
+  g.addColorStop(0.55,'rgba(255,255,255,0.28)');
+  g.addColorStop(1,   'rgba(255,255,255,0)');
+  ctx.fillStyle=g; ctx.fillRect(0,0,64,64);
+  return new THREE.CanvasTexture(c);
+}
+let SPRITE;
+
+function initThree(){
+  if(!THREE_OK){ console.error('THREE.js failed to load'); return false; }
+  const container = document.getElementById('bg-layer');
+  renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setClearColor(0x000000, 0);
+  container.appendChild(renderer.domElement);
+
+  scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x050812, 0.0009);
+
+  camera = new THREE.PerspectiveCamera(46, window.innerWidth/window.innerHeight, 0.1, 4000);
+  camera.position.set(0, 6, 90);
+  camera.lookAt(0, 0, 0);
+
+  clock = new THREE.Clock();
+  SPRITE = makeSpriteTexture();
+
+  buildStarfield();
+  buildBlackHole();
+  buildWell();
+  buildPhotons();
+
+  window.addEventListener('resize', ()=>{
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+  });
+
+  animate();
+  return true;
+}
+
+function buildStarfield(){
+  // 3500 crisp multi-magnitude stars across the sky
+  const N = 3500;
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(N*3);
+  const col = new Float32Array(N*3);
+  const sz  = new Float32Array(N);
+  for(let i=0;i<N;i++){
+    // sphere at radius 900-1500
+    const r = 900 + Math.random()*600;
+    const th = Math.random()*Math.PI*2;
+    const ph = Math.acos(2*Math.random()-1);
+    pos[i*3]   = r*Math.sin(ph)*Math.cos(th);
+    pos[i*3+1] = r*Math.sin(ph)*Math.sin(th);
+    pos[i*3+2] = r*Math.cos(ph);
+    const m = Math.random();
+    // mostly cool white, some warm
+    if(m < 0.75){ col[i*3]=0.9; col[i*3+1]=0.93; col[i*3+2]=1.0; }
+    else if(m<0.92){ col[i*3]=1.0; col[i*3+1]=0.95; col[i*3+2]=0.85; }
+    else { col[i*3]=0.7; col[i*3+1]=0.85; col[i*3+2]=1.0; }
+    // multi-magnitude
+    const mag = Math.pow(Math.random(), 3.0);
+    sz[i] = 0.8 + mag*4.5;
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  geo.setAttribute('color',    new THREE.BufferAttribute(col,3));
+  geo.setAttribute('psize',    new THREE.BufferAttribute(sz,1));
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms:{ tex:{value:SPRITE}, pr:{value:Math.min(devicePixelRatio,1.5)} },
+    vertexShader:`
+      attribute float psize;
+      varying vec3 vColor;
+      uniform float pr;
+      void main(){
+        vColor = color;
+        vec4 mv = modelViewMatrix * vec4(position,1.0);
+        gl_PointSize = psize * (300.0 / -mv.z) * pr;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader:`
+      uniform sampler2D tex;
+      varying vec3 vColor;
+      void main(){
+        vec4 t = texture2D(tex, gl_PointCoord);
+        gl_FragColor = vec4(vColor, 1.0) * t;
+      }`,
+    transparent:true,
+    depthWrite:false,
+    blending:THREE.AdditiveBlending,
+    vertexColors:true
+  });
+  starField = new THREE.Points(geo, mat);
+  scene.add(starField);
+}
+
+function buildBlackHole(){
+  blackHoleGroup = new THREE.Group();
+
+  // event horizon — pure black sphere
+  const R = 10;
+  const sphGeo = new THREE.SphereGeometry(R, 64, 48);
+  const sphMat = new THREE.MeshBasicMaterial({color:0x000000});
+  bhSphere = new THREE.Mesh(sphGeo, sphMat);
+  blackHoleGroup.add(bhSphere);
+
+  // razor-thin photon ring — camera-facing shader plane
+  const ringGeo = new THREE.PlaneGeometry(R*6, R*6);
+  const ringMat = new THREE.ShaderMaterial({
+    uniforms:{ uTime:{value:0}, uRing:{value:1.0} },
+    vertexShader:`
+      varying vec2 vUv;
+      void main(){
+        vUv = uv - 0.5;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+      }`,
+    fragmentShader:`
+      uniform float uTime;
+      uniform float uRing;
+      varying vec2 vUv;
+      void main(){
+        float r = length(vUv) * 2.0;      // 0 at center, 1 at edge of plane
+        // photon ring: inner 0.102, outer 0.118 (of plane half-size = R*3)
+        // we use ratio relative to plane half: ring at ~0.102/1.5 = 0.068
+        float ringInner = 0.062;
+        float ringOuter = 0.078;
+        // smooth gaussian-like ring
+        float d = r - (ringInner+ringOuter)*0.5;
+        float sigma = (ringOuter-ringInner)*0.5;
+        float ring = exp(-d*d/(2.0*sigma*sigma));
+        // subtle shimmer
+        float shimmer = 0.92 + 0.08*sin(uTime*2.5 + r*30.0);
+        ring *= shimmer;
+        // color: white-hot center, gold outer
+        vec3 core = vec3(1.0, 0.97, 0.88);
+        vec3 gold = vec3(0.96, 0.68, 0.26);
+        float t = smoothstep(ringInner, ringOuter, r);
+        vec3 col = mix(core, gold, t);
+        float alpha = ring * uRing;
+        // fade to zero outside ring
+        if(r < ringInner*0.7 || r > ringOuter*1.4) alpha *= 0.0;
+        gl_FragColor = vec4(col, alpha);
+      }`,
+    transparent:true,
+    depthWrite:false,
+    blending:THREE.AdditiveBlending,
+    side:THREE.DoubleSide
+  });
+  photonRing = new THREE.Mesh(ringGeo, ringMat);
+  photonRing.position.z = 0.01;
+  blackHoleGroup.add(photonRing);
+
+  // gravitational lensing arches — subtle top & bottom arcs (thin planes with shader)
+  const archGeo = new THREE.PlaneGeometry(R*6, R*6);
+  const archMat = new THREE.ShaderMaterial({
+    uniforms:{ uTime:{value:0} },
+    vertexShader:`varying vec2 vUv; void main(){ vUv = uv-0.5;
+      gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+    fragmentShader:`
+      uniform float uTime;
+      varying vec2 vUv;
+      void main(){
+        float r = length(vUv) * 2.0;
+        float ang = atan(vUv.y, vUv.x);
+        // horizontal equatorial band — subtle glow
+        float band = (1.0 - smoothstep(0.02, 0.06, abs(vUv.y)));
+        float radial = smoothstep(0.07, 0.12, r) * (1.0 - smoothstep(0.55, 0.85, r));
+        float v = band * radial;
+        // gentle top/bottom lensed arcs — thin, hugging the horizon
+        // these are the "Interstellar" photon-ring arches above/below
+        float archDist = abs(abs(vUv.y) - 0.055);
+        float arch = (1.0 - smoothstep(0.0, 0.018, archDist));
+        arch *= smoothstep(0.05, 0.10, abs(vUv.x)) * (1.0 - smoothstep(0.28, 0.42, abs(vUv.x)));
+        arch *= smoothstep(0.05, 0.11, r) * (1.0 - smoothstep(0.32, 0.5, r));
+        v += arch * 0.75;
+        float shimmer = 0.85 + 0.15*sin(uTime*3.0 + ang*8.0);
+        v *= shimmer;
+        vec3 core = vec3(1.0, 0.96, 0.85);
+        vec3 gold = vec3(0.95, 0.65, 0.24);
+        vec3 amber = vec3(0.72, 0.34, 0.12);
+        vec3 col = mix(core, gold, smoothstep(0.05, 0.35, r));
+        col = mix(col, amber, smoothstep(0.35, 0.7, r));
+        gl_FragColor = vec4(col, v * 0.85);
+      }`,
+    transparent:true, depthWrite:false,
+    blending:THREE.AdditiveBlending, side:THREE.DoubleSide
+  });
+  const arches = new THREE.Mesh(archGeo, archMat);
+  arches.position.z = 0.02;
+  blackHoleGroup.add(arches);
+
+  // 8000 fine accretion particles in a disk (tilted slightly)
+  const N = 10000;
+  const accGeo = new THREE.BufferGeometry();
+  const positions = new Float32Array(N*3);
+  const colors = new Float32Array(N*3);
+  const sizes = new Float32Array(N);
+  const radii = new Float32Array(N);
+  const thetas = new Float32Array(N);
+  const speeds = new Float32Array(N);
+
+  for(let i=0;i<N;i++){
+    // radius from 12 to 45 (Rs = 10 = horizon)
+    const t = Math.pow(Math.random(), 1.5);
+    const r = 12 + t * 33;
+    radii[i] = r;
+    const th = Math.random() * Math.PI * 2;
+    thetas[i] = th;
+    // Keplerian ω ∝ r^-1.5
+    speeds[i] = 3.5 / Math.pow(r/12, 1.5);
+    // small vertical scatter
+    const y = (Math.random()-0.5) * (1.2 + Math.exp(-(r-12)*0.15) * 2.0);
+    positions[i*3]   = r * Math.cos(th);
+    positions[i*3+1] = y;
+    positions[i*3+2] = r * Math.sin(th);
+
+    // color: inner white-hot → orange → amber
+    let cr,cg,cb;
+    const norm = (r-12)/33;
+    if(norm < 0.15){ cr=1.0; cg=0.98; cb=0.88; }
+    else if(norm < 0.45){
+      const k = (norm-0.15)/0.3;
+      cr = 1.0 - k*0.05; cg = 0.98 - k*0.32; cb = 0.88 - k*0.62;
+    } else {
+      const k = (norm-0.45)/0.55;
+      cr = 0.95 - k*0.23; cg = 0.66 - k*0.35; cb = 0.26 - k*0.14;
+    }
+    colors[i*3]=cr; colors[i*3+1]=cg; colors[i*3+2]=cb;
+    sizes[i] = 0.7 + Math.random()*1.6 * (1.0 - norm*0.5);
+  }
+  accGeo.setAttribute('position', new THREE.BufferAttribute(positions,3));
+  accGeo.setAttribute('color',    new THREE.BufferAttribute(colors,3));
+  accGeo.setAttribute('psize',    new THREE.BufferAttribute(sizes,1));
+
+  const accMat = new THREE.ShaderMaterial({
+    uniforms:{ tex:{value:SPRITE}, pr:{value:Math.min(devicePixelRatio,1.5)}, uBright:{value:1.0} },
+    vertexShader:`
+      attribute float psize;
+      varying vec3 vColor;
+      uniform float pr;
+      void main(){
+        vColor = color;
+        vec4 mv = modelViewMatrix * vec4(position,1.0);
+        gl_PointSize = psize * (220.0 / -mv.z) * pr;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader:`
+      uniform sampler2D tex;
+      uniform float uBright;
+      varying vec3 vColor;
+      void main(){
+        vec4 t = texture2D(tex, gl_PointCoord);
+        gl_FragColor = vec4(vColor * uBright, 1.0) * t;
+      }`,
+    transparent:true, depthWrite:false,
+    blending:THREE.AdditiveBlending, vertexColors:true
+  });
+  accretion = new THREE.Points(accGeo, accMat);
+  accretion.userData.radii = radii;
+  accretion.userData.thetas = thetas;
+  accretion.userData.speeds = speeds;
+  blackHoleGroup.add(accretion);
+
+  // slight tilt for cinematic angle
+  blackHoleGroup.rotation.x = 0.10;
+  blackHoleGroup.position.set(62, 0, 0);  // shifted right — center at ~70% of canvas
+
+  scene.add(blackHoleGroup);
+}
+
+function buildWell(){
+  // 96x96 orthogonal line grid, curved well z = -a/sqrt(r^2+eps^2)
+  wellGroup = new THREE.Group();
+  const N = 96;
+  const half = 60;
+  const a = 55;
+  const eps = 2.0;
+
+  const positions = [];
+  const colors = [];
+
+  // horizontal lines (varying z, along x)
+  for(let j=0;j<N;j++){
+    const z = -half + (2*half*j/(N-1));
+    for(let i=0;i<N-1;i++){
+      const x1 = -half + (2*half*i/(N-1));
+      const x2 = -half + (2*half*(i+1)/(N-1));
+      const y1 = -a / Math.sqrt(x1*x1 + z*z + eps*eps);
+      const y2 = -a / Math.sqrt(x2*x2 + z*z + eps*eps);
+      positions.push(x1,y1,z, x2,y2,z);
+      // color by local curvature (distance from center)
+      const r1 = Math.sqrt(x1*x1+z*z);
+      const r2 = Math.sqrt(x2*x2+z*z);
+      const t1 = Math.min(1.0, r1/50);
+      const t2 = Math.min(1.0, r2/50);
+      // outer deep sapphire → cyan → warm gold throat
+      const c1 = wellColor(t1);
+      const c2 = wellColor(t2);
+      colors.push(...c1, ...c2);
+    }
+  }
+  // vertical lines (along z)
+  for(let i=0;i<N;i++){
+    const x = -half + (2*half*i/(N-1));
+    for(let j=0;j<N-1;j++){
+      const z1 = -half + (2*half*j/(N-1));
+      const z2 = -half + (2*half*(j+1)/(N-1));
+      const y1 = -a / Math.sqrt(x*x + z1*z1 + eps*eps);
+      const y2 = -a / Math.sqrt(x*x + z2*z2 + eps*eps);
+      positions.push(x,y1,z1, x,y2,z2);
+      const r1 = Math.sqrt(x*x+z1*z1);
+      const r2 = Math.sqrt(x*x+z2*z2);
+      const t1 = Math.min(1.0, r1/50);
+      const t2 = Math.min(1.0, r2/50);
+      const c1 = wellColor(t1);
+      const c2 = wellColor(t2);
+      colors.push(...c1, ...c2);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
+  geo.setAttribute('color',    new THREE.Float32BufferAttribute(colors,3));
+  const mat = new THREE.LineBasicMaterial({vertexColors:true, transparent:true,
+    opacity:0.55, blending:THREE.AdditiveBlending, depthWrite:false});
+  wellLines = new THREE.LineSegments(geo, mat);
+  // place below & shift with black hole
+  wellGroup.add(wellLines);
+  wellGroup.position.set(62, -22, 0);
+  wellGroup.rotation.x = -0.28;  // tilt well so we see it at a readable angle
+  wellGroup.visible = true;
+  scene.add(wellGroup);
+}
+
+function wellColor(t){
+  // t=0 (throat) warm gold → cyan → sapphire outer
+  const g1 = [0.95, 0.71, 0.35];   // #F2B45A
+  const g2 = [0.37, 0.78, 0.94];   // #5EC7F0
+  const g3 = [0.18, 0.29, 0.45];   // #2E4B73
+  if(t < 0.15){
+    const k = t/0.15;
+    return [g1[0]+(g2[0]-g1[0])*k, g1[1]+(g2[1]-g1[1])*k, g1[2]+(g2[2]-g1[2])*k];
+  } else {
+    const k = (t-0.15)/0.85;
+    return [g2[0]+(g3[0]-g2[0])*k, g2[1]+(g3[1]-g2[1])*k, g2[2]+(g3[2]-g2[2])*k];
+  }
+}
+
+function buildPhotons(){
+  // 20 photon streams flying with bending trajectories
+  photonStream = new THREE.Group();
+  const streams = [];
+  const N = 20;
+  for(let i=0;i<N;i++){
+    // each photon has a trail of 30 points
+    const trailLen = 30;
+    const geo = new THREE.BufferGeometry();
+    const positions = new Float32Array(trailLen*3);
+    const colors = new Float32Array(trailLen*3);
+    const sizes = new Float32Array(trailLen);
+    for(let k=0;k<trailLen;k++){
+      positions[k*3]=0; positions[k*3+1]=0; positions[k*3+2]=0;
+      // tail color: photon head white, tail cyan fading
+      const t = k/trailLen;
+      colors[k*3]   = 0.5 + 0.5*(1-t);
+      colors[k*3+1] = 0.92 - 0.15*t;
+      colors[k*3+2] = 1.0;
+      sizes[k] = (1.5 + 2.5*(1-t));
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(positions,3));
+    geo.setAttribute('color',    new THREE.BufferAttribute(colors,3));
+    geo.setAttribute('psize',    new THREE.BufferAttribute(sizes,1));
+    const mat = new THREE.ShaderMaterial({
+      uniforms:{ tex:{value:SPRITE}, pr:{value:Math.min(devicePixelRatio,1.5)} },
+      vertexShader:`
+        attribute float psize;
+        varying vec3 vColor;
+        uniform float pr;
+        void main(){
+          vColor = color;
+          vec4 mv = modelViewMatrix * vec4(position,1.0);
+          gl_PointSize = psize * (180.0 / -mv.z) * pr;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader:`
+        uniform sampler2D tex;
+        varying vec3 vColor;
+        void main(){
+          vec4 t = texture2D(tex, gl_PointCoord);
+          gl_FragColor = vec4(vColor, 1.0) * t;
+        }`,
+      transparent:true, depthWrite:false,
+      blending:THREE.AdditiveBlending, vertexColors:true
+    });
+    const pts = new THREE.Points(geo, mat);
+    photonStream.add(pts);
+    streams.push({
+      mesh:pts, trailLen,
+      // impact parameter b (in units of R=10) and phase
+      b: 15 + Math.random()*40,     // impact parameter (world units)
+      angle: Math.random()*Math.PI*2,
+      speed: 1.4 + Math.random()*1.2,
+      // mode: 0=capture, 1=deflect, 2=escape
+      // chosen by b: b < 26 capture-ish, 26-32 deflect, > 32 escape (relative to R=10 => b/Rs ≈ 2.6-3.2)
+      seed: Math.random()*1000
+    });
+  }
+  photonStream.userData.streams = streams;
+  photonStream.position.set(62, 0, 0);  // match black hole center
+  scene.add(photonStream);
+}
+
+/* Camera positions per slide */
+const CAMS = {
+  1:{pos:[-6, 8, 62], look:[62, -2, 0]},     // cover: 3D hero right
+  2:{pos:[22, 6, 88], look:[60, -3, 0]},      // lab view
+  3:{pos:[10, 55, 110], look:[10, -8, 0]},   // pulled back for formula page
+  4:{pos:[-20, 20, 130], look:[-20, 0, 0]},  // slide 4 — pull away, 3D hidden
+  5:{pos:[4, 5, 78], look:[54, 0, 0]},       // oblique for clock
+  6:{pos:[22, 60, 95], look:[32, -5, 0]},    // overview
+};
+let camAnim = null;
+let currentLook = new THREE.Vector3(62, -2, 0);
+function tweenCamera(n){
+  if(!CAMS[n]) return;
+  if(camAnim) camAnim.cancelled = true;
+  const from = camera.position.clone();
+  const to = new THREE.Vector3(...CAMS[n].pos);
+  const fromLook = currentLook.clone();
+  const toLook = new THREE.Vector3(...CAMS[n].look);
+  const t0 = performance.now();
+  const anim = {cancelled:false};
+  camAnim = anim;
+  (function step(){
+    if(anim.cancelled) return;
+    const t = Math.min(1, (performance.now()-t0)/1200);
+    const e = t<.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
+    camera.position.lerpVectors(from, to, e);
+    currentLook.lerpVectors(fromLook, toLook, e);
+    camera.lookAt(currentLook);
+    if(t<1) requestAnimationFrame(step); else camAnim=null;
+  })();
+}
+
+let activeSlide = 1;
+function updateVisibility(){
+  // slide 1 & 2 & 5 & 6 → show BH + well; slide 3 → dim; slide 4 → hide 3D (uses 2D canvas)
+  if(!blackHoleGroup) return;
+  const showBH = (activeSlide===1 || activeSlide===2 || activeSlide===5 || activeSlide===6);
+  blackHoleGroup.visible = showBH;
+  wellGroup.visible = (activeSlide===1 || activeSlide===2);
+  photonStream.visible = (activeSlide===1);
+  if(starField){
+    starField.material.opacity = (activeSlide===3 || activeSlide===6) ? 0.5 : 1.0;
+  }
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  // black hole spin
+  if(accretion && accretion.visible){
+    const pos = accretion.geometry.attributes.position.array;
+    const thetas = accretion.userData.thetas;
+    const radii = accretion.userData.radii;
+    const speeds = accretion.userData.speeds;
+    const spdMul = accretion.userData.speedMul || 1.0;
+    for(let i=0;i<thetas.length;i++){
+      thetas[i] += speeds[i]*dt*spdMul;
+      const r = radii[i], th = thetas[i];
+      pos[i*3]   = r * Math.cos(th);
+      pos[i*3+2] = r * Math.sin(th);
+    }
+    accretion.geometry.attributes.position.needsUpdate = true;
+  }
+  if(photonRing && photonRing.material.uniforms) photonRing.material.uniforms.uTime.value = t;
+
+  // arches update — find child mesh with shader having uTime
+  blackHoleGroup.children.forEach(ch=>{
+    if(ch.material && ch.material.uniforms && ch.material.uniforms.uTime){
+      ch.material.uniforms.uTime.value = t;
+    }
+  });
+
+  // photon streams — update trails
+  if(photonStream.visible){
+    updatePhotons(dt, t);
+  }
+
+  // camera idle drift when not tweening
+  if(!camAnim){
+    const drift = Math.sin(t*0.15)*0.3;
+    if(activeSlide===1){
+      camera.position.y = CAMS[1].pos[1] + drift;
+    }
+  }
+  camera.lookAt(currentLook);
+
+  renderer.render(scene, camera);
+}
+
+function updatePhotons(dt, t){
+  const streams = photonStream.userData.streams;
+  const R = 10;   // event horizon radius
+  const Rs = 10;
+  for(const s of streams){
+    // Each photon follows a hyperbolic-ish trajectory pre-baked from impact param b
+    // We simulate a simplified curved path analytically:
+    //   r(φ) = p / (1 + e cos(φ)), p = b (in units where we ignore small corrections)
+    // Actually use a parametric "incoming from far left, deflected around" path.
+    // We advance a scalar path parameter s.t ∈ [0, 1] over ~4s.
+    const period = 3.5 + s.seed*0.001;
+    const phase = ((t + s.seed*0.13) % period) / period;
+
+    // choose mode by b (bigger = more deflection escape)
+    const bWorld = s.b;  // in world units, R=10
+    const bRel = bWorld / R;   // ~1.5–5.5
+    // Capture threshold: b < 2.6 (approx photon capture)
+    let mode;
+    if(bRel < 2.6) mode = 'cap';
+    else if(bRel < 3.4) mode = 'deflect';
+    else mode = 'escape';
+
+    const trail = s.mesh.geometry.attributes.position.array;
+    const T = s.trailLen;
+
+    // compute new head position along path
+    for(let k=T-1;k>0;k--){
+      trail[k*3]   = trail[(k-1)*3];
+      trail[k*3+1] = trail[(k-1)*3+1];
+      trail[k*3+2] = trail[(k-1)*3+2];
+    }
+
+    // parametric path
+    let x,y,z;
+    const speed = s.speed;
+    if(mode==='cap'){
+      // spiral inward
+      const ang = phase * Math.PI * 4 + s.seed;
+      const r = 40 - phase * (40 - R*1.02);
+      x = Math.cos(ang)*r;
+      z = Math.sin(ang)*r;
+      y = Math.sin(ang*2)*1.5 * (1-phase);
+    } else if(mode==='deflect'){
+      // loop around photon sphere-ish then out
+      const ang = -Math.PI + phase * Math.PI * 2.0;
+      const rMin = 15;
+      const r = 40 - Math.sin(phase*Math.PI) * (40 - rMin);
+      x = Math.cos(ang + Math.PI)*r;
+      z = Math.sin(ang + Math.PI)*r;
+      y = Math.sin(phase*Math.PI*2)*1.0;
+    } else {
+      // escape: pass through with deflection
+      const startX = -50;
+      const endX = 50;
+      x = startX + phase * (endX - startX);
+      // deflection: y offset shaped by proximity
+      const dist = Math.sqrt(x*x + s.b*s.b);
+      const defl = (s.b/10) * 0.5 / (1 + dist*0.06);
+      z = -s.b + phase * defl * 30;
+      y = Math.sin(phase*Math.PI)*0.8;
+    }
+    trail[0] = x; trail[1] = y; trail[2] = z;
+    s.mesh.geometry.attributes.position.needsUpdate = true;
+  }
+}
+
+/* ============================================================
+   NAV CONTROLLER
+   ============================================================ */
+
+/* Slide 1 init */
+window.slideInits[1] = function(){
+  if(window.__s1_init) return; window.__s1_init = true;
+  const gridBtn = document.getElementById('s1-grid');
+  const photonBtn = document.getElementById('s1-photons');
+  gridBtn.addEventListener('click', (e)=>{
+    e.stopPropagation();
+    if(wellGroup){ wellGroup.visible = !wellGroup.visible;
+      gridBtn.classList.toggle('on', wellGroup.visible);
+      gridBtn.textContent = wellGroup.visible ? 'Show Grid' : 'Hide Grid';
+    }
+  });
+  photonBtn.addEventListener('click', (e)=>{
+    e.stopPropagation();
+    if(photonStream){ photonStream.visible = !photonStream.visible;
+      photonBtn.classList.toggle('on', photonStream.visible);
+      photonBtn.textContent = photonStream.visible ? 'Photons: On' : 'Photons: Off';
+    }
+  });
+};
+
+/* Slide 6 init — three views */
+window.slideInits[6] = function(){
+  if(window.__s6_init) return; window.__s6_init = true;
+  const strips = document.querySelectorAll('#s6 .strip');
+  strips.forEach(strip=>{
+    strip.addEventListener('click', e=>{
+      e.stopPropagation();
+      strips.forEach(s=>s.classList.remove('on'));
+      strip.classList.add('on');
+      const view = strip.dataset.view;
+      if(view === 'light' && typeof window.__s4_currentB === 'function'){
+        // Replay slide 4's current b — just show a toast-like effect
+        // Since we're on slide 6, we just log / flash the strip
+        const b = window.__s4_currentB();
+        strip.querySelector('.desc').innerHTML =
+          `<span class="y">Explains:</span> exact trajectories with current b = ${b.toFixed(3)} R<sub>S</sub>.<br>` +
+          `<span class="n">Cannot claim:</span> a visual intuition for beginners; no spinning / frame dragging.`;
+      }
+    });
+  });
+  // default: highlight the second (physics) strip
+  document.querySelector('#s6 .strip.s2').classList.add('on');
+};
+
+/* Slide 5 init — gravitational time dilation */
+window.slideInits[5] = function(){
+  if(window.__s5_init) return; window.__s5_init = true;
+  const rSlider = document.getElementById('s5-r');
+  const rVal = document.getElementById('s5-r-val');
+  const factor = document.getElementById('s5-factor');
+  const nearLabel = document.getElementById('s5-near-label');
+  const nearRate = document.getElementById('s5-near-rate');
+  const redshift = document.getElementById('s5-redshift');
+  const period = document.getElementById('s5-period');
+  const farMin = document.getElementById('s5-far-min');
+  const farHr  = document.getElementById('s5-far-hr');
+  const nearMin = document.getElementById('s5-near-min');
+  const nearHr  = document.getElementById('s5-near-hr');
+
+  let nearT = 0, farT = 0;
+  let currentFactor = 1;
+  let lastFrame = performance.now();
+
+  function update(){
+    const r = parseFloat(rSlider.value);
+    rVal.textContent = r.toFixed(2);
+    const f = Math.sqrt(1 - 1/r);
+    currentFactor = f;
+    factor.textContent = f.toFixed(4);
+    nearLabel.innerHTML = 'Near &middot; r = ' + r.toFixed(2) + ' R<sub>S</sub>';
+    nearRate.textContent = f.toFixed(4) + '×';
+    redshift.textContent = (1/f - 1).toFixed(3);
+    period.textContent = (1/f).toFixed(3) + '×';
+  }
+  rSlider.addEventListener('input', update);
+  rSlider.addEventListener('pointerdown', e=>e.stopPropagation());
+  update();
+
+  function loop(){
+    if(!document.querySelector('.slide[data-slide="5"]').classList.contains('active')){
+      lastFrame = performance.now();
+      requestAnimationFrame(loop);
+      return;
+    }
+    const now = performance.now();
+    const dt = (now - lastFrame)/1000;
+    lastFrame = now;
+    farT += dt;
+    nearT += dt * currentFactor;
+    // minute hand: 1 rev / 12s
+    const farAng = (farT / 12) * 360;
+    const nearAng = (nearT / 12) * 360;
+    // hour hand: 1 rev / 144s
+    const farHrAng = (farT / 144) * 360;
+    const nearHrAng = (nearT / 144) * 360;
+    farMin.setAttribute('transform', `rotate(${farAng} 50 50)`);
+    nearMin.setAttribute('transform', `rotate(${nearAng} 50 50)`);
+    farHr.setAttribute('transform', `rotate(${farHrAng} 50 50)`);
+    nearHr.setAttribute('transform', `rotate(${nearHrAng} 50 50)`);
+    requestAnimationFrame(loop);
+  }
+  loop();
+};
+
+/* Slide 4 init — exact RK4 null geodesic lab */
+window.slideInits[4] = function(){
+  if(window.__s4_init) return; window.__s4_init = true;
+  const canvas = document.getElementById('s4-canvas');
+  const ctx = canvas.getContext('2d');
+  const dpr = Math.min(devicePixelRatio, 1.5);
+  function resize(){
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  resize();
+  // Note: canvas.getBoundingClientRect() returns CSS size (before scale).
+  // Since deck is scaled, we use offsetWidth/Height which are layout size (unscaled).
+  function fit(){
+    const w = canvas.offsetWidth, h = canvas.offsetHeight;
+    canvas.width = w*dpr; canvas.height = h*dpr;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  fit();
+  window.addEventListener('resize', fit);
+
+  const bSlider = document.getElementById('s4-b');
+  const bVal = document.getElementById('s4-b-val');
+  const status = document.getElementById('s4-status');
+  const presets = document.querySelectorAll('#s4-presets .chip');
+
+  // World: units of Rs (Schwarzschild radius). Horizon at u=1 (r=1).
+  // Physics: u'' + u = 1.5 u^2, with u = Rs/r.
+  // Initial: u=0, u'=1/b, at phi=0 (coming from infinity along +x).
+  // Integrate over phi.
+  // Position in real coords: r = 1/u, x = r cos(phi), y = r sin(phi).
+  //
+  // We render on canvas: horizon circle radius = Rs_pixels; scale by fitting r_max.
+
+  let trajectories = []; // array of {points:[{x,y,u}], state:'cap'|'esc'|'crit', color, alpha, life}
+  let currentB = 2.3;
+
+  function rk4Step(u, up, b, h){
+    // du/dphi = up
+    // d(up)/dphi = 1.5*u*u - u
+    function f(u, up){ return [up, 1.5*u*u - u]; }
+    const k1 = f(u, up);
+    const k2 = f(u + 0.5*h*k1[0], up + 0.5*h*k1[1]);
+    const k3 = f(u + 0.5*h*k2[0], up + 0.5*h*k2[1]);
+    const k4 = f(u + h*k3[0], up + h*k3[1]);
+    return [
+      u + h/6*(k1[0] + 2*k2[0] + 2*k3[0] + k4[0]),
+      up + h/6*(k1[1] + 2*k2[1] + 2*k3[1] + k4[1])
+    ];
+  }
+
+  function integrate(b){
+    // Start at r = 200 (u = 1/200 = 0.005), u' = 1/b
+    // phi starts at -pi/2 (so photon comes from +x direction at y=+infinity? Actually let's set up nicely)
+    // Simpler: at phi=0, u=0.005, up = 1/b (this is a photon moving in +phi direction at far distance with impact b)
+    // Position at phi=0: r=200, x=200, y=0. Moving in +phi → moving in +y.
+    // We want photons to come from left and pass near center. Let's set start:
+    //   phi = pi (x = -200), moving in +phi direction (counterclockwise → goes through top toward +x).
+    // Actually easier: photon starts at (x=-200, y=+b) traveling in +x direction.
+    // In polar: r=sqrt(200²+b²)≈200, phi=atan2(b,-200)≈pi.
+    // Let's use that.
+    const points = [];
+    let r0 = 220;
+    let u = 1/r0;
+    let up = 1/b;  // at turning point-ish... actually we need proper initial conditions.
+    // Simpler standard approach: start at large r with photon moving toward origin.
+    // Parametrize by phi: start at phi = pi (far left), du/dphi = 1/b (positive → u grows as phi grows).
+    // As phi increases from pi, we go counterclockwise toward phi=3pi/2 (bottom), 2pi (right), etc.
+    // Actually: with impact param b and starting from infinity at phi=0 (far +x), moving in -y direction,
+    // we set u(0) = 0, u'(0) = -1/b. Then photon curves around and either escapes, captures, or spirals.
+    //
+    // Let me use the standard formulation: photon comes from x = -∞ with impact param b (positive = offset in +y).
+    // In polar coords, at phi = pi, r = ∞, so u = 0. du/dphi at that point = 1/b.
+    // As phi increases from pi, we trace the trajectory.
+
+    let phi = Math.PI;
+    u = 0.0;
+    up = 1.0/b;
+
+    const h = 0.008;   // fine step
+    let state = 'esc';  // default
+    const maxSteps = 40000;
+    let minU = 0;
+    for(let i=0; i<maxSteps; i++){
+      if(u > 0){
+        const r = 1/u;
+        points.push({
+          x: r * Math.cos(phi),
+          y: r * Math.sin(phi),
+          u: u
+        });
+        if(u > 1.0){  // crossed horizon
+          state = 'cap';
+          // push a couple more points to visually enter the horizon
+          break;
+        }
+      }
+      // check if we've escaped back to infinity (u -> 0, phi advanced past ~2pi)
+      if(phi > Math.PI * 3 && u < 0.005 && up < 0){
+        state = (Math.abs(b - 2.5985) < 0.008) ? 'crit' : 'esc';
+        break;
+      }
+      // detect critical orbit: u stays near 2/3 (r=1.5)
+      if(Math.abs(u - 2/3) < 0.0005 && i > 3000){
+        state = 'crit';
+        // let it keep going a bit more to draw a nice loop
+      }
+      [u, up] = rk4Step(u, up, b, h);
+      phi += h;
+      if(u < 0 && i > 100){
+        // u going negative means r → ∞ (escaped)
+        state = (Math.abs(b - 2.5985) < 0.008) ? 'crit' : 'esc';
+        break;
+      }
+    }
+    return {points, state};
+  }
+
+  function draw(){
+    const w = canvas.offsetWidth, h = canvas.offsetHeight;
+    ctx.clearRect(0,0,w,h);
+
+    // background subtle radial
+    const bgGrad = ctx.createRadialGradient(w/2, h/2, 0, w/2, h/2, Math.max(w,h)*0.6);
+    bgGrad.addColorStop(0, 'rgba(10,20,40,0.45)');
+    bgGrad.addColorStop(0.5, 'rgba(6,10,22,0.25)');
+    bgGrad.addColorStop(1, 'rgba(5,8,18,0)');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0,0,w,h);
+
+    // scale: fit r_max = 6 Rs into canvas (bigger horizon)
+    const cx = w/2, cy = h/2;
+    const rMaxWorld = 6;  // in Rs units
+    const scale = Math.min(w, h)*0.46 / rMaxWorld;
+    function toScreen(x, y){
+      return [cx + x*scale, cy - y*scale];
+    }
+
+    // subtle twinkling motes
+    const time = performance.now()*0.001;
+    for(let i=0;i<70;i++){
+      const rad = 3 + (i%9)*0.9;
+      const ang = i*0.9 + time*0.02;
+      const px = cx + Math.cos(ang)*rad*scale;
+      const py = cy + Math.sin(ang)*rad*scale;
+      const alpha = 0.15 + 0.25*Math.sin(time*2 + i);
+      ctx.fillStyle = `rgba(150,180,220,${Math.max(0,alpha)*0.35})`;
+      ctx.beginPath(); ctx.arc(px, py, 0.6, 0, Math.PI*2); ctx.fill();
+    }
+
+    // critical impact parameter reference (b=2.598 → asymptote distance)
+    const bCrit = 2.5985;
+    ctx.strokeStyle = 'rgba(255,248,226,0.35)';
+    ctx.setLineDash([2,5]);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, bCrit*scale, 0, Math.PI*2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // photon sphere r = 1.5 Rs
+    ctx.strokeStyle = 'rgba(245,166,66,0.7)';
+    ctx.setLineDash([4,4]);
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 1.5*scale, 0, Math.PI*2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // event horizon — solid black with warm glow
+    const horizonR = scale;   // 1 Rs
+    const glow = ctx.createRadialGradient(cx, cy, horizonR*0.9, cx, cy, horizonR*2.2);
+    glow.addColorStop(0, 'rgba(245,166,66,0.4)');
+    glow.addColorStop(0.35, 'rgba(245,166,66,0.15)');
+    glow.addColorStop(1, 'rgba(245,166,66,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(cx, cy, horizonR*2.2, 0, Math.PI*2); ctx.fill();
+
+    // photon ring — thin bright ring just outside horizon
+    ctx.strokeStyle = 'rgba(255,248,226,0.85)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(cx, cy, horizonR*1.06, 0, Math.PI*2); ctx.stroke();
+
+    ctx.fillStyle = '#000';
+    ctx.beginPath(); ctx.arc(cx, cy, horizonR, 0, Math.PI*2); ctx.fill();
+
+    // labels — placed carefully to avoid collision
+    ctx.font = '11px JetBrains Mono, monospace';
+    ctx.textAlign = 'left';
+    // photon sphere label — upper right of sphere
+    ctx.fillStyle = 'rgba(245,166,66,0.85)';
+    ctx.fillText('r = 1.5 R_S', cx + 1.5*scale*0.72 + 6, cy - 1.5*scale*0.72 - 6);
+    // b_crit label — upper right of crit circle
+    ctx.fillStyle = 'rgba(255,248,226,0.6)';
+    ctx.fillText('b_c = 2.598 R_S', cx + bCrit*scale*0.72 + 6, cy - bCrit*scale*0.72 - 6);
+    // horizon label — below
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(152,165,188,0.85)';
+    ctx.fillText('Event Horizon', cx, cy + horizonR + 20);
+
+    // draw trajectories
+    for(const tr of trajectories){
+      if(tr.points.length < 2) continue;
+      const color = tr.state === 'cap' ? '245,166,66'
+                  : tr.state === 'crit' ? '255,248,226'
+                  : '108,224,255';
+      const alpha = tr.alpha;
+
+      // trail glow
+      ctx.strokeStyle = `rgba(${color},${alpha*0.28})`;
+      ctx.lineWidth = 5;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for(let i=0;i<tr.points.length;i++){
+        const p = tr.points[i];
+        const [sx, sy] = toScreen(p.x, p.y);
+        if(i===0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
+
+      // core line
+      ctx.strokeStyle = `rgba(${color},${alpha})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      for(let i=0;i<tr.points.length;i++){
+        const p = tr.points[i];
+        const [sx, sy] = toScreen(p.x, p.y);
+        if(i===0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
+
+      // head comet
+      if(tr.state !== 'done'){
+        const last = tr.points[tr.points.length-1];
+        const [sx, sy] = toScreen(last.x, last.y);
+        const headGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, 12);
+        headGrad.addColorStop(0, `rgba(${color},${alpha})`);
+        headGrad.addColorStop(1, `rgba(${color},0)`);
+        ctx.fillStyle = headGrad;
+        ctx.beginPath(); ctx.arc(sx, sy, 12, 0, Math.PI*2); ctx.fill();
+      }
+    }
+
+    // crosshair axes (subtle)
+    ctx.strokeStyle = 'rgba(152,165,188,0.06)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, cy); ctx.lineTo(w, cy);
+    ctx.moveTo(cx, 0); ctx.lineTo(cx, h);
+    ctx.stroke();
+  }
+
+  let animId = null;
+  function loop(){
+    // fade old trajectories
+    for(const tr of trajectories){
+      if(tr.state === 'done'){
+        tr.alpha -= 0.003;
+      }
+    }
+    trajectories = trajectories.filter(tr => tr.alpha > 0.02);
+    draw();
+    animId = requestAnimationFrame(loop);
+  }
+  loop();
+
+  const pendingRays = new Set();
+  function scheduleRay(callback, delay){
+    const timer = setTimeout(()=>{ pendingRays.delete(timer); callback(); }, delay);
+    pendingRays.add(timer);
+  }
+
+  function launch(){
+    const {points, state} = integrate(currentB);
+    const trajectory = {points, state, alpha:1.0};
+    trajectories.push(trajectory);
+    // state label
+    const label = state === 'cap' ? 'Captured'
+                : state === 'crit' ? 'Critical orbit'
+                : 'Deflected escape';
+    const color = state === 'cap' ? 'var(--ring)'
+                : state === 'crit' ? 'var(--core)'
+                : 'var(--photon)';
+    status.style.color = color;
+    status.textContent = label;
+    // mark done after full draw
+    scheduleRay(()=>{
+      trajectory.state = 'done';
+    }, 2500);
+  }
+
+  function burst(){
+    // 7 rays: b from 2.0 to 4.5
+    const bs = [2.0, 2.3, 2.5, 2.5985, 2.8, 3.4, 4.5];
+    bs.forEach((b, i)=>{
+      scheduleRay(()=>{
+        const {points, state} = integrate(b);
+        const trajectory = {points, state, alpha:1.0};
+        trajectories.push(trajectory);
+        scheduleRay(()=>{
+          trajectory.state = 'done';
+        }, 3000);
+      }, i*180);
+    });
+    status.style.color = 'var(--muted)';
+    status.textContent = 'Bursting 7 rays…';
+  }
+
+  function reset(){
+    pendingRays.forEach(clearTimeout);
+    pendingRays.clear();
+    trajectories = [];
+    status.style.color = 'var(--muted)';
+    status.textContent = '— reset —';
+  }
+
+  document.getElementById('s4-launch').addEventListener('click', e=>{e.stopPropagation(); launch();});
+  document.getElementById('s4-burst').addEventListener('click', e=>{e.stopPropagation(); burst();});
+  document.getElementById('s4-reset').addEventListener('click', e=>{e.stopPropagation(); reset();});
+
+  bSlider.addEventListener('input', ()=>{
+    currentB = parseFloat(bSlider.value);
+    bVal.textContent = currentB.toFixed(3);
+    presets.forEach(p=>p.classList.toggle('on', Math.abs(parseFloat(p.dataset.b) - currentB) < 0.005));
+  });
+  bSlider.addEventListener('pointerdown', e=>e.stopPropagation());
+
+  presets.forEach(p=>{
+    p.addEventListener('click', e=>{
+      e.stopPropagation();
+      const b = parseFloat(p.dataset.b);
+      currentB = b;
+      bSlider.value = b;
+      bVal.textContent = b.toFixed(3);
+      presets.forEach(x=>x.classList.remove('on'));
+      p.classList.add('on');
+      launch();
+    });
+  });
+
+  // Auto-launch initial demo after brief delay
+  setTimeout(()=>{
+    // Launch the current preset
+    launch();
+    // Also schedule a burst to showcase all three
+    setTimeout(burst, 1500);
+  }, 300);
+
+  // expose current b for slide 6
+  window.__s4_currentB = () => currentB;
+  window.__s4_setB = (b)=>{
+    currentB = b;
+    bSlider.value = b;
+    bVal.textContent = b.toFixed(3);
+  };
+};
+
+/* Slide 3 init */
+window.slideInits[3] = function(){
+  if(window.__s3_init) return; window.__s3_init = true;
+  const svg = document.getElementById('s3-svg');
+  const ticksG = document.getElementById('s3-ticks');
+  const markerG = document.getElementById('s3-marker-g');
+  const markerLabel = document.getElementById('s3-marker-label');
+  const cards = document.querySelectorAll('#s3 .preset-card');
+
+  // Log scale: 10^-3 m to 10^11 m → log10 in [-3, 11], span 14
+  const xMin = 60, xMax = 1120;
+  const logMin = -3, logMax = 11;
+  function logToX(l){ return xMin + (l - logMin)/(logMax - logMin) * (xMax - xMin); }
+
+  // Build ticks
+  const tickData = [
+    {v:1e-3, l:'1 mm',  lab:'10⁻³ m'},
+    {v:1e-1, l:'10 cm', lab:''},
+    {v:1,    l:'1 m',   lab:''},
+    {v:1e3,  l:'1 km',  lab:''},
+    {v:1e6,  l:'1000 km',lab:''},
+    {v:1e9,  l:'1 M km',lab:''},
+    {v:1e11, l:'100 M km',lab:''},
+  ];
+  // Actually let's do clean log decades
+  const decades = [];
+  for(let e=-3; e<=11; e++){
+    decades.push({exp:e});
+  }
+  const majorExp = [-3, 0, 3, 6, 9, 11];
+  const majorLab = {'-3':'1 mm','0':'1 m','3':'1 km','6':'1 M m','9':'1 B m','11':'100 B m'};
+  decades.forEach(d=>{
+    const x = logToX(d.exp);
+    const isMajor = majorExp.includes(d.exp);
+    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1', x); line.setAttribute('x2', x);
+    line.setAttribute('y1', 100); line.setAttribute('y2', isMajor ? 116 : 108);
+    line.setAttribute('stroke', isMajor ? '#F5A642' : '#4DA8D8');
+    line.setAttribute('stroke-width', isMajor ? 1.5 : 1);
+    line.setAttribute('opacity', isMajor ? 0.9 : 0.5);
+    ticksG.appendChild(line);
+    if(isMajor){
+      const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+      t.setAttribute('x', x); t.setAttribute('y', 138);
+      t.setAttribute('text-anchor','middle');
+      t.setAttribute('fill','#98A5BC');
+      t.setAttribute('font-family','JetBrains Mono, monospace');
+      t.setAttribute('font-size','11');
+      t.setAttribute('letter-spacing','0.1em');
+      t.textContent = majorLab[String(d.exp)];
+      ticksG.appendChild(t);
+    }
+  });
+  // axis label
+  const axisLab = document.createElementNS('http://www.w3.org/2000/svg','text');
+  axisLab.setAttribute('x', 590); axisLab.setAttribute('y', 176);
+  axisLab.setAttribute('text-anchor','middle');
+  axisLab.setAttribute('fill','#98A5BC');
+  axisLab.setAttribute('font-family','JetBrains Mono, monospace');
+  axisLab.setAttribute('font-size','10');
+  axisLab.setAttribute('letter-spacing','0.28em');
+  axisLab.textContent = 'R  S  ·  LOG  SCALE  ·  METERS';
+  ticksG.appendChild(axisLab);
+
+  function moveMarker(mlog, name, valText){
+    const x = logToX(mlog);
+    markerG.setAttribute('transform', `translate(${x},100)`);
+    markerLabel.setAttribute('x', x);
+    markerLabel.textContent = `${name} — ${valText}`;
+  }
+
+  cards.forEach(card=>{
+    card.addEventListener('click', e=>{
+      e.stopPropagation();
+      cards.forEach(c=>c.classList.remove('on'));
+      card.classList.add('on');
+      const mlog = parseFloat(card.dataset.mlog);
+      moveMarker(mlog, card.dataset.name, card.querySelector('.val').textContent);
+    });
+  });
+  // initial
+  moveMarker(-2.05, 'Earth', '8.87 mm');
+};
+
+/* Slide 2 init */
+window.slideInits[2] = function(){
+  if(window.__s2_init) return; window.__s2_init = true;
+  const radius = document.getElementById('s2-radius');
+  const rVal = document.getElementById('s2-radius-val');
+  const temp = document.getElementById('s2-temp');
+  const comp = document.getElementById('s2-compact');
+  const massRow = document.getElementById('s2-mass-row');
+  let mass = 1;
+
+  function update(){
+    const R = parseFloat(radius.value);   // in Rs units
+    rVal.innerHTML = R.toFixed(2) + ' R<sub>S</sub>';
+    // Surface brightness ~ (Rs/R)^2 * M^2 → higher when R shrinks & M grows
+    const T = Math.pow(1.0/(R*0.5), 2) * mass;
+    temp.textContent = T.toFixed(1) + '×';
+    comp.textContent = (mass / R).toFixed(2);
+    // update the black hole group: scale sphere, brighten accretion
+    if(bhSphere){
+      const baseR = 10;
+      // R in Rs units; horizon always at Rs; we scale the visible "body"
+      // Body radius = R * Rs = R * 10 (in world units where 1 Rs = 10)
+      // But we clamp: if R < 1, we'd be inside — never allowed here (min 1.1)
+      const bodyR = R * 10 * 0.5;  // visual scale factor
+      // Actually we want the sphere to shrink visually when R shrinks toward 1
+      // At R = 3 Rs, sphere looks normal; at R = 1.1 Rs, sphere is small & bright
+      const scale = Math.min(1.0, R/2.5);
+      bhSphere.scale.setScalar(0.5 + 0.5*scale);
+    }
+    if(accretion){
+      // brighten particles: closer to horizon → brighter
+      const bright = 0.7 + (2.5/R) * 0.5 + (mass-1)*0.15;
+      accretion.material.uniforms.uBright.value = bright;
+      // speed up orbits with mass
+      const spdMul = Math.sqrt(mass);
+      accretion.userData.speedMul = spdMul;
+    }
+  }
+  radius.addEventListener('input', update);
+  radius.addEventListener('pointerdown', e=>e.stopPropagation());
+  massRow.querySelectorAll('.chip').forEach(chip=>{
+    chip.addEventListener('click', e=>{
+      e.stopPropagation();
+      massRow.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));
+      chip.classList.add('on');
+      mass = parseInt(chip.dataset.m);
+      update();
+    });
+  });
+  update();
+};
+const TOTAL = 6;
+function setSlide(n){
+  n = Math.max(1, Math.min(TOTAL, n));
+  const prev = activeSlide;
+  activeSlide = n;
+  document.querySelectorAll('.slide').forEach(s=>{
+    s.classList.remove('active','entering');
+  });
+  const target = document.querySelector(`.slide[data-slide="${n}"]`);
+  if(target){
+    target.classList.add('active','entering');
+    setTimeout(()=>target.classList.remove('entering'), 1200);
+  }
+  // pager
+  document.querySelectorAll('#pager button').forEach(b=>{
+    b.classList.toggle('active', +b.dataset.n === n);
+  });
+  document.getElementById('progress').style.width = ((n-1)/(TOTAL-1)*100) + '%';
+
+  // 3D camera + visibility
+  tweenCamera(n);
+  updateVisibility();
+
+  // per-slide init
+  if(window.slideInits[n]) {
+    try{ window.slideInits[n](); } catch(e){ console.error('slideInit '+n, e); }
+  }
+  // dispatch
+  window.dispatchEvent(new CustomEvent('slidechange',{detail:{n, prev}}));
+}
+
+function buildPager(){
+  const p = document.getElementById('pager');
+  for(let i=1;i<=TOTAL;i++){
+    const b = document.createElement('button');
+    b.textContent = i;
+    b.dataset.n = i;
+    b.addEventListener('click', (e)=>{ e.stopPropagation(); setSlide(i); });
+    p.appendChild(b);
+  }
+}
+
+window.addEventListener('keydown', (e)=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+  if(e.key==='ArrowRight' || e.key==='PageDown' || e.key===' ') { setSlide(activeSlide+1); e.preventDefault(); }
+  else if(e.key==='ArrowLeft' || e.key==='PageUp') { setSlide(activeSlide-1); e.preventDefault(); }
+});
+
+// click-to-advance (but not on controls)
+document.addEventListener('click', (e)=>{
+  if(e.target.closest('button,input,.console,.chip,.preset-card,.strip')) return;
+  // do NOT auto-advance (per requirement)
+});
+
+/* ============================================================
+   BOOT
+   ============================================================ */
+window.addEventListener('load', ()=>{
+  buildPager();
+  const ok = initThree();
+  if(!ok){
+    console.warn('Three.js not available — deck will run without 3D.');
+  }
+  const params = new URLSearchParams(location.search);
+  const s = parseInt(params.get('slide')||'1',10);
+  setSlide(isFinite(s)?s:1);
+});
+</script>
+</body>
+</html>

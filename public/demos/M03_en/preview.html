@@ -1,0 +1,1673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../../preview-runtime.js?v=e2d35401ec41"></script>
+<meta charset="UTF-8">
+<title>The Final Twenty-Two Orbits — Cassini Between Saturn and Its Rings</title>
+<script>window.slideInits = window.slideInits || {};</script>
+
+
+
+<script src="../../vendor/three-r128.min.js"></script>
+<style>
+:root{
+  --bg:#070910;
+  --ink:#F4F0E8;
+  --mute:#9CA3B2;
+  --accent:#8BE0FF;      /* ice cyan */
+  --accent-2:#FFB95E;    /* warm gold */
+  --gold:#ECC98A;        /* champagne */
+  --ice:#FFF9ED;
+  --font-display:'Cormorant Garamond', 'Times New Roman', serif;
+  --font-body:'Manrope', 'Helvetica Neue', sans-serif;
+  --font-mono:'JetBrains Mono', ui-monospace, monospace;
+  --safe-x:5%;
+  --safe-y:8%;
+  --gap-s:12px;
+  --gap-m:24px;
+  --gap-l:48px;
+  --fs-min:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;color:var(--ink);font-family:var(--font-body)}
+body{font-feature-settings:"ss01","ss02"}
+
+#bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none;background:var(--bg)}
+#bg-layer canvas{display:block;width:100%;height:100%}
+
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+.deck{position:relative;width:1280px;height:720px;overflow:hidden;transform-origin:center center;background:transparent}
+
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .55s ease, visibility 0s linear .55s}
+.slide.active{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .55s ease, visibility 0s linear 0s}
+
+/* Shared reading column scrim (directional, matches bg hue) */
+.reading-scrim{position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg, rgba(7,9,16,.96) 0%, rgba(7,9,16,.94) 22%, rgba(7,9,16,.7) 32%, rgba(7,9,16,0) 42%);}
+.reading-scrim.wide{background:linear-gradient(90deg, rgba(7,9,16,.97) 0%, rgba(7,9,16,.94) 30%, rgba(7,9,16,.65) 42%, rgba(7,9,16,0) 56%);}
+.reading-scrim.encel{background:linear-gradient(90deg, rgba(7,9,16,.98) 0%, rgba(7,9,16,.96) 32%, rgba(7,9,16,.85) 40%, rgba(7,9,16,.4) 48%, rgba(7,9,16,0) 56%);}
+.reading-scrim.right{background:linear-gradient(270deg, rgba(7,9,16,.94) 0%, rgba(7,9,16,.6) 22%, rgba(7,9,16,0) 40%);}
+
+/* Reading column base */
+.readcol{position:absolute;top:8%;bottom:8%;left:5%;width:26%;display:flex;flex-direction:column;gap:var(--gap-m);z-index:5}
+.readcol.wide{width:30%}
+.readcol.narrow{width:24%}
+
+.eyebrow{font-family:var(--font-mono);font-size:12px;letter-spacing:.24em;color:var(--accent);text-transform:uppercase;font-weight:500}
+.slide-title{font-family:var(--font-display);font-weight:500;color:var(--ice);line-height:1.02;letter-spacing:-.01em;text-wrap:balance}
+.slide-title.lg{font-size:56px}
+.slide-title.md{font-size:40px}
+.slide-title.sm{font-size:34px}
+.slide-body{font-family:var(--font-body);font-size:20px;line-height:1.45;color:var(--ink);font-weight:300;text-wrap:pretty}
+.slide-body.muted{color:var(--mute)}
+.readout{font-family:var(--font-mono);font-size:13px;letter-spacing:.14em;color:var(--gold);text-transform:uppercase;border-top:1px solid rgba(236,201,138,.35);padding-top:12px}
+
+/* Buttons */
+.btn{font-family:var(--font-mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;padding:10px 16px;border:1px solid rgba(139,224,255,.35);background:rgba(139,224,255,.04);color:var(--accent);border-radius:2px;cursor:pointer;transition:all .25s ease;user-select:none}
+.btn:hover{background:rgba(139,224,255,.14);border-color:rgba(139,224,255,.65)}
+.btn.active{background:rgba(139,224,255,.18);border-color:var(--accent);color:var(--ice);box-shadow:0 0 24px rgba(139,224,255,.18)}
+.btn.gold{border-color:rgba(255,185,94,.45);background:rgba(255,185,94,.05);color:var(--accent-2)}
+.btn.gold:hover{background:rgba(255,185,94,.15);border-color:rgba(255,185,94,.7)}
+.btn.gold.active{background:rgba(255,185,94,.22);border-color:var(--accent-2);color:var(--ice);box-shadow:0 0 24px rgba(255,185,94,.22)}
+
+/* HUD */
+.hud{position:absolute;left:0;right:0;bottom:0;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;z-index:50;font-family:var(--font-mono);font-size:11px;letter-spacing:.22em;color:var(--mute);pointer-events:none;text-transform:uppercase;background:linear-gradient(0deg, rgba(7,9,16,0.85) 0%, rgba(7,9,16,0.4) 60%, rgba(7,9,16,0) 100%)}
+.hud .brand{display:flex;gap:10px;align-items:center}
+.hud .brand::before{content:"";width:6px;height:6px;background:var(--accent-2);border-radius:50%;box-shadow:0 0 8px var(--accent-2)}
+.hud .pager{pointer-events:auto;display:flex;gap:8px}
+.hud .pager button{width:26px;height:26px;border:1px solid rgba(156,163,178,.3);background:transparent;color:var(--mute);font-family:var(--font-mono);font-size:10px;cursor:pointer;border-radius:2px;transition:all .2s ease}
+.hud .pager button:hover{color:var(--ice);border-color:rgba(244,240,232,.6)}
+.hud .pager button.active{color:var(--bg);background:var(--gold);border-color:var(--gold)}
+.progress{position:absolute;left:0;right:0;bottom:0;height:1px;background:rgba(156,163,178,.12);z-index:51}
+.progress .bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--gold),var(--accent-2));transition:width .5s ease}
+
+/* Reveal animation for reading column content */
+.slide .reveal{opacity:0;transform:translateY(14px)}
+.slide.active .reveal{animation:rev .8s cubic-bezier(.2,.7,.2,1) both}
+.slide.active .reveal.d1{animation-delay:.1s}
+.slide.active .reveal.d2{animation-delay:.25s}
+.slide.active .reveal.d3{animation-delay:.4s}
+.slide.active .reveal.d4{animation-delay:.55s}
+.slide.active .reveal.d5{animation-delay:.7s}
+@keyframes rev{to{opacity:1;transform:translateY(0)}}
+
+/* Tag list (slide 3) */
+.tag{display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid rgba(156,163,178,.2);border-radius:2px;cursor:pointer;transition:all .25s ease;background:rgba(7,9,16,.4);backdrop-filter:blur(4px);user-select:none}
+.tag:hover{border-color:rgba(139,224,255,.55);background:rgba(139,224,255,.06)}
+.tag.active{border-color:var(--accent);background:rgba(139,224,255,.1);box-shadow:0 0 20px rgba(139,224,255,.15)}
+.tag .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex-shrink:0;box-shadow:0 0 10px var(--accent)}
+.tag.gold .dot{background:var(--accent-2);box-shadow:0 0 10px var(--accent-2)}
+.tag.ice .dot{background:var(--ice);box-shadow:0 0 10px var(--ice)}
+.tag .lbl{font-family:var(--font-body);font-size:14px;color:var(--ink);font-weight:400}
+.tag .val{font-family:var(--font-mono);font-size:11px;color:var(--mute);margin-left:auto;letter-spacing:.08em}
+
+/* Range slider */
+.slider-wrap{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border:1px solid rgba(255,185,94,.28);background:rgba(255,185,94,.04);border-radius:2px}
+.slider-wrap label{font-family:var(--font-mono);font-size:11px;letter-spacing:.2em;color:var(--accent-2);text-transform:uppercase;display:flex;justify-content:space-between}
+.slider-wrap label b{color:var(--ice);font-weight:500}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:2px;background:linear-gradient(90deg,var(--accent-2),var(--gold));outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--ice);border-radius:50%;cursor:pointer;box-shadow:0 0 12px rgba(255,249,237,.6)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--ice);border-radius:50%;cursor:pointer;border:none;box-shadow:0 0 12px rgba(255,249,237,.6)}
+
+/* Enceladus image container (slide 3) */
+.enceladus-img{position:absolute;top:8%;right:0;bottom:8%;width:58%;z-index:2;pointer-events:none;
+  -webkit-mask-image:linear-gradient(90deg, transparent 0%, #000 14%, #000 100%);
+          mask-image:linear-gradient(90deg, transparent 0%, #000 14%, #000 100%);
+  -webkit-mask-composite:source-in;
+  mix-blend-mode:screen;opacity:.92}
+.enceladus-img img{width:100%;height:100%;object-fit:cover;object-position:center}
+
+/* Spectrum mini-panel (slide 3) */
+.spectrum{position:absolute;left:5%;bottom:8%;width:28%;padding:14px 16px;border:1px solid rgba(139,224,255,.22);background:rgba(7,9,16,.65);backdrop-filter:blur(6px);border-radius:2px;z-index:5}
+.spectrum h4{font-family:var(--font-mono);font-size:10px;letter-spacing:.22em;color:var(--accent);text-transform:uppercase;margin-bottom:10px;font-weight:500}
+.spectrum svg{width:100%;height:80px;display:block}
+
+/* Slide 4 orbit counter */
+.orbit-hud{display:flex;align-items:center;gap:14px;font-family:var(--font-mono);font-size:12px;color:var(--mute);letter-spacing:.15em;text-transform:uppercase}
+.orbit-hud b{color:var(--ice);font-weight:500;font-size:16px}
+
+/* Slide 5 passage readout */
+.passage-readout{font-family:var(--font-mono);font-size:11px;letter-spacing:.2em;color:var(--accent);text-transform:uppercase;margin-top:6px}
+.passage-readout b{color:var(--ice);font-weight:500;font-size:14px}
+
+/* Slide 6 */
+.date-stamp{font-family:var(--font-mono);font-size:12px;letter-spacing:.28em;color:var(--gold);text-transform:uppercase}
+.footnote{font-family:var(--font-body);font-style:italic;font-size:14px;color:var(--mute);border-top:1px solid rgba(156,163,178,.2);padding-top:10px;margin-top:6px}
+
+/* Cassini silhouette (slide 5) */
+.cassini-svg{position:absolute;pointer-events:none;z-index:6;filter:drop-shadow(0 0 12px rgba(255,185,94,.35))}
+</style>
+</head>
+<body>
+<div id="bg-layer"><canvas id="gl"></canvas></div>
+
+<div class="stage">
+  <div class="deck" id="deck">
+
+    <section class="slide active" data-slide="1">
+      <!-- SLIDE 01: Cover — The Final 22 Orbits + Side/Backlight toggle -->
+      <div class="reading-scrim"></div>
+      <div class="readcol wide">
+        <div class="reveal d1 eyebrow">Cassini · Grand Finale · 2017</div>
+        <h1 class="slide-title lg reveal d2">The Final<br>Twenty-Two<br>Orbits</h1>
+        <p class="slide-body reveal d3">Diving into a gap no spacecraft had ever crossed — between Saturn's cloud tops and its innermost ice.</p>
+        <div class="reveal d4" style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn active" id="light-side">Side Light</button>
+          <button class="btn" id="light-back">Backlight</button>
+        </div>
+        <div class="reveal d5 readout">22 Orbits · 6.5 Days Each · Sept 2017</div>
+      </div>
+    </section>
+
+    <section class="slide" data-slide="2">
+      <!-- SLIDE 02: Not a Solid Record — ring anatomy -->
+      <div class="reading-scrim"></div>
+      <div class="readcol narrow">
+        <div class="reveal d1 eyebrow">Ring Anatomy · 02</div>
+        <h2 class="slide-title md reveal d2">Not a Solid<br>Record.</h2>
+        <p class="slide-body reveal d3">Saturn's rings are billions of discrete ice grains, each orbiting on its own Keplerian path. From the translucent C ring to the blazing B ring, every band tells a story.</p>
+        <div class="reveal d4" style="display:flex;flex-direction:column;gap:8px;margin-top:6px">
+          <button class="btn ring-btn" data-ring="1">C Ring · 1.22–1.52 R</button>
+          <button class="btn ring-btn active" data-ring="2">B Ring · 1.52–1.95 R</button>
+          <button class="btn ring-btn" data-ring="3">Cassini Gap · 1.95–2.03 R</button>
+          <button class="btn ring-btn" data-ring="4">A Ring · 2.03–2.27 R</button>
+        </div>
+        <div class="reveal d5 readout" id="ring-fact">B Ring · Optically thick · ~10 m ice grains</div>
+      </div>
+    </section>
+
+    <section class="slide" data-slide="3">
+      <!-- SLIDE 03: Enceladus clues beneath the ice -->
+      <div class="reading-scrim encel"></div>
+      <!-- Enceladus image on the right -->
+      <div class="enceladus-img"><img loading="lazy" decoding="async" src="assets/enceladus.webp" alt=""></div>
+      <!-- Live plume particles overlay on fissure point -->
+      <canvas id="plume-canvas" style="position:absolute;top:0;left:0;width:100%;height:100%;z-index:3;pointer-events:none;mix-blend-mode:screen"></canvas>
+      <div class="readcol wide">
+        <div class="reveal d1 eyebrow">Enceladus · 03</div>
+        <h2 class="slide-title md reveal d2">Clues Beneath<br>the Ice Shell.</h2>
+        <p class="slide-body reveal d3">Cassini flew through Enceladus's south-polar plume 22 times. The mass spectrometer tasted water vapor, organic molecules, and micron-sized silica — a signature of liquid water beneath the ice.</p>
+        <div class="reveal d4" style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
+          <div class="tag ice" data-tag="h2o"><span class="dot"></span><span class="lbl">H<sub>2</sub>O Vapor</span><span class="val">98.7%</span></div>
+          <div class="tag" data-tag="h2"><span class="dot"></span><span class="lbl">Molecular H<sub>2</sub></span><span class="val">0.5%</span></div>
+          <div class="tag gold" data-tag="silica"><span class="dot"></span><span class="lbl">Silica Nanograins</span><span class="val">&gt;1 μm</span></div>
+        </div>
+      </div>
+      <!-- Spectrum panel -->
+      <div class="spectrum reveal d5" style="left:auto;right:5%;width:32%;bottom:8%">
+        <h4>Mass Spectrometer Peaks · Schem.</h4>
+        <svg viewBox="0 0 320 80" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="specGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#8BE0FF" stop-opacity="0.5"/>
+              <stop offset="1" stop-color="#8BE0FF" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <!-- baseline -->
+          <line x1="0" y1="72" x2="320" y2="72" stroke="rgba(156,163,178,0.3)" stroke-width="1"/>
+          <!-- spectrum curve with 3 prominent peaks -->
+          <path id="spec-path" d="M0,72 L15,72 L18,68 L22,72 L40,72 L44,70 L48,72 L80,72 L85,55 L90,30 L95,10 L100,30 L105,55 L110,72 L150,72 L154,68 L158,72 L200,72 L205,60 L210,40 L215,20 L220,40 L225,60 L230,72 L260,72 L265,64 L270,50 L275,64 L280,72 L320,72"
+            fill="none" stroke="#8BE0FF" stroke-width="1.5" opacity="0.9"/>
+          <path d="M0,72 L15,72 L18,68 L22,72 L40,72 L44,70 L48,72 L80,72 L85,55 L90,30 L95,10 L100,30 L105,55 L110,72 L150,72 L154,68 L158,72 L200,72 L205,60 L210,40 L215,20 L220,40 L225,60 L230,72 L260,72 L265,64 L270,50 L275,64 L280,72 L320,72 L320,80 L0,80 Z"
+            fill="url(#specGrad)" opacity="0.35"/>
+          <!-- Peak labels -->
+          <g font-family="JetBrains Mono, monospace" font-size="8" fill="#9CA3B2">
+            <text x="95" y="6" text-anchor="middle" fill="#FFF9ED">H<tspan baseline-shift="sub" font-size="6">2</tspan>O</text>
+            <text x="215" y="16" text-anchor="middle" fill="#FFF9ED">H<tspan baseline-shift="sub" font-size="6">2</tspan></text>
+            <text x="270" y="46" text-anchor="middle" fill="#FFB95E">SiO<tspan baseline-shift="sub" font-size="6">2</tspan></text>
+          </g>
+        </svg>
+      </div>
+    </section>
+
+    <section class="slide" data-slide="4">
+      <!-- SLIDE 04: Threading the Needle — 22 polar dives -->
+      <div class="reading-scrim"></div>
+      <div class="readcol narrow">
+        <div class="reveal d1 eyebrow">Grand Finale · 04</div>
+        <h2 class="slide-title md reveal d2">Threading<br>the Needle.</h2>
+        <p class="slide-body reveal d3">In the final chapter Cassini dove between Saturn's cloud tops and the innermost rings — a corridor only ~2,400 km wide. Twenty-two times, it threaded the needle, using Titan's gravity to re-energize each orbit.</p>
+        <div class="reveal d4" style="display:flex;flex-direction:column;gap:12px;margin-top:8px">
+          <button class="btn gold" id="titan-btn">Titan Gravity Assist</button>
+          <div class="slider-wrap">
+            <label>Orbit <b id="orbit-num">1</b> / 22</label>
+            <input type="range" id="orbit-slider" min="1" max="22" value="1" step="1">
+          </div>
+          <div class="orbit-hud">Period · <b>6.5 d</b> · Alt. dropping each pass</div>
+        </div>
+      </div>
+      <!-- Orbit visualization canvas overlay on right -->
+      <canvas id="orbits-canvas" style="position:absolute;top:0;left:0;width:100%;height:100%;z-index:3;pointer-events:none"></canvas>
+    </section>
+
+    <section class="slide" data-slide="5">
+      <!-- SLIDE 05: Between cloud tops and ice rings — climax close-up -->
+      <div class="reading-scrim"></div>
+      <div class="readcol narrow">
+        <div class="reveal d1 eyebrow">Climax · 05</div>
+        <h2 class="slide-title sm reveal d2">Between Cloud Tops<br>and Ice Rings.</h2>
+        <p class="slide-body reveal d3">Cassini's 4 m high-gain dish turned forward as a dust shield. At 120,000 km/h it crossed the gap in 60 seconds — closer to Saturn than any spacecraft in history.</p>
+        <div class="reveal d4 slider-wrap" style="margin-top:8px">
+          <label>Passage <b id="passage-pct">0%</b></label>
+          <input type="range" id="passage-slider" min="0" max="100" value="0" step="1">
+        </div>
+        <div class="reveal d5 passage-readout">Alt · <b id="passage-alt">9 000</b> km · v · <b>120 000</b> km/h</div>
+      </div>
+      <!-- Cassini silhouette SVG that glides across the gap -->
+      <svg class="cassini-svg" id="cassini-silhouette" width="80" height="60" viewBox="0 0 80 60" style="left:52%;top:56%">
+        <defs>
+          <linearGradient id="cassiniGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#0B1220"/>
+            <stop offset="0.4" stop-color="#3A4658"/>
+            <stop offset="1" stop-color="#0B1220"/>
+          </linearGradient>
+          <radialGradient id="dishGrad" cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0" stop-color="#FFB95E"/>
+            <stop offset="0.4" stop-color="#ECC98A"/>
+            <stop offset="1" stop-color="#0B1220"/>
+          </radialGradient>
+        </defs>
+        <!-- Body -->
+        <rect x="30" y="22" width="24" height="16" rx="2" fill="url(#cassiniGrad)" stroke="#5A6478" stroke-width="0.5"/>
+        <!-- 4m high-gain dish (forward, facing left as dust shield) -->
+        <ellipse cx="22" cy="30" rx="12" ry="10" fill="url(#dishGrad)" stroke="#FFB95E" stroke-width="0.6" opacity="0.95"/>
+        <ellipse cx="22" cy="30" rx="8" ry="6" fill="none" stroke="#FFB95E" stroke-width="0.4" opacity="0.6"/>
+        <circle cx="22" cy="30" r="1.5" fill="#FFF9ED"/>
+        <!-- Magnetometer boom -->
+        <line x1="54" y1="30" x2="76" y2="18" stroke="#9CA3B2" stroke-width="0.8"/>
+        <circle cx="76" cy="18" r="1.5" fill="#9CA3B2"/>
+        <!-- RTG boom -->
+        <line x1="54" y1="34" x2="72" y2="46" stroke="#9CA3B2" stroke-width="0.8"/>
+        <rect x="70" y="44" width="6" height="4" fill="#5A6478"/>
+        <!-- Radar -->
+        <line x1="42" y1="22" x2="42" y2="10" stroke="#9CA3B2" stroke-width="0.6"/>
+      </svg>
+      <!-- Speed streaks / parallax particles -->
+      <canvas id="passage-canvas" style="position:absolute;top:0;left:0;width:100%;height:100%;z-index:2;pointer-events:none"></canvas>
+    </section>
+
+    <section class="slide" data-slide="6">
+      <!-- SLIDE 06: One Final Pulse — Sept 15 2017 -->
+      <div class="reading-scrim wide"></div>
+      <div class="readcol wide">
+        <div class="reveal d1 eyebrow">One Final Pulse · 06</div>
+        <h2 class="slide-title lg reveal d2">Ending<br>by Design.</h2>
+        <div class="reveal d3 date-stamp">September 15, 2017 · 11:55 UTC</div>
+        <p class="slide-body reveal d4">After 26 years, 307 close encounters, and 22 final orbits, Cassini plunged into Saturn's upper atmosphere — ending by design to protect worlds that may hold oceans.</p>
+        <div class="reveal d5" style="margin-top:8px">
+          <button class="btn gold" id="replay-btn">Replay Final Pulse</button>
+        </div>
+        <div class="reveal d5 footnote">Ring age remains actively debated in models. Cassini's microwave data suggests rings may be young — as little as 100–400 million years old.</div>
+      </div>
+      <canvas id="meteor-canvas" style="position:absolute;top:0;left:0;width:100%;height:100%;z-index:3;pointer-events:none;mix-blend-mode:screen"></canvas>
+    </section>
+
+    <div class="hud">
+      <div class="brand">Cassini · Between Saturn &amp; Its Rings</div>
+      <div class="pager" id="pager"></div>
+    </div>
+    <div class="progress"><div class="bar" id="progressBar"></div></div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   Fit deck to viewport (1280x720 fixed canvas, proportional)
+   ============================================================ */
+function fitDeck(){
+  const deck=document.getElementById('deck');
+  const s=Math.min(window.innerWidth/1280, window.innerHeight/720);
+  deck.style.transform='scale('+s+')';
+}
+window.addEventListener('resize',fitDeck);
+window.addEventListener('load',()=>{fitDeck(); window.focus();});
+
+/* ============================================================
+   Global Three.js scene — Saturn, rings, 14,000 ice crystals,
+   starfield — persistent across slides. Camera glides between
+   slide-defined viewpoints.
+   ============================================================ */
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+let scene, camera, renderer, clock;
+let saturnSystem, saturnSphere, ringMesh, iceParticles, starfield, dustArc;
+let sunDirUniform = { value: new THREE.Vector3(-1, 0.35, 0.15).normalize() };
+let ringHighlightUniform = { value: 0 }; // 0=none, 1=C, 2=B, 3=Cassini, 4=A
+let sceneTime = 0;
+let camAnim = null;
+
+// Saturn's visual radius in scene units
+const SATURN_R = 2.2;
+
+function makeGlowSprite(size=128){
+  const c=document.createElement('canvas'); c.width=c.height=size;
+  const g=c.getContext('2d');
+  const grd=g.createRadialGradient(size/2,size/2,0,size/2,size/2,size/2);
+  grd.addColorStop(0,'rgba(255,255,255,1)');
+  grd.addColorStop(0.25,'rgba(255,255,255,0.75)');
+  grd.addColorStop(0.5,'rgba(255,255,255,0.25)');
+  grd.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=grd; g.fillRect(0,0,size,size);
+  const tex=new THREE.CanvasTexture(c);
+  tex.needsUpdate=true;
+  return tex;
+}
+
+/* Saturn sphere shader — silky latitudinal bands */
+function saturnShaderMaterial(){
+  return new THREE.ShaderMaterial({
+    uniforms:{
+      uSunDir:{ value: new THREE.Vector3(-1,0.35,0.15).normalize() },
+      uTime:{ value: 0 }
+    },
+    vertexShader:`
+      varying vec3 vNormal;
+      varying vec3 vWorldPos;
+      varying vec2 vUv;
+      varying vec3 vLocal;
+      void main(){
+        vNormal = normalize(normalMatrix * normal);
+        vec4 wp = modelMatrix * vec4(position,1.0);
+        vWorldPos = wp.xyz;
+        vUv = uv;
+        vLocal = position;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader:`
+      precision highp float;
+      varying vec3 vNormal;
+      varying vec3 vWorldPos;
+      varying vec2 vUv;
+      varying vec3 vLocal;
+      uniform vec3 uSunDir;
+      uniform float uTime;
+
+      // Simple 3D noise (hash-based)
+      float hash(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
+      float noise(vec3 p){
+        vec3 i=floor(p), f=fract(p);
+        f=f*f*(3.0-2.0*f);
+        float n=mix(
+          mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),
+              mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+          mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),
+              mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),
+          f.z);
+        return n;
+      }
+      float fbm(vec3 p){
+        float v=0.0, a=0.5;
+        for(int i=0;i<5;i++){ v+=a*noise(p); p*=2.02; a*=0.5; }
+        return v;
+      }
+
+      void main(){
+        // latitude = y local normalized to -1..1
+        float lat = vLocal.y / ${SATURN_R.toFixed(2)};
+        // Turbulence-warped latitude for bands
+        float turb = fbm(vec3(vLocal.x*0.9, vLocal.y*3.2, vLocal.z*0.9));
+        float band = lat*3.0 + (turb-0.5)*0.35;
+        // Create soft champagne/ochre/cream bands via smoothstep
+        float stripe = 0.5 + 0.5*sin(band*6.5);
+        float stripe2 = 0.5 + 0.5*sin(band*11.0 + 0.7);
+
+        vec3 cCream = vec3(0.97, 0.91, 0.75);   // #F7E8BF
+        vec3 cChamp = vec3(0.91, 0.78, 0.54);   // #E8C68A
+        vec3 cOchre = vec3(0.72, 0.54, 0.32);   // #B88A52
+        vec3 cGold  = vec3(0.96, 0.84, 0.58);   // #F5D694
+
+        vec3 col = mix(cChamp, cCream, smoothstep(0.35,0.65,stripe));
+        col = mix(col, cOchre, smoothstep(0.55,0.85,stripe2)*0.55);
+        col = mix(col, cGold,  smoothstep(0.7,0.95,stripe)*0.35);
+
+        // Subtle ochre equatorial band
+        float equat = exp(-pow(lat*4.5,2.0));
+        col = mix(col, cOchre*0.9, equat*0.25);
+
+        // Limb darkening + sharp terminator
+        vec3 N = normalize(vNormal);
+        float NdL = dot(N, normalize(uSunDir));
+        float lit = smoothstep(-0.02, 0.18, NdL);
+        // soft falloff
+        float soft = smoothstep(-0.25, 0.05, NdL);
+
+        // Limb scatter (thin gold glow at grazing angle)
+        vec3 Vd = normalize(cameraPosition - vWorldPos);
+        float muV = max(dot(N, Vd), 0.0);
+        float limb = pow(1.0 - muV, 3.5);
+        vec3 limbCol = vec3(1.0, 0.86, 0.55);
+
+        vec3 dayCol = col;
+        vec3 nightCol = col * vec3(0.05, 0.06, 0.10);
+        vec3 shaded = mix(nightCol, dayCol, lit);
+        shaded += limbCol * limb * (0.35 + 0.55*lit) * 0.6;
+        // faint ambient so dark side isn't pure black
+        shaded += col * 0.03;
+
+        // very subtle atmospheric haze near limb
+        shaded = mix(shaded, vec3(0.98,0.88,0.66), limb*0.10*soft);
+
+        gl_FragColor = vec4(shaded, 1.0);
+      }`
+  });
+}
+
+/* Ring base mesh shader — translucent rings + real planet shadow */
+function ringShaderMaterial(){
+  return new THREE.ShaderMaterial({
+    transparent:true,
+    side:THREE.DoubleSide,
+    depthWrite:false,
+    uniforms:{
+      uSunDir:{ value: new THREE.Vector3(-1,0.35,0.15).normalize() },
+      uSaturnR:{ value: SATURN_R },
+      uHighlight:{ value: 0 }
+    },
+    vertexShader:`
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      void main(){
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position,1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader:`
+      precision highp float;
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      uniform vec3 uSunDir;
+      uniform float uSaturnR;
+      uniform float uHighlight;
+
+      // Ray-sphere intersection test: does the ray from vWorldPos toward sun hit sphere at origin of radius uSaturnR?
+      float saturnShadow(vec3 p){
+        vec3 L = normalize(uSunDir);
+        vec3 oc = p - vec3(0.0);
+        float b = dot(oc, L);
+        float c = dot(oc,oc) - uSaturnR*uSaturnR;
+        float disc = b*b - c;
+        if(disc < 0.0) return 0.0;
+        float t = -b - sqrt(disc);
+        if(t > 0.0) return 1.0;
+        return 0.0;
+      }
+
+      void main(){
+        // Map uv.x (radial, from inner to outer) to ring radius in units of SaturnR
+        // RingGeometry uv: u is angular, v is radial. Actually in three.js RingGeometry, uv.x and uv.y are set based on position — let's compute radius directly from world position relative to ring center (saturnSystem origin, but ring is rotated; use local xz plane distance).
+        // Simpler: use distance from vWorldPos to system origin in the ring plane. Since ring lies in XZ plane of saturnSystem, and system may be rotated, we compute in the *unrotated* plane: project worldPos into system local space. But we don't have inverse easily. Instead use vertex shader to pass radius.
+        // Fallback: pass through uv.y (which in RingGeometry maps 0..1 radially).
+        float r = vUv.y; // 0..1 radial
+        // Map to actual ring radius: inner=1.22, outer=2.40 (in Saturn radii)
+        float radius = mix(1.22, 2.40, r) * uSaturnR;
+
+        // Ring banding (procedural)
+        // C ring: 1.22-1.52 (dark, translucent pale blue)
+        // B ring: 1.52-1.95 (bright warm white)
+        // Cassini Division: 1.95-2.03 (near black)
+        // A ring: 2.03-2.27 (brighter)
+        // F ring: 2.27-2.40 (thin faint)
+        float rr = radius / uSaturnR;
+        vec3 col = vec3(0.0);
+        float alpha = 0.0;
+
+        // Noise for fine structure
+        float ang = atan(vWorldPos.z, vWorldPos.x);
+        float jitter = fract(sin(rr*180.0 + ang*3.0)*43758.5453);
+        float jitter2 = fract(sin(rr*90.0 + ang*7.0)*43758.5453);
+
+        if(rr < 1.52){
+          // C ring — translucent pale blue
+          float t = (rr - 1.22)/(1.52-1.22);
+          col = vec3(0.55, 0.68, 0.82);
+          alpha = 0.35 + 0.35*sin(t*22.0) * 0.5 + jitter*0.15;
+          alpha *= 0.75;
+        } else if(rr < 1.95){
+          // B ring — bright warm white
+          float t = (rr - 1.52)/(1.95-1.52);
+          col = mix(vec3(0.95, 0.85, 0.65), vec3(1.0, 0.96, 0.85), 0.5 + 0.5*sin(t*30.0));
+          alpha = 0.85 + 0.15*sin(t*40.0 + jitter*6.28);
+          alpha *= 0.95;
+        } else if(rr < 2.03){
+          // Cassini Division — near black
+          col = vec3(0.05, 0.05, 0.08);
+          alpha = 0.05 + jitter*0.08;
+        } else if(rr < 2.27){
+          // A ring
+          float t = (rr - 2.03)/(2.27-2.03);
+          col = mix(vec3(0.90, 0.80, 0.60), vec3(0.98, 0.92, 0.75), 0.5 + 0.5*sin(t*28.0 + 1.2));
+          alpha = 0.72 + 0.20*sin(t*35.0 + jitter2*6.28);
+        } else {
+          // F ring & outer faint
+          float t = (rr - 2.27)/(2.40-2.27);
+          col = vec3(0.75, 0.72, 0.62);
+          alpha = 0.15 + 0.35*exp(-pow((t-0.15)*8.0,2.0));
+        }
+
+        // Fine radial striations
+        alpha *= 0.75 + 0.25*sin(rr*220.0 + jitter2*3.14);
+
+        // Highlight ring zone (from button clicks)
+        float hl = 0.0;
+        if(uHighlight > 0.5 && uHighlight < 1.5){ // C ring
+          hl = smoothstep(1.20, 1.22, rr) * (1.0 - smoothstep(1.52, 1.54, rr));
+        } else if(uHighlight > 1.5 && uHighlight < 2.5){ // B ring
+          hl = smoothstep(1.50, 1.52, rr) * (1.0 - smoothstep(1.95, 1.97, rr));
+        } else if(uHighlight > 2.5 && uHighlight < 3.5){ // Cassini Gap
+          hl = smoothstep(1.93, 1.95, rr) * (1.0 - smoothstep(2.03, 2.05, rr));
+        } else if(uHighlight > 3.5){ // A ring
+          hl = smoothstep(2.01, 2.03, rr) * (1.0 - smoothstep(2.27, 2.29, rr));
+        }
+        col += vec3(0.35, 0.55, 0.75) * hl * 0.6;
+        alpha = max(alpha, hl * 0.8);
+
+        // Saturn's shadow on the ring
+        float shadow = saturnShadow(vWorldPos);
+        float softShadow = mix(1.0, 0.12, shadow);
+        // Feather the shadow edge slightly
+        // (approximate: sample slightly offset direction)
+        col *= softShadow;
+
+        // Day-side ring brightness modulated by sun elevation
+        vec3 L = normalize(uSunDir);
+        float sunElev = abs(L.y);
+        float ringLit = 0.55 + 0.45*(1.0 - sunElev*0.6);
+        col *= ringLit;
+
+        gl_FragColor = vec4(col, alpha);
+      }`
+  });
+}
+
+/* Ice crystal particles — 14,000 points in the ring plane */
+function buildIceCrystals(){
+  const COUNT = 14000;
+  const geom = new THREE.BufferGeometry();
+  const pos = new Float32Array(COUNT*3);
+  const col = new Float32Array(COUNT*3);
+  const size = new Float32Array(COUNT);
+  const phase = new Float32Array(COUNT);
+  const radius = new Float32Array(COUNT);
+
+  const cIce = new THREE.Color(0xFFFBF0);
+  const cGold = new THREE.Color(0xF3D196);
+  const cCyan = new THREE.Color(0x8FE2FF);
+
+  for(let i=0;i<COUNT;i++){
+    // Radial distribution: mostly B ring & A ring, sparse in C, none in Cassini gap
+    let r;
+    const roll = Math.random();
+    if(roll < 0.15){ // C ring
+      r = 1.22 + Math.random()*(1.52-1.22);
+    } else if(roll < 0.72){ // B ring — dense
+      r = 1.52 + Math.random()*(1.95-1.52);
+    } else if(roll < 0.78){ // Cassini — skip (leave gap)
+      r = 1.52 + Math.random()*(1.95-1.52);
+    } else { // A ring
+      r = 2.03 + Math.random()*(2.27-2.03);
+    }
+    // F ring sprinkle
+    if(Math.random() < 0.02) r = 2.28 + Math.random()*0.12;
+
+    const theta = Math.random()*Math.PI*2;
+    // IMPORTANT: strictly coplanar XZ plane
+    const R = r * SATURN_R;
+    pos[i*3+0] = R * Math.cos(theta);
+    pos[i*3+1] = (Math.random()-0.5) * 0.05; // very thin
+    pos[i*3+2] = R * Math.sin(theta);
+
+    // Color: mix of ice white / gold / cyan
+    const cRoll = Math.random();
+    const c = cRoll < 0.55 ? cIce : (cRoll < 0.82 ? cGold : cCyan);
+    col[i*3+0] = c.r;
+    col[i*3+1] = c.g;
+    col[i*3+2] = c.b;
+
+    size[i] = 0.35 + Math.random()*0.9;
+    phase[i] = Math.random()*Math.PI*2;
+    radius[i] = r;
+  }
+
+  geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geom.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geom.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+  geom.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
+  geom.setAttribute('aRadius', new THREE.BufferAttribute(radius, 1));
+
+  const tex = makeGlowSprite(128);
+
+  const mat = new THREE.ShaderMaterial({
+    transparent:true,
+    depthWrite:false,
+    blending:THREE.AdditiveBlending,
+    uniforms:{
+      uTime:{ value: 0 },
+      uTex:{ value: tex },
+      uSunDir:{ value: new THREE.Vector3(-1,0.35,0.15).normalize() },
+      uSaturnR:{ value: SATURN_R },
+      uPixelRatio:{ value: Math.min(window.devicePixelRatio||1, 1.5) },
+      uHighlight:{ value: 0 }
+    },
+    vertexShader:`
+      attribute float aSize;
+      attribute float aPhase;
+      attribute float aRadius;
+      varying vec3 vColor;
+      varying float vTwinkle;
+      uniform float uTime;
+      uniform float uPixelRatio;
+
+      void main(){
+        vColor = color;
+        // Keplerian-ish angular speed: faster near inner
+        float omega = 0.28 / pow(aRadius, 1.5);
+        float ang = aPhase + uTime * omega;
+        // reconstruct position in XZ plane
+        vec3 p = position;
+        float R = length(p.xz);
+        p.x = R * cos(ang);
+        p.z = R * sin(ang);
+        // twinkle
+        vTwinkle = 0.55 + 0.45 * sin(uTime*3.0 + aPhase*7.0 + R*0.6);
+
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = aSize * uPixelRatio * (260.0 / -mv.z) * (0.7 + 0.6*vTwinkle);
+      }`,
+    fragmentShader:`
+      precision highp float;
+      varying vec3 vColor;
+      varying float vTwinkle;
+      uniform sampler2D uTex;
+      uniform vec3 uSunDir;
+      uniform float uSaturnR;
+      uniform float uHighlight;
+
+      float saturnShadow(vec3 p){
+        vec3 L = normalize(uSunDir);
+        vec3 oc = p;
+        float b = dot(oc, L);
+        float c = dot(oc,oc) - uSaturnR*uSaturnR;
+        float disc = b*b - c;
+        if(disc < 0.0) return 0.0;
+        float t = -b - sqrt(disc);
+        if(t > 0.0) return 1.0;
+        return 0.0;
+      }
+
+      void main(){
+        vec4 tex = texture2D(uTex, gl_PointCoord);
+        // Need world position for shadow test — recompute from vColor? No, we need varying.
+        // We'll pass world position via a varying.
+        gl_FragColor = vec4(vColor * vTwinkle, tex.a * vTwinkle);
+      }`
+  });
+  // Enable vertexColors behavior via defining
+  mat.vertexColors = true;
+
+  // NOTE: We don't do the shadow test in fragment (would need world pos varying).
+  // Instead we approximate: reduce brightness of particles on the anti-solar side via vertex shader.
+  // For simplicity and correctness, we'll add a shadow varying.
+
+  // Rebuild material with shadow varying
+  const mat2 = new THREE.ShaderMaterial({
+    transparent:true,
+    depthWrite:false,
+    blending:THREE.AdditiveBlending,
+    vertexColors:true,
+    uniforms:{
+      uTime:{ value: 0 },
+      uTex:{ value: tex },
+      uSunDir:{ value: new THREE.Vector3(-1,0.35,0.15).normalize() },
+      uSaturnR:{ value: SATURN_R },
+      uPixelRatio:{ value: Math.min(window.devicePixelRatio||1, 1.5) },
+      uHighlight:{ value: 0 }
+    },
+    vertexShader:`
+      attribute float aSize;
+      attribute float aPhase;
+      attribute float aRadius;
+      varying vec3 vColor;
+      varying float vTwinkle;
+      varying float vShadow;
+      varying float vRR;
+      uniform float uTime;
+      uniform float uPixelRatio;
+      uniform vec3 uSunDir;
+      uniform float uSaturnR;
+
+      void main(){
+        vColor = color;
+        float omega = 0.28 / pow(aRadius, 1.5);
+        float ang = aPhase + uTime * omega;
+        float R = length(position.xz);
+        vec3 p = vec3(R*cos(ang), position.y, R*sin(ang));
+        vRR = aRadius;
+        vTwinkle = 0.55 + 0.45 * sin(uTime*3.0 + aPhase*7.0 + R*0.6);
+
+        // Shadow test in world space (approximate — ignore saturnSystem rotation for perf)
+        vec3 L = normalize(uSunDir);
+        vec3 oc = p;
+        float b = dot(oc, L);
+        float c = dot(oc,oc) - uSaturnR*uSaturnR;
+        float disc = b*b - c;
+        float inShadow = 0.0;
+        if(disc > 0.0){
+          float t = -b - sqrt(disc);
+          if(t > 0.0) inShadow = 1.0;
+        }
+        vShadow = mix(1.0, 0.15, inShadow);
+
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vec4 mv = viewMatrix * wp;
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = aSize * uPixelRatio * (180.0 / -mv.z) * (0.7 + 0.6*vTwinkle);
+      }`,
+    fragmentShader:`
+      precision highp float;
+      varying vec3 vColor;
+      varying float vTwinkle;
+      varying float vShadow;
+      varying float vRR;
+      uniform sampler2D uTex;
+      uniform float uHighlight;
+
+      void main(){
+        vec4 tex = texture2D(uTex, gl_PointCoord);
+        float hl = 0.0;
+        if(uHighlight > 0.5 && uHighlight < 1.5){
+          hl = smoothstep(1.20, 1.22, vRR) * (1.0 - smoothstep(1.52, 1.54, vRR));
+        } else if(uHighlight > 1.5 && uHighlight < 2.5){
+          hl = smoothstep(1.50, 1.52, vRR) * (1.0 - smoothstep(1.95, 1.97, vRR));
+        } else if(uHighlight > 2.5 && uHighlight < 3.5){
+          hl = smoothstep(1.93, 1.95, vRR) * (1.0 - smoothstep(2.03, 2.05, vRR));
+        } else if(uHighlight > 3.5){
+          hl = smoothstep(2.01, 2.03, vRR) * (1.0 - smoothstep(2.27, 2.29, vRR));
+        }
+        vec3 col = vColor * vShadow * (1.0 + hl*1.5);
+        gl_FragColor = vec4(col, tex.a * vTwinkle * 0.55 * (1.0 + hl*0.8));
+      }`
+  });
+
+  const pts = new THREE.Points(geom, mat2);
+  return pts;
+}
+
+/* Deep starfield */
+function buildStarfield(){
+  const COUNT = 3500;
+  const geom = new THREE.BufferGeometry();
+  const pos = new Float32Array(COUNT*3);
+  const col = new Float32Array(COUNT*3);
+  const size = new Float32Array(COUNT);
+  for(let i=0;i<COUNT;i++){
+    // Distribute on a large sphere
+    const r = 350 + Math.random()*200;
+    const th = Math.random()*Math.PI*2;
+    const ph = Math.acos(2*Math.random()-1);
+    pos[i*3+0] = r*Math.sin(ph)*Math.cos(th);
+    pos[i*3+1] = r*Math.cos(ph);
+    pos[i*3+2] = r*Math.sin(ph)*Math.sin(th);
+    const cRoll = Math.random();
+    let c;
+    if(cRoll < 0.7) c = new THREE.Color(0xF4F0E8);
+    else if(cRoll < 0.88) c = new THREE.Color(0xFFE6B8);
+    else c = new THREE.Color(0xB8E4FF);
+    col[i*3+0]=c.r; col[i*3+1]=c.g; col[i*3+2]=c.b;
+    size[i] = 0.5 + Math.pow(Math.random(), 3)*3.5;
+  }
+  geom.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  geom.setAttribute('color', new THREE.BufferAttribute(col,3));
+  geom.setAttribute('aSize', new THREE.BufferAttribute(size,1));
+
+  const tex = makeGlowSprite(64);
+  const mat = new THREE.ShaderMaterial({
+    transparent:true,
+    depthWrite:false,
+    blending:THREE.AdditiveBlending,
+    vertexColors:true,
+    uniforms:{
+      uTime:{ value: 0 },
+      uTex:{ value: tex },
+      uPixelRatio:{ value: Math.min(window.devicePixelRatio||1, 1.5) }
+    },
+    vertexShader:`
+      attribute float aSize;
+      varying vec3 vColor;
+      varying float vTw;
+      uniform float uTime;
+      uniform float uPixelRatio;
+      void main(){
+        vColor = color;
+        float tw = 0.7 + 0.3*sin(uTime*1.5 + position.x*0.02 + position.y*0.03);
+        vTw = tw;
+        vec4 mv = modelViewMatrix * vec4(position,1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = aSize * uPixelRatio * tw * (180.0 / -mv.z);
+      }`,
+    fragmentShader:`
+      precision highp float;
+      varying vec3 vColor;
+      varying float vTw;
+      uniform sampler2D uTex;
+      void main(){
+        vec4 t = texture2D(uTex, gl_PointCoord);
+        gl_FragColor = vec4(vColor, t.a * vTw * 0.9);
+      }`
+  });
+  return new THREE.Points(geom, mat);
+}
+
+function initScene(){
+  const canvas = document.getElementById('gl');
+  renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1.5));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setClearColor(0x070910, 1);
+
+  scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x070910, 0.0018);
+
+  camera = new THREE.PerspectiveCamera(38, window.innerWidth/window.innerHeight, 0.1, 2000);
+  // Initial cover view
+  camera.position.set(-2, 3, 12);
+  camera.lookAt(0, 0, 0);
+
+  clock = new THREE.Clock();
+
+  // Build Saturn system — one shared group
+  saturnSystem = new THREE.Group();
+
+  // Saturn sphere
+  const sphGeom = new THREE.SphereGeometry(SATURN_R, 96, 64);
+  const sphMat = saturnShaderMaterial();
+  saturnSphere = new THREE.Mesh(sphGeom, sphMat);
+  saturnSystem.add(saturnSphere);
+
+  // Base ring mesh — RingGeometry, rotated flat to XZ
+  const ringGeom = new THREE.RingGeometry(SATURN_R*1.22, SATURN_R*2.40, 256, 8);
+  // Default RingGeometry uv: (vertex.x/(outer-inner)+0.5)... actually it's based on position.
+  // Let's override UVs explicitly so uv.y is radial fraction.
+  {
+    const posAttr = ringGeom.attributes.position;
+    const uvArr = new Float32Array(posAttr.count*2);
+    const inner = SATURN_R*1.22, outer = SATURN_R*2.40;
+    for(let i=0;i<posAttr.count;i++){
+      const x = posAttr.getX(i), y = posAttr.getY(i);
+      const r = Math.sqrt(x*x + y*y);
+      const u = Math.atan2(y, x)/(Math.PI*2) + 0.5;
+      const v = (r - inner)/(outer - inner);
+      uvArr[i*2+0] = u;
+      uvArr[i*2+1] = v;
+    }
+    ringGeom.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+  }
+  const ringMat = ringShaderMaterial();
+  ringMesh = new THREE.Mesh(ringGeom, ringMat);
+  ringMesh.rotation.x = -Math.PI/2;  // lie flat in XZ plane
+  saturnSystem.add(ringMesh);
+
+  // Ice crystals
+  iceParticles = buildIceCrystals();
+  saturnSystem.add(iceParticles);
+
+  // Tilt the whole system — a single rotation
+  saturnSystem.rotation.z = -0.18;
+  saturnSystem.rotation.x = 0.35;
+  scene.add(saturnSystem);
+
+  // Starfield
+  starfield = buildStarfield();
+  scene.add(starfield);
+
+  // Store shared uniforms
+  scene.userData.sphMat = sphMat;
+  scene.userData.ringMat = ringMat;
+  scene.userData.iceMat = iceParticles.material;
+
+  window.addEventListener('resize', ()=>{
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+  });
+
+  animate();
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+  sceneTime += dt;
+  // Update shader time uniforms
+  if(scene.userData.sphMat) scene.userData.sphMat.uniforms.uTime.value = sceneTime;
+  if(scene.userData.iceMat) scene.userData.iceMat.uniforms.uTime.value = sceneTime;
+  if(starfield) starfield.material.uniforms.uTime.value = sceneTime;
+
+  // Idle: very slow system drift
+  saturnSystem.rotation.y += dt * 0.008;
+
+  // Camera tween
+  if(camAnim){
+    const t = Math.min(1, (performance.now() - camAnim.t0)/camAnim.dur);
+    const e = t<0.5 ? 2*t*t : 1 - Math.pow(-2*t+2, 2)/2;
+    camera.position.lerpVectors(camAnim.from, camAnim.to, e);
+    const lk = new THREE.Vector3().lerpVectors(camAnim.fromLook, camAnim.toLook, e);
+    camera.lookAt(lk);
+    if(t>=1) camAnim = null;
+  }
+
+  renderer.render(scene, camera);
+}
+
+function flyTo(pos, look, dur=1600){
+  if(!camera) return;
+  camAnim = {
+    t0: performance.now(),
+    dur,
+    from: camera.position.clone(),
+    to: new THREE.Vector3(...pos),
+    fromLook: _curLook.clone(),
+    toLook: new THREE.Vector3(...look)
+  };
+  _curLook.set(...look);
+}
+const _curLook = new THREE.Vector3(0,0,0);
+
+/* Set global sun direction (used by slide 1 toggle) */
+function setSunDirection(v){
+  const dir = new THREE.Vector3(...v).normalize();
+  if(!scene) return;
+  if(scene.userData.sphMat) scene.userData.sphMat.uniforms.uSunDir.value.copy(dir);
+  if(scene.userData.ringMat) scene.userData.ringMat.uniforms.uSunDir.value.copy(dir);
+  if(scene.userData.iceMat) scene.userData.iceMat.uniforms.uSunDir.value.copy(dir);
+}
+function setRingHighlight(v){
+  if(!scene) return;
+  if(scene.userData.ringMat) scene.userData.ringMat.uniforms.uHighlight.value = v;
+  if(scene.userData.iceMat) scene.userData.iceMat.uniforms.uHighlight.value = v;
+}
+
+/* Init on load */
+let sceneInited = false;
+function ensureScene(){
+  if(sceneInited) return;
+  try{ initScene(); sceneInited = true; }catch(e){ console.error('Scene init failed', e); }
+}
+window.addEventListener('load', ()=>{ ensureScene(); });
+
+/* ============================================================
+   Slide navigation controller
+   ============================================================ */
+const TOTAL = 6;
+let currentSlide = 1;
+
+function buildPager(){
+  const p = document.getElementById('pager');
+  for(let i=1;i<=TOTAL;i++){
+    const b = document.createElement('button');
+    b.textContent = i;
+    b.addEventListener('click', (e)=>{ e.stopPropagation(); goto(i); });
+    p.appendChild(b);
+  }
+}
+function updatePager(){
+  const btns = document.querySelectorAll('#pager button');
+  btns.forEach((b,i)=>b.classList.toggle('active', (i+1)===currentSlide));
+  document.getElementById('progressBar').style.width = (currentSlide/TOTAL*100)+'%';
+}
+function goto(n){
+  n = Math.max(1, Math.min(TOTAL, n));
+  ensureScene();
+  if(n === currentSlide && document.querySelector('.slide.active')) return;
+  const slides = document.querySelectorAll('.slide');
+  slides.forEach(s=>s.classList.remove('active'));
+  const target = document.querySelector('.slide[data-slide="'+n+'"]');
+  if(target) target.classList.add('active');
+  currentSlide = n;
+  updatePager();
+  // Show/hide 3D Saturn per slide
+  if(saturnSystem){
+    saturnSystem.visible = (n !== 4 && n !== 3);  // hide on slide 3 (Enceladus focus) and 4 (2D top-down)
+  }
+  // Camera moves per slide
+  const cams = {
+    1:{pos:[-2, 3, 12], look:[0, 0, 0]},
+    2:{pos:[-1.5, 6.5, 8.5], look:[0.5, 0, 0]},   // higher view onto rings
+    3:{pos:[-2, 3, 22], look:[8, 0, -4]},          // Saturn pushed far to lower-left, mostly off-frame
+    4:{pos:[0, 24, 0.3], look:[0, 0, 0]},          // top-down for 22 orbits
+    5:{pos:[-1, 0.5, 8], look:[1.5, -0.5, 0]},    // low-skim close-up
+    6:{pos:[-2, 3, 12], look:[0, 0, 0]}            // iconic wide
+  };
+  const c = cams[n] || cams[1];
+  flyTo(c.pos, c.look, 1600);
+  // Invoke per-slide init
+  if(window.slideInits[n]) try{ window.slideInits[n](); }catch(e){ console.error(e); }
+  window.dispatchEvent(new CustomEvent('slidechange',{detail:{slide:n}}));
+}
+
+document.addEventListener('keydown', e=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+  if(e.key==='ArrowRight' || e.key==='PageDown' || e.key===' '){ e.preventDefault(); goto(currentSlide+1); }
+  else if(e.key==='ArrowLeft' || e.key==='PageUp'){ e.preventDefault(); goto(currentSlide-1); }
+});
+
+/* Build pager and init */
+buildPager();
+updatePager();
+
+/* URL ?slide=N */
+{
+  const q = new URLSearchParams(location.search).get('slide');
+  if(q){
+    const n = parseInt(q,10);
+    if(n>=1 && n<=TOTAL){
+      // Defer to next tick so slideInits are registered and scene is initialized
+      setTimeout(()=>goto(n), 300);
+    }
+  } else {
+    // Initial state: explicitly set slide 1
+    setTimeout(()=>{ if(window.slideInits[1]) window.slideInits[1](); }, 300);
+  }
+}
+
+/* ============================================================
+   Slide 1 init — Side/Backlight toggle
+   ============================================================ */
+window.slideInits[1] = (function(){
+  let bound = false;
+  return function(){
+    if(bound) return; bound = true;
+    const side = document.getElementById('light-side');
+    const back = document.getElementById('light-back');
+    function pick(which){
+      side.classList.toggle('active', which==='side');
+      back.classList.toggle('active', which==='back');
+      if(which==='side') setSunDirection([-1, 0.35, 0.15]);
+      else setSunDirection([0.15, 0.4, -1]); // backlight from behind
+    }
+    side.addEventListener('click', e=>{ e.stopPropagation(); pick('side'); });
+    back.addEventListener('click', e=>{ e.stopPropagation(); pick('back'); });
+  };
+})();
+
+window.slideInits[6] = (function(){
+  let bound = false;
+  let raf = null;
+  let meteorActive = false;
+  let meteorT = 0;
+  let embers = [];
+
+  return function(){
+    const cv = document.getElementById('meteor-canvas');
+    if(!cv) return;
+    const W = 1280, H = 720;
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+
+    if(!bound){
+      bound = true;
+      const btn = document.getElementById('replay-btn');
+      btn.addEventListener('click', e=>{
+        e.stopPropagation();
+        meteorActive = true;
+        meteorT = 0;
+        embers = [];
+      });
+    }
+
+    // Meteor path: from upper-right, plunging into Saturn's dusk terminator
+    // Saturn in cover view is centered around (67%, 49%) of canvas = (858, 353)
+    // Terminator on right side of Saturn roughly at (940, 380)
+    const START = {x: 1240, y: 60};
+    const END = {x: 940, y: 380};
+
+    function tick(){
+      if(!document.querySelector('.slide[data-slide="6"].active')){
+        raf = null; return;
+      }
+      ctx.clearRect(0,0,W,H);
+
+      if(meteorActive){
+        meteorT += 0.012;
+        if(meteorT >= 1){
+          meteorActive = false;
+          // spawn burst of embers at end point
+          for(let i=0;i<40;i++){
+            embers.push({
+              x: END.x, y: END.y,
+              vx: (Math.random()-0.3)*2,
+              vy: (Math.random()-0.5)*1.5,
+              life: 0,
+              maxLife: 60 + Math.random()*60,
+              size: 1 + Math.random()*2.5
+            });
+          }
+        } else {
+          const t = meteorT;
+          const e = t<0.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
+          const mx = START.x + (END.x - START.x) * e;
+          const my = START.y + (END.y - START.y) * e;
+
+          // Trail — many fading segments
+          ctx.globalCompositeOperation = 'lighter';
+          for(let k=0;k<40;k++){
+            const tt = Math.max(0, e - k*0.012);
+            const tx = START.x + (END.x - START.x) * tt;
+            const ty = START.y + (END.y - START.y) * tt;
+            const alpha = (1 - k/40) * 0.7;
+            const r = 3 - k*0.05;
+            const grd = ctx.createRadialGradient(tx, ty, 0, tx, ty, r*5);
+            grd.addColorStop(0, `rgba(255,220,140,${alpha})`);
+            grd.addColorStop(0.3, `rgba(255,185,94,${alpha*0.6})`);
+            grd.addColorStop(1, 'rgba(255,185,94,0)');
+            ctx.fillStyle = grd;
+            ctx.beginPath();
+            ctx.arc(tx, ty, r*5, 0, Math.PI*2);
+            ctx.fill();
+          }
+
+          // Head — bright
+          const headGrd = ctx.createRadialGradient(mx, my, 0, mx, my, 18);
+          headGrd.addColorStop(0, 'rgba(255,249,237,1)');
+          headGrd.addColorStop(0.2, 'rgba(255,220,140,0.95)');
+          headGrd.addColorStop(0.5, 'rgba(255,185,94,0.6)');
+          headGrd.addColorStop(1, 'rgba(255,185,94,0)');
+          ctx.fillStyle = headGrd;
+          ctx.beginPath();
+          ctx.arc(mx, my, 18, 0, Math.PI*2);
+          ctx.fill();
+
+          // Spawn embers along trail
+          if(Math.random() < 0.6){
+            embers.push({
+              x: mx + (Math.random()-0.5)*8,
+              y: my + (Math.random()-0.5)*8,
+              vx: (Math.random()-0.5)*1.5,
+              vy: (Math.random()-0.3)*1.5,
+              life: 0,
+              maxLife: 40 + Math.random()*40,
+              size: 0.8 + Math.random()*1.8
+            });
+          }
+        }
+      }
+
+      // Update & draw embers
+      ctx.globalCompositeOperation = 'lighter';
+      for(let i=embers.length-1;i>=0;i--){
+        const p = embers[i];
+        p.life++;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.02; // slight gravity
+        if(p.life > p.maxLife){
+          embers.splice(i,1);
+          continue;
+        }
+        const t = p.life/p.maxLife;
+        const alpha = (1-t) * 0.7;
+        const grd = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size*4);
+        grd.addColorStop(0, `rgba(255,220,140,${alpha})`);
+        grd.addColorStop(0.4, `rgba(255,185,94,${alpha*0.4})`);
+        grd.addColorStop(1, 'rgba(255,185,94,0)');
+        ctx.fillStyle = grd;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size*4, 0, Math.PI*2);
+        ctx.fill();
+      }
+
+      raf = requestAnimationFrame(tick);
+    }
+    if(!raf) raf = requestAnimationFrame(tick);
+
+    // Trigger an initial meteor on first entry so screenshot captures the effect
+    if(meteorT === 0 && !meteorActive){
+      setTimeout(()=>{ meteorActive = true; meteorT = 0.35; }, 400);
+    }
+  };
+})();
+
+window.slideInits[5] = (function(){
+  let bound = false;
+  let raf = null;
+  let passage = 0;
+  let streaks = [];
+
+  return function(){
+    const cv = document.getElementById('passage-canvas');
+    if(!cv) return;
+    const W = 1280, H = 720;
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+
+    const slider = document.getElementById('passage-slider');
+    const pctEl = document.getElementById('passage-pct');
+    const altEl = document.getElementById('passage-alt');
+    const silh = document.getElementById('cassini-silhouette');
+
+    if(!bound){
+      bound = true;
+      slider.addEventListener('input', e=>{
+        e.stopPropagation();
+        passage = parseInt(slider.value, 10);
+        pctEl.textContent = passage + '%';
+        const alt = Math.round(9000 - (passage/100)*7500);
+        altEl.textContent = (alt/1000).toFixed(1).replace('.0','') + ' 000';
+        // Move Cassini silhouette from left to right across gap
+        const startX = 44, endX = 88; // percentages of canvas width
+        silh.style.left = (startX + (passage/100)*(endX-startX)) + '%';
+        // Slight arc
+        const arc = Math.sin((passage/100)*Math.PI) * -6;
+        silh.style.top = (56 + arc) + '%';
+      });
+      slider.addEventListener('pointerdown', e=>e.stopPropagation());
+    }
+
+    // Speed streaks — represent ice crystals and cloud deck parallax
+    if(streaks.length === 0){
+      for(let i=0;i<80;i++){
+        streaks.push(spawnStreak());
+      }
+    }
+    function spawnStreak(){
+      const isUpper = Math.random() < 0.5;
+      return {
+        x: Math.random()*W,
+        y: isUpper ? (Math.random()*200 + 20) : (Math.random()*200 + 500),
+        len: 20 + Math.random()*80,
+        speed: 4 + Math.random()*10,
+        color: isUpper ? 'ice' : 'gold',
+        alpha: 0.2 + Math.random()*0.5
+      };
+    }
+
+    function tick(){
+      if(!document.querySelector('.slide[data-slide="5"].active')){
+        raf = null; return;
+      }
+      ctx.clearRect(0,0,W,H);
+      ctx.globalCompositeOperation = 'lighter';
+      const speedMult = 0.5 + (passage/100)*2.5; // faster as passage progresses
+
+      for(const s of streaks){
+        s.x += s.speed * speedMult;
+        if(s.x > W + s.len){
+          Object.assign(s, spawnStreak());
+          s.x = -s.len;
+        }
+        const grd = ctx.createLinearGradient(s.x, s.y, s.x + s.len, s.y);
+        if(s.color === 'ice'){
+          grd.addColorStop(0, 'rgba(139,224,255,0)');
+          grd.addColorStop(0.5, `rgba(255,249,237,${s.alpha})`);
+          grd.addColorStop(1, 'rgba(139,224,255,0)');
+        } else {
+          grd.addColorStop(0, 'rgba(255,185,94,0)');
+          grd.addColorStop(0.5, `rgba(255,185,94,${s.alpha*0.7})`);
+          grd.addColorStop(1, 'rgba(255,185,94,0)');
+        }
+        ctx.strokeStyle = grd;
+        ctx.lineWidth = s.color === 'ice' ? 1.2 : 0.8;
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.lineTo(s.x + s.len, s.y);
+        ctx.stroke();
+      }
+      raf = requestAnimationFrame(tick);
+    }
+    if(!raf) raf = requestAnimationFrame(tick);
+  };
+})();
+
+window.slideInits[4] = (function(){
+  let bound = false;
+  let raf = null;
+  let orbit = 1;
+  let titanActive = false;
+  let phase = 0;
+
+  return function(){
+    const cv = document.getElementById('orbits-canvas');
+    if(!cv) return;
+    const W = 1280, H = 720;
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+
+    if(!bound){
+      bound = true;
+      const slider = document.getElementById('orbit-slider');
+      const num = document.getElementById('orbit-num');
+      const titanBtn = document.getElementById('titan-btn');
+      slider.addEventListener('input', e=>{ e.stopPropagation(); orbit = parseInt(slider.value,10); num.textContent = orbit; });
+      slider.addEventListener('pointerdown', e=>e.stopPropagation());
+      titanBtn.addEventListener('click', e=>{
+        e.stopPropagation();
+        titanActive = !titanActive;
+        titanBtn.classList.toggle('active', titanActive);
+      });
+    }
+
+    // Draw orbits — top-down view of Saturn + 22 elliptical polar dive orbits
+    // Center of visualization: on the right side of canvas
+    const CX = 850, CY = 360;
+    const SATURN_R = 90;
+    const INNER_RING = 100;
+    const OUTER_RING = 220;
+
+    function drawSaturnTopDown(){
+      // Rings
+      const grd = ctx.createRadialGradient(CX, CY, INNER_RING, CX, CY, OUTER_RING);
+      grd.addColorStop(0, 'rgba(236,201,138,0)');
+      grd.addColorStop(0.05, 'rgba(236,201,138,0.5)');      // C ring
+      grd.addColorStop(0.25, 'rgba(255,240,210,0.9)');      // B ring bright
+      grd.addColorStop(0.55, 'rgba(255,240,210,0.9)');
+      grd.addColorStop(0.58, 'rgba(0,0,0,0)');              // Cassini gap
+      grd.addColorStop(0.62, 'rgba(0,0,0,0)');
+      grd.addColorStop(0.65, 'rgba(255,240,210,0.75)');     // A ring
+      grd.addColorStop(0.9, 'rgba(255,240,210,0.7)');
+      grd.addColorStop(1, 'rgba(236,201,138,0)');
+      ctx.save();
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.arc(CX, CY, OUTER_RING, 0, Math.PI*2);
+      ctx.arc(CX, CY, INNER_RING, 0, Math.PI*2, true);
+      ctx.fill('evenodd');
+      ctx.restore();
+
+      // Saturn disc
+      const sgrd = ctx.createRadialGradient(CX-15, CY-15, 5, CX, CY, SATURN_R);
+      sgrd.addColorStop(0, '#F5D694');
+      sgrd.addColorStop(0.5, '#E8C68A');
+      sgrd.addColorStop(1, '#8B6E3E');
+      ctx.fillStyle = sgrd;
+      ctx.beginPath();
+      ctx.arc(CX, CY, SATURN_R, 0, Math.PI*2);
+      ctx.fill();
+
+      // Subtle terminator — use a radial gradient offset to simulate, clipped to the disc
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(CX, CY, SATURN_R, 0, Math.PI*2);
+      ctx.clip();
+      const termGrd = ctx.createLinearGradient(CX-SATURN_R, CY, CX+SATURN_R, CY);
+      termGrd.addColorStop(0, 'rgba(0,0,0,0)');
+      termGrd.addColorStop(0.55, 'rgba(0,0,0,0)');
+      termGrd.addColorStop(0.75, 'rgba(0,0,0,0.4)');
+      termGrd.addColorStop(1, 'rgba(0,0,0,0.75)');
+      ctx.fillStyle = termGrd;
+      ctx.fillRect(CX-SATURN_R, CY-SATURN_R, SATURN_R*2, SATURN_R*2);
+      ctx.restore();
+    }
+
+    function drawOrbit(idx){
+      // Each dive orbit: goes from far outside, dives over a pole, threads the gap, exits other side
+      // Represented as an ellipse passing over the north or south pole
+      const isNorth = idx % 2 === 1;
+      const tilt = 0.15 + (idx/22)*0.1; // slight progression
+      const a = 340 + (22-idx)*6; // semi-major, shrinks over time (spiraling in)
+      const b = SATURN_R + 12 + (22-idx)*1.5; // semi-minor just above clouds, shrinking
+
+      ctx.save();
+      ctx.translate(CX, CY);
+      ctx.rotate(isNorth ? -0.4 - tilt*0.3 : 0.4 + tilt*0.3);
+
+      const isActive = (idx === orbit);
+      const isPast = (idx < orbit);
+
+      // Draw orbit as glowing ellipse
+      ctx.strokeStyle = isActive ? 'rgba(255,185,94,0.95)' :
+                        isPast ? 'rgba(255,185,94,0.35)' :
+                                 'rgba(139,224,255,0.25)';
+      ctx.lineWidth = isActive ? 1.8 : 1;
+      if(isActive){
+        ctx.shadowColor = '#FFB95E';
+        ctx.shadowBlur = 12;
+      }
+      ctx.beginPath();
+      ctx.ellipse(0, 0, a, b, 0, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.restore();
+
+      return { a, b, isNorth, tilt };
+    }
+
+    function drawCassiniDot(){
+      // Position along active orbit, animated
+      const isNorth = (orbit % 2 === 1);
+      const tilt = 0.15 + (orbit/22)*0.1;
+      const a = 340 + (22-orbit)*6;
+      const b = SATURN_R + 12 + (22-orbit)*1.5;
+      const rot = isNorth ? -0.4 - tilt*0.3 : 0.4 + tilt*0.3;
+      const ang = phase;
+      const lx = a * Math.cos(ang);
+      const ly = b * Math.sin(ang);
+      const wx = CX + lx*Math.cos(rot) - ly*Math.sin(rot);
+      const wy = CY + lx*Math.sin(rot) + ly*Math.cos(rot);
+
+      // Comet tail — draw behind
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for(let k=0;k<12;k++){
+        const t = k*0.03;
+        const pAng = ang - t*1.5;
+        const px = a * Math.cos(pAng);
+        const py = b * Math.sin(pAng);
+        const pxw = CX + px*Math.cos(rot) - py*Math.sin(rot);
+        const pyw = CY + px*Math.sin(rot) + py*Math.cos(rot);
+        const alpha = (1 - k/12) * 0.35;
+        ctx.fillStyle = `rgba(255,185,94,${alpha})`;
+        ctx.beginPath();
+        ctx.arc(pxw, pyw, 2.5 - k*0.15, 0, Math.PI*2);
+        ctx.fill();
+      }
+      // Main dot
+      const grd = ctx.createRadialGradient(wx, wy, 0, wx, wy, 10);
+      grd.addColorStop(0, 'rgba(255,249,237,1)');
+      grd.addColorStop(0.3, 'rgba(255,185,94,0.9)');
+      grd.addColorStop(1, 'rgba(255,185,94,0)');
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.arc(wx, wy, 10, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawTitanAssist(){
+      if(!titanActive) return;
+      // Draw a large arc from far right curving around — representing Titan's gravity assist
+      ctx.save();
+      ctx.strokeStyle = 'rgba(139,224,255,0.6)';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([6,4]);
+      ctx.beginPath();
+      // Pre-assist path: comes from far right, dives close to Saturn
+      ctx.moveTo(CX + 420, CY - 260);
+      ctx.bezierCurveTo(CX + 300, CY - 200, CX + 100, CY - 100, CX + 40, CY);
+      ctx.stroke();
+      // Post-assist path: exits toward lower-right with new energy
+      ctx.beginPath();
+      ctx.moveTo(CX + 40, CY);
+      ctx.bezierCurveTo(CX + 120, CY + 100, CX + 340, CY + 200, CX + 460, CY + 280);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Titan label & dot
+      const TX = CX + 460, TY = CY + 280;
+      ctx.fillStyle = '#8BE0FF';
+      ctx.beginPath();
+      ctx.arc(TX, TY, 5, 0, Math.PI*2);
+      ctx.fill();
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#8BE0FF';
+      ctx.fillText('TITAN', TX + 10, TY + 4);
+
+      ctx.restore();
+    }
+
+    let last = performance.now();
+    function tick(now){
+      if(!document.querySelector('.slide[data-slide="4"].active')){
+        raf = null; return;
+      }
+      const dt = Math.min(50, now - last); last = now;
+      phase += dt * 0.0015;
+      ctx.clearRect(0,0,W,H);
+
+      // Draw all 22 orbits
+      for(let i=1;i<=22;i++){
+        drawOrbit(i);
+      }
+      drawSaturnTopDown();
+      drawTitanAssist();
+      drawCassiniDot();
+
+      raf = requestAnimationFrame(tick);
+    }
+    if(!raf) raf = requestAnimationFrame(tick);
+  };
+})();
+
+window.slideInits[3] = (function(){
+  let bound = false;
+  let plumeRAF = null;
+  let particles = [];
+  let activeTag = null;
+
+  function startPlume(){
+    const cv = document.getElementById('plume-canvas');
+    if(!cv) return;
+    const parent = cv.parentElement;
+    const W = 1280, H = 720;
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+
+    // Fissure origin (approx lower-right where Enceladus' south pole is in the image)
+    // Image is placed at top:8%, right:0, bottom:8%, width:58% → covers right ~58%
+    // Enceladus limb is at bottom-right, plume erupts up-right from south polar ~
+    // In the generated image, fissure point is roughly at x≈78% y≈78% of image
+    // Image occupies x from 42% to 100% of canvas, y from 8% to 92% of canvas
+    // So fissure at canvas coords:
+    const OX = (0.42 + 0.58*0.75) * W;   // ~ 0.855 * 1280 = 1094
+    const OY = (0.08 + 0.84*0.78) * H;   // ~ 0.735 * 720 = 529
+
+    if(particles.length === 0){
+      for(let i=0;i<220;i++){
+        particles.push(spawn());
+      }
+    }
+    function spawn(){
+      const angle = -Math.PI/2 + (Math.random()-0.5)*0.9; // upward-right bias
+      const speed = 0.4 + Math.random()*1.6;
+      return {
+        x: OX + (Math.random()-0.5)*12,
+        y: OY + (Math.random()-0.5)*6,
+        vx: Math.cos(angle)*speed + 0.3,
+        vy: Math.sin(angle)*speed,
+        life: 0,
+        maxLife: 90 + Math.random()*120,
+        size: 0.6 + Math.random()*2.4,
+        hue: Math.random() < 0.7 ? 'cyan' : 'white'
+      };
+    }
+
+    let last = performance.now();
+    function tick(now){
+      if(!document.querySelector('.slide[data-slide="3"].active')){
+        plumeRAF = null; return;
+      }
+      const dt = Math.min(50, now - last); last = now;
+      ctx.clearRect(0,0,W,H);
+      ctx.globalCompositeOperation = 'lighter';
+      for(let i=0;i<particles.length;i++){
+        const p = particles[i];
+        p.life += dt*0.06;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy -= 0.004; // slight upward acceleration
+        p.vx += 0.003; // drift right
+        if(p.life > p.maxLife){
+          Object.assign(p, spawn());
+          continue;
+        }
+        const t = p.life / p.maxLife;
+        const alpha = (1 - t) * (t < 0.1 ? t*10 : 1) * 0.7;
+        const r = p.size * (1 + t*1.5);
+        const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r*4);
+        if(p.hue === 'cyan'){
+          grad.addColorStop(0, `rgba(180,230,255,${alpha})`);
+          grad.addColorStop(0.4, `rgba(139,224,255,${alpha*0.5})`);
+          grad.addColorStop(1, 'rgba(139,224,255,0)');
+        } else {
+          grad.addColorStop(0, `rgba(255,249,237,${alpha})`);
+          grad.addColorStop(0.4, `rgba(255,240,220,${alpha*0.4})`);
+          grad.addColorStop(1, 'rgba(255,249,237,0)');
+        }
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r*4, 0, Math.PI*2);
+        ctx.fill();
+      }
+      plumeRAF = requestAnimationFrame(tick);
+    }
+    if(!plumeRAF) plumeRAF = requestAnimationFrame(tick);
+  }
+
+  return function(){
+    if(!bound){
+      bound = true;
+      const tags = document.querySelectorAll('.slide[data-slide="3"] .tag');
+      tags.forEach(t=>{
+        t.addEventListener('click', e=>{
+          e.stopPropagation();
+          tags.forEach(x=>x.classList.remove('active'));
+          t.classList.add('active');
+          activeTag = t.dataset.tag;
+          // Highlight corresponding peak in spectrum (visual pulse)
+          const path = document.getElementById('spec-path');
+          if(path){
+            path.style.filter = 'drop-shadow(0 0 6px ' + (activeTag==='silica'?'#FFB95E':'#8BE0FF') + ')';
+            setTimeout(()=>{ path.style.filter=''; }, 900);
+          }
+        });
+      });
+    }
+    startPlume();
+  };
+})();
+
+window.slideInits[2] = (function(){
+  let bound = false;
+  return function(){
+    if(bound) return; bound = true;
+    const facts = {
+      1: 'C Ring · Translucent pale-blue · Dust &amp; small ice',
+      2: 'B Ring · Optically thick · ~10 m ice grains',
+      3: 'Cassini Division · ~4,800 km · Mimas resonance',
+      4: 'A Ring · Bright · Includes the Encke &amp; Keeler gaps'
+    };
+    const btns = document.querySelectorAll('.ring-btn');
+    const factEl = document.getElementById('ring-fact');
+    btns.forEach(b=>{
+      b.addEventListener('click', e=>{
+        e.stopPropagation();
+        btns.forEach(x=>x.classList.remove('active'));
+        b.classList.add('active');
+        const r = parseInt(b.dataset.ring,10);
+        setRingHighlight(r);
+        factEl.innerHTML = facts[r];
+      });
+    });
+    // Default highlight: B ring
+    setRingHighlight(2);
+  };
+})();
+
+/* When leaving slide 2, clear ring highlight so other slides look clean */
+window.addEventListener('slidechange', (e)=>{
+  if(e.detail.slide !== 2) setRingHighlight(0);
+});
+
+</script>
+</body>
+</html>

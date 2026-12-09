@@ -1,0 +1,1516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Sound Inside a Knob — Analog Synthesizer Dissection Bench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,600;0,6..96,700;1,6..96,400&family=Manrope:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script>window.slideInits = window.slideInits || {};</script>
+<style>
+  :root{
+    --bg:#111516;
+    --bg-2:#0a0d0e;
+    --ink:#E7E6DC;
+    --ink-dim:rgba(231,230,220,0.62);
+    --ink-faint:rgba(231,230,220,0.32);
+    --accent:#AFA596;      /* brushed aluminum */
+    --accent-2:#88B49C;    /* phosphor green */
+    --warm:#c68a5b;        /* wood warm accent */
+    --bezel:#0a0d0e;
+    --panel:rgba(18,22,23,0.72);
+    --hair:rgba(231,230,220,0.14);
+    --font-display:"Bodoni Moda", "Times New Roman", serif;
+    --font-body:"Manrope", system-ui, sans-serif;
+    --font-mono:"JetBrains Mono", ui-monospace, monospace;
+
+    --safe-x: 5%;
+    --safe-y: 8%;
+    --gap-s:12px;
+    --gap-m:24px;
+    --gap-l:48px;
+    --fs-min:20px;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;background:#000;overflow:hidden;color:var(--ink);font-family:var(--font-body)}
+
+  #bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(120% 90% at 70% 55%, #16191a 0%, #0e1213 45%, #080a0b 100%)}
+  #bg-layer::before{
+    content:"";position:absolute;inset:0;
+    background:radial-gradient(60% 45% at 72% 40%, rgba(198,138,91,0.10), rgba(198,138,91,0) 60%);
+    animation:bgBreathe 60s ease-in-out infinite;
+  }
+  @keyframes bgBreathe{
+    0%,100%{opacity:.55}
+    50%{opacity:.9}
+  }
+
+  .stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+  .deck{position:relative;width:1280px;height:720px;overflow:hidden;background:var(--bg);
+    box-shadow:0 40px 120px rgba(0,0,0,.6),0 0 0 1px rgba(231,230,220,.05) inset;
+    transform-origin:center center;}
+
+  .slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;
+    transition:opacity .32s ease, filter .4s ease}
+  .slide.active{opacity:1;visibility:visible;pointer-events:auto}
+  .slide.leaving{opacity:0;filter:blur(4px)}
+
+  /* Reading-zone scrim (left) */
+  .scrim-l{
+    position:absolute;left:0;top:0;bottom:0;width:48%;
+    background:linear-gradient(90deg, rgba(17,21,22,.96) 0%, rgba(17,21,22,.94) 30%, rgba(17,21,22,.78) 55%, rgba(17,21,22,.25) 80%, rgba(17,21,22,0) 100%);
+    pointer-events:none;z-index:3;
+  }
+
+  /* Reading column */
+  .read{position:absolute;left:5%;top:8%;width:28%;height:84%;z-index:5;
+    display:flex;flex-direction:column;gap:var(--gap-m);}
+  .kicker{
+    font-family:var(--font-mono);
+    font-size:12px;letter-spacing:.22em;text-transform:uppercase;
+    color:var(--accent);
+  }
+  h1.hero{
+    font-family:var(--font-display);
+    font-weight:600;
+    font-size:54px;line-height:1.02;letter-spacing:-0.015em;
+    color:var(--ink);
+    text-wrap:balance;
+  }
+  h2.title{
+    font-family:var(--font-display);
+    font-weight:600;
+    font-size:36px;line-height:1.06;letter-spacing:-0.01em;
+    color:var(--ink);
+    text-wrap:balance;
+  }
+  .lede{
+    font-family:var(--font-body);font-weight:400;
+    font-size:20px;line-height:1.5;color:var(--ink-dim);
+    max-width:32ch;
+  }
+  .caption{
+    font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--ink-faint);
+  }
+  .mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+
+  /* Right subject zone — synth panel */
+  .photo{position:absolute;right:0;top:0;height:100%;width:66%;overflow:hidden;z-index:1;
+    -webkit-mask-image:linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,.55) 8%, rgba(0,0,0,1) 22%);
+    mask-image:linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,.55) 8%, rgba(0,0,0,1) 22%);
+  }
+  .photo img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;
+    filter:saturate(.9) contrast(1.03)}
+  .photo canvas.overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .photo canvas.overlay.interactive{pointer-events:auto;cursor:grab}
+
+  /* HUD */
+  .hud{position:absolute;left:0;right:0;bottom:0;height:56px;z-index:20;
+    display:flex;align-items:center;padding:0 4%;pointer-events:none;
+    color:var(--ink-faint);font-family:var(--font-mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;
+  }
+  .hud .pgnum{margin-left:auto}
+  .hud .prog{position:absolute;left:0;bottom:0;height:2px;background:var(--accent);width:0;
+    transition:width .5s cubic-bezier(.6,0,.3,1)}
+  .hud .brand{color:var(--accent)}
+
+  /* Buttons */
+  .btn{
+    display:inline-flex;align-items:center;gap:10px;
+    font-family:var(--font-mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;
+    color:var(--ink);
+    padding:12px 18px;
+    background:rgba(231,230,220,0.04);
+    border:1px solid var(--hair);
+    border-radius:2px;
+    cursor:pointer;
+    transition:background .2s ease, border-color .2s ease, transform .1s ease;
+    pointer-events:auto;
+    user-select:none;
+  }
+  .btn:hover{background:rgba(231,230,220,0.08);border-color:rgba(231,230,220,0.28)}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .btn.primary:hover{background:#f5f4ea}
+  .btn.active{background:var(--accent-2);color:#0e1213;border-color:var(--accent-2)}
+  .btn-row{display:flex;flex-wrap:wrap;gap:8px}
+
+  /* Persistent Mute toggle */
+  #mute-btn{position:absolute;right:3%;bottom:32px;z-index:30}
+
+  /* Knob hotspots drawn on canvas — pointer targets handled in canvas, not DOM */
+
+  /* Utility */
+  .divider{height:1px;background:var(--hair);width:60%}
+  .readout{
+    font-family:var(--font-mono);font-size:12px;letter-spacing:.1em;color:var(--ink-dim);
+    display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+  }
+  .readout b{color:var(--accent-2);font-weight:500}
+
+  /* Reveal */
+  .slide.active .rv{animation:rv .6s cubic-bezier(.2,.7,.2,1) both}
+  .slide.active .rv-1{animation-delay:.15s}
+  .slide.active .rv-2{animation-delay:.28s}
+  .slide.active .rv-3{animation-delay:.42s}
+  .slide.active .rv-4{animation-delay:.55s}
+  @keyframes rv{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+  .rv{opacity:0}
+
+  /* Sliders */
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;
+    width:100%;height:2px;background:var(--hair);outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;
+    width:14px;height:14px;background:var(--accent-2);border-radius:50%;cursor:pointer;
+    border:2px solid var(--bg);box-shadow:0 0 0 1px var(--accent-2);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:14px;height:14px;background:var(--accent-2);border-radius:50%;cursor:pointer;
+    border:2px solid var(--bg);box-shadow:0 0 0 1px var(--accent-2);
+  }
+
+  /* Slide-2 waveform buttons */
+  .wf-btn{
+    display:flex;align-items:center;gap:12px;padding:12px 14px;
+    border:1px solid var(--hair);background:rgba(231,230,220,0.03);
+    color:var(--ink);font-family:var(--font-mono);font-size:13px;letter-spacing:.14em;text-transform:uppercase;
+    cursor:pointer;transition:all .18s ease;pointer-events:auto;user-select:none;
+  }
+  .wf-btn:hover{background:rgba(231,230,220,0.07)}
+  .wf-btn.active{background:rgba(136,180,156,0.14);border-color:var(--accent-2);color:var(--accent-2)}
+  .wf-btn svg{width:38px;height:16px;flex:none}
+
+  /* Preset cards (slide 5) */
+  .preset{
+    padding:14px 16px;border:1px solid var(--hair);
+    background:rgba(231,230,220,0.03);cursor:pointer;
+    transition:all .2s ease;pointer-events:auto;user-select:none;
+  }
+  .preset:hover{background:rgba(231,230,220,0.07);border-color:rgba(231,230,220,.28)}
+  .preset.active{background:rgba(136,180,156,0.14);border-color:var(--accent-2)}
+  .preset h4{font-family:var(--font-display);font-weight:600;font-size:20px;color:var(--ink);margin-bottom:4px}
+  .preset p{font-family:var(--font-body);font-size:13px;color:var(--ink-dim);line-height:1.4}
+
+  /* Slide 6 saved patches */
+  .saved-list{display:flex;flex-direction:column;gap:8px}
+  .saved-item{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:10px 14px;border:1px solid var(--hair);background:rgba(231,230,220,0.03);
+    cursor:pointer;transition:all .18s ease;
+  }
+  .saved-item:hover{background:rgba(136,180,156,0.10);border-color:var(--accent-2)}
+  .saved-item .name{font-family:var(--font-display);font-size:16px;color:var(--ink)}
+  .saved-item .meta{font-family:var(--font-mono);font-size:11px;color:var(--ink-faint);letter-spacing:.1em}
+  .saved-item .empty{color:var(--ink-faint);font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;cursor:default}
+
+</style>
+</head>
+<body>
+<div id="bg-layer"></div>
+<div class="stage">
+  <div class="deck" id="deck">
+
+    <!-- SLIDE 1: cover — See Before You Hear -->
+    <section class="slide active" data-slide="1">
+      <div class="photo">
+        <img src="assets/synth_panel.webp" alt="">
+        <canvas class="overlay" id="s1-scope"></canvas>
+      </div>
+      <div class="scrim-l"></div>
+      <div class="read">
+        <div class="kicker rv rv-1">Analog Dissection Bench · 01</div>
+        <h1 class="hero rv rv-2">The Sound<br>Inside a Knob</h1>
+        <div class="divider rv rv-3"></div>
+        <p class="lede rv rv-3">Oscillate, filter, shape — sculpting time into timbre.</p>
+        <div class="caption rv rv-3" style="margin-top:4px">Preview · sine @ 110 Hz</div>
+        <div class="btn-row rv rv-4" style="margin-top:8px">
+          <button class="btn primary" id="enable-audio-1">Enable Audio</button>
+          <button class="btn" id="mute-audio-1">Mute</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: One Period, Four Contours -->
+    <section class="slide" data-slide="2">
+      <div class="photo" id="s2-photo">
+        <img src="assets/synth_panel.webp" alt="">
+        <canvas class="overlay" id="s2-scope"></canvas>
+        <canvas class="overlay" id="s2-spec"></canvas>
+      </div>
+      <div class="scrim-l"></div>
+      <div class="read">
+        <div class="kicker rv rv-1">02 · Waveform</div>
+        <h2 class="title rv rv-2">One Period,<br>Four Contours</h2>
+        <div class="divider rv rv-2"></div>
+        <p class="lede rv rv-3">Same fundamental pitch, different harmonic mix. The oscillator picks which symmetries to excite.</p>
+        <div class="caption rv rv-3" style="margin-top:6px">Frequency locked at 110 Hz</div>
+        <div class="btn-row rv rv-4" id="s2-waves" style="margin-top:14px;flex-direction:column;align-items:stretch;gap:8px">
+          <button class="wf-btn active" data-wave="sine">
+            <svg viewBox="0 0 40 16" fill="none"><path d="M1 8 Q 10 -2, 20 8 T 39 8" stroke="currentColor" stroke-width="1.4"/></svg>
+            Sine
+          </button>
+          <button class="wf-btn" data-wave="triangle">
+            <svg viewBox="0 0 40 16" fill="none"><path d="M1 8 L 10 2 L 30 14 L 39 8" stroke="currentColor" stroke-width="1.4"/></svg>
+            Triangle
+          </button>
+          <button class="wf-btn" data-wave="sawtooth">
+            <svg viewBox="0 0 40 16" fill="none"><path d="M1 14 L 20 2 L 20 14 L 39 2" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>
+            Sawtooth
+          </button>
+          <button class="wf-btn" data-wave="square">
+            <svg viewBox="0 0 40 16" fill="none"><path d="M1 2 L 10 2 L 10 14 L 20 14 L 20 2 L 30 2 L 30 14 L 39 14" stroke="currentColor" stroke-width="1.4"/></svg>
+            Square
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: Carving Away the Highs -->
+    <section class="slide" data-slide="3">
+      <div class="photo">
+        <img src="assets/synth_panel.webp" alt="">
+        <canvas class="overlay" id="s3-scope"></canvas>
+        <canvas class="overlay interactive" id="s3-knob"></canvas>
+      </div>
+      <div class="scrim-l"></div>
+      <div class="read">
+        <div class="kicker rv rv-1">03 · Filter</div>
+        <h2 class="title rv rv-2">Carving Away<br>the Highs</h2>
+        <div class="divider rv rv-2"></div>
+        <p class="lede rv rv-3">Two cascaded second-order low-pass stages roll off at 24 dB per octave. Turn the left knob.</p>
+        <div class="readout rv rv-3" style="margin-top:10px">
+          <span>Cutoff</span><b id="s3-cutoff-label">4000 Hz</b>
+        </div>
+        <div class="readout rv rv-3">
+          <span>Resonance Q</span><b>0.707</b>
+        </div>
+        <div class="readout rv rv-3">
+          <span>Roll-off</span><b>−24 dB/oct</b>
+        </div>
+        <div class="caption rv rv-4" style="margin-top:14px;color:var(--accent-2);opacity:.75">↺ Drag the left knob on the panel, or use the slider:</div>
+        <input type="range" id="s3-cutoff" min="0" max="1000" value="550" style="margin-top:8px">
+      </div>
+    </section>
+
+    <!-- SLIDE 4: ADSR Envelope -->
+    <section class="slide" data-slide="4">
+      <div class="photo" id="s4-photo" style="width:auto;right:0;top:auto;bottom:0;height:32%;
+        -webkit-mask-image:linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,.9) 40%, rgba(0,0,0,1) 100%);
+        mask-image:linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,.9) 40%, rgba(0,0,0,1) 100%);">
+        <img src="assets/synth_panel.webp" alt="" style="object-position:70% 60%">
+      </div>
+      <div class="scrim-l"></div>
+      <div class="read" style="width:32%">
+        <div class="kicker rv rv-1">04 · Envelope</div>
+        <h2 class="title rv rv-2">Giving Sound<br>a Beginning and End</h2>
+        <div class="divider rv rv-2"></div>
+        <p class="lede rv rv-3">The gain envelope shapes how a note is born and dies. Hold Trigger to run Attack → Decay → Sustain, release for Release.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 20px;margin-top:14px" class="rv rv-3">
+          <div>
+            <div class="readout"><span>Attack</span><b id="s4-a-lbl">0.050 s</b></div>
+            <input type="range" id="s4-a" min="5" max="400" value="50" data-stop>
+          </div>
+          <div>
+            <div class="readout"><span>Decay</span><b id="s4-d-lbl">0.200 s</b></div>
+            <input type="range" id="s4-d" min="20" max="600" value="200" data-stop>
+          </div>
+          <div>
+            <div class="readout"><span>Sustain</span><b id="s4-s-lbl">0.50</b></div>
+            <input type="range" id="s4-s" min="0" max="100" value="50" data-stop>
+          </div>
+          <div>
+            <div class="readout"><span>Release</span><b id="s4-r-lbl">0.400 s</b></div>
+            <input type="range" id="s4-r" min="50" max="1200" value="400" data-stop>
+          </div>
+        </div>
+        <div class="btn-row rv rv-4" style="margin-top:16px">
+          <button class="btn primary" id="s4-trigger" data-stop>⬢ Hold to Trigger</button>
+          <span class="mono" id="s4-phase" style="font-size:11px;color:var(--accent-2);letter-spacing:.15em;text-transform:uppercase;align-self:center">Phase: idle</span>
+        </div>
+      </div>
+      <canvas id="s4-env" style="position:absolute;right:3%;top:8%;width:56%;height:60%;z-index:4"></canvas>
+    </section>
+
+    <!-- SLIDE 5: Three Recipes, One Machine -->
+    <section class="slide" data-slide="5">
+      <div class="photo">
+        <img src="assets/synth_panel.webp" alt="">
+        <canvas class="overlay" id="s5-scope"></canvas>
+      </div>
+      <div class="scrim-l"></div>
+      <div class="read">
+        <div class="kicker rv rv-1">05 · Presets</div>
+        <h2 class="title rv rv-2">Three Recipes,<br>One Machine</h2>
+        <div class="divider rv rv-2"></div>
+        <p class="lede rv rv-3">Timbre is a combination of parameters, not a label. Click to audition.</p>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px" class="rv rv-4" id="s5-presets">
+          <div class="preset active" data-preset="pad">
+            <h4>Soft Pad</h4>
+            <p>Sine · cutoff 900 Hz · slow attack, long sustain.</p>
+          </div>
+          <div class="preset" data-preset="bass">
+            <h4>Punchy Bass</h4>
+            <p>Sawtooth · cutoff 500 Hz · fast attack, quick decay, no sustain.</p>
+          </div>
+          <div class="preset" data-preset="pulse">
+            <h4>Bright Pulse</h4>
+            <p>Square · cutoff 5 kHz · snappy pluck envelope.</p>
+          </div>
+        </div>
+        <div id="s5-delta" class="mono rv rv-4" style="margin-top:10px;font-size:11px;color:var(--ink-faint);letter-spacing:.1em;line-height:1.6"></div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: Keep the Sound You Shaped -->
+    <section class="slide" data-slide="6">
+      <div class="photo">
+        <img src="assets/synth_panel.webp" alt="">
+        <canvas class="overlay" id="s6-scope"></canvas>
+      </div>
+      <div class="scrim-l"></div>
+      <div class="read" style="width:32%">
+        <div class="kicker rv rv-1">06 · Save</div>
+        <h2 class="title rv rv-2">Keep the Sound<br>You Shaped</h2>
+        <div class="divider rv rv-2"></div>
+        <p class="lede rv rv-3">Turning a listening choice into explainable control. Save up to three patches in-page.</p>
+        <div class="btn-row rv rv-3" style="margin-top:14px;flex-wrap:wrap;gap:8px">
+          <button class="btn primary" id="s6-save" data-stop>💾 Save Current Patch</button>
+          <button class="btn" id="s6-trigger" data-stop>⬢ Trigger</button>
+        </div>
+        <div class="caption rv rv-4" style="margin-top:16px">Saved patches · click to recall</div>
+        <div class="saved-list rv rv-4" id="s6-saved">
+          <div class="saved-item"><span class="empty">No patches saved yet</span></div>
+        </div>
+        <div class="mono" id="s6-status" style="margin-top:10px;font-size:11px;color:var(--accent-2);letter-spacing:.12em;min-height:14px"></div>
+      </div>
+    </section>
+
+    <div class="hud">
+      <span class="brand">Analog Dissection Bench</span>
+      <span class="pgnum" id="pgnum">01 / 06</span>
+      <div class="prog" id="prog"></div>
+    </div>
+
+    <button class="btn" id="mute-btn">Mute</button>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   GLOBAL STATE
+   ============================================================ */
+const IMG_COORDS = {
+  // Normalized (0..1) coordinates measured from the actual photograph
+  screen: { x0: 0.293, y0: 0.170, x1: 0.862, y1: 0.502 },
+  knobs: [
+    { cx: 0.437, cy: 0.710, r: 0.082 },
+    { cx: 0.625, cy: 0.710, r: 0.082 },
+    { cx: 0.813, cy: 0.710, r: 0.082 }
+  ]
+};
+
+const state = {
+  // audio graph
+  audioEnabled: false,
+  muted: false,
+  ctx: null,
+  osc: null,
+  filter1: null,
+  filter2: null,
+  gain: null,
+  analyser: null,
+  // synth parameters
+  wave: 'sine',        // sine | triangle | sawtooth | square
+  freq: 110,
+  cutoff: 4000,        // Hz, log range 150..8000
+  q: 0.707,
+  adsr: { a: 0.05, d: 0.20, s: 0.50, r: 0.40 },
+  master: 0.03,
+  // ADSR trigger state
+  adsrPhase: 'idle',   // idle | attack | decay | sustain | release
+  adsrT0: 0,
+  // preview time base (for muted mode)
+  previewPhase: 0,
+};
+
+const WAVES = ['sine','triangle','sawtooth','square'];
+
+function defaultState(){
+  return {
+    wave:'sine', freq:110, cutoff:4000, q:0.707,
+    adsr:{a:0.05,d:0.20,s:0.50,r:0.40}
+  };
+}
+
+/* ============================================================
+   AUDIO ENGINE (Web Audio)
+   ============================================================ */
+function ensureAudio(){
+  if(state.ctx) return true;
+  try{
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return false;
+    const ctx = new AC();
+    const osc = ctx.createOscillator();
+    osc.type = state.wave;
+    osc.frequency.value = state.freq;
+
+    const f1 = ctx.createBiquadFilter();
+    f1.type = 'lowpass'; f1.frequency.value = state.cutoff; f1.Q.value = state.q;
+    const f2 = ctx.createBiquadFilter();
+    f2.type = 'lowpass'; f2.frequency.value = state.cutoff; f2.Q.value = state.q;
+
+    const g = ctx.createGain();
+    g.gain.value = 0.0; // start silent, ramp up
+
+    const an = ctx.createAnalyser();
+    an.fftSize = 2048;
+    an.smoothingTimeConstant = 0.55;
+
+    osc.connect(f1).connect(f2).connect(g).connect(an).connect(ctx.destination);
+    osc.start();
+
+    state.ctx = ctx; state.osc = osc; state.filter1=f1; state.filter2=f2;
+    state.gain = g; state.analyser = an;
+    return true;
+  }catch(e){
+    console.error('audio init', e);
+    return false;
+  }
+}
+
+function setAudioEnabled(on){
+  if(on && !state.ctx){
+    if(!ensureAudio()) return;
+  }
+  state.audioEnabled = !!on && !!state.ctx;
+  if(state.ctx){
+    const t = state.ctx.currentTime;
+    const target = (state.audioEnabled && !state.muted) ? state.master : 0.0;
+    state.gain.gain.cancelScheduledValues(t);
+    state.gain.gain.setValueAtTime(state.gain.gain.value, t);
+    state.gain.gain.linearRampToValueAtTime(target, t+0.15);
+  }
+  updateAudioButtons();
+}
+
+function setMuted(m){
+  state.muted = m;
+  if(state.ctx){
+    const t = state.ctx.currentTime;
+    const target = (state.audioEnabled && !state.muted) ? state.master : 0.0;
+    state.gain.gain.cancelScheduledValues(t);
+    state.gain.gain.setValueAtTime(state.gain.gain.value, t);
+    state.gain.gain.linearRampToValueAtTime(target, t+0.10);
+  }
+  updateAudioButtons();
+}
+
+function updateAudioButtons(){
+  document.querySelectorAll('[data-audio-toggle]').forEach(b=>{
+    b.textContent = state.audioEnabled ? 'Audio On' : 'Enable Audio';
+    b.classList.toggle('primary', !state.audioEnabled);
+  });
+  document.querySelectorAll('[data-mute-toggle]').forEach(b=>{
+    b.textContent = state.muted ? 'Unmute' : 'Mute';
+    b.classList.toggle('active', state.muted);
+  });
+}
+
+/* Param setters with smooth ramp */
+function setWave(w){
+  state.wave = w;
+  if(state.osc){ state.osc.type = w; }
+}
+function setFreq(f){
+  state.freq = f;
+  if(state.osc){
+    const t = state.ctx.currentTime;
+    state.osc.frequency.cancelScheduledValues(t);
+    state.osc.frequency.linearRampToValueAtTime(f, t+0.03);
+  }
+}
+function setCutoff(hz){
+  hz = Math.max(150, Math.min(8000, hz));
+  state.cutoff = hz;
+  if(state.filter1){
+    const t = state.ctx.currentTime;
+    [state.filter1, state.filter2].forEach(f=>{
+      f.frequency.cancelScheduledValues(t);
+      f.frequency.linearRampToValueAtTime(hz, t+0.05);
+    });
+  }
+}
+function setQ(q){ state.q = q; if(state.filter1){ state.filter1.Q.value = q; state.filter2.Q.value = q; } }
+
+/* ============================================================
+   MATH PREVIEW (used when audio is muted/disabled)
+   ============================================================ */
+function genWaveSample(wave, phase){
+  // phase in [0,1), returns -1..1
+  const p = phase - Math.floor(phase);
+  switch(wave){
+    case 'sine':     return Math.sin(2*Math.PI*p);
+    case 'triangle': return 4*Math.abs(p-0.5)-1;
+    case 'sawtooth': return 2*p-1;
+    case 'square':   return p<0.5 ? 1 : -1;
+  }
+  return 0;
+}
+
+/* Apply a 24 dB/oct lowpass to a harmonic spectrum analytically */
+/* For each harmonic n, response magnitude = 1 / (1 + (n*freq/cutoff)^4)  (two cascaded 2nd-order Butterworth-ish) */
+function lowpassResponse(hz, cutoff){
+  const x = hz / cutoff;
+  return 1 / (1 + Math.pow(x, 4));  // asymptotic 24 dB/oct
+}
+
+function filteredWave(wave, phase, freq, cutoff){
+  // Approximate by summing Fourier series up to N harmonics, applying lowpass response
+  // For sine, only fundamental.
+  const p = phase - Math.floor(phase);
+  const N = 32;
+  let y = 0;
+  if(wave === 'sine'){
+    return lowpassResponse(freq, cutoff) * Math.sin(2*Math.PI*p);
+  } else if(wave === 'triangle'){
+    // Fourier: sum_{k odd} (-1)^((k-1)/2) / k^2 * sin(2πkp) * (8/π²)
+    for(let k=1;k<=N;k+=2){
+      const sign = ((k-1)/2)%2===0 ? 1 : -1;
+      const amp = (8/(Math.PI*Math.PI)) * sign / (k*k);
+      y += amp * lowpassResponse(k*freq, cutoff) * Math.sin(2*Math.PI*k*p);
+    }
+    return y;
+  } else if(wave === 'sawtooth'){
+    // Fourier: sum (-1)^(k+1)/k * sin(2πkp) * (2/π)
+    for(let k=1;k<=N;k++){
+      const sign = k%2===1 ? 1 : -1;
+      const amp = (2/Math.PI) * sign / k;
+      y += amp * lowpassResponse(k*freq, cutoff) * Math.sin(2*Math.PI*k*p);
+    }
+    return y;
+  } else if(wave === 'square'){
+    // Fourier: sum_{k odd} 1/k * sin(2πkp) * (4/π)
+    for(let k=1;k<=N;k+=2){
+      const amp = (4/Math.PI) / k;
+      y += amp * lowpassResponse(k*freq, cutoff) * Math.sin(2*Math.PI*k*p);
+    }
+    return y;
+  }
+  return y;
+}
+
+function spectrumMagnitude(hz, freq, wave, cutoff){
+  // Return magnitude of harmonic hz/freq (must be integer multiple for nonzero)
+  const k = hz / freq;
+  if(k < 1) return 0;
+  const kn = Math.round(k);
+  if(Math.abs(k-kn) > 0.01) return 0;
+  let amp = 0;
+  if(wave === 'sine'){
+    amp = (kn===1) ? 1 : 0;
+  } else if(wave === 'triangle'){
+    if(kn%2===1){
+      const sign = ((kn-1)/2)%2===0 ? 1 : -1;
+      amp = (8/(Math.PI*Math.PI)) * sign / (kn*kn);
+    }
+  } else if(wave === 'sawtooth'){
+    const sign = kn%2===1 ? 1 : -1;
+    amp = (2/Math.PI) * sign / kn;
+  } else if(wave === 'square'){
+    if(kn%2===1){
+      amp = (4/Math.PI) / kn;
+    }
+  }
+  return Math.abs(amp) * lowpassResponse(kn*freq, cutoff);
+}
+
+/* ============================================================
+   DRAWING HELPERS
+   ============================================================ */
+function fitCanvas(c){
+  const dpr = Math.min(window.devicePixelRatio||1, 1.5);
+  const rect = c.getBoundingClientRect();
+  const w = Math.max(1, Math.round(rect.width));
+  const h = Math.max(1, Math.round(rect.height));
+  if(c.width !== w*dpr || c.height !== h*dpr){
+    c.width = w*dpr; c.height = h*dpr;
+  }
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  return { ctx, w, h };
+}
+
+/* ============================================================
+   NAVIGATION
+   ============================================================ */
+const slides = () => document.querySelectorAll('.slide');
+let currentSlide = 1;
+const TOTAL = 6;
+
+function goto(n){
+  n = Math.max(1, Math.min(TOTAL, n));
+  if(n === currentSlide) return;
+  const cur = document.querySelector(`.slide[data-slide="${currentSlide}"]`);
+  const nxt = document.querySelector(`.slide[data-slide="${n}"]`);
+  if(cur){ cur.classList.add('leaving'); setTimeout(()=>cur.classList.remove('leaving'), 380); }
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+  currentSlide = n;
+  updateHud();
+  if(typeof window.slideInits[n] === 'function'){
+    try{ window.slideInits[n](); }catch(e){ console.error('slideInit',n,e); }
+  }
+  // Ramp audio to 0 on leaving slides 1..6 (audio persists globally but muted while on non-audio slides)
+  // Audio remains running; we don't silence here except per-slide needs.
+  window.dispatchEvent(new CustomEvent('slidechange',{detail:{slide:n}}));
+}
+
+function updateHud(){
+  document.getElementById('pgnum').textContent = String(currentSlide).padStart(2,'0') + ' / ' + String(TOTAL).padStart(2,'0');
+  document.getElementById('prog').style.width = (currentSlide/TOTAL*100)+'%';
+}
+
+/* ============================================================
+   SHARED ANIMATION LOOP
+   ============================================================ */
+const activeDrawers = new Map(); // slideNum -> function(now)
+let lastT = performance.now();
+
+function sharedLoop(now){
+  const dt = Math.min(0.05, (now - lastT)/1000);
+  lastT = now;
+  // Advance preview phase: 1 full cycle takes 1/freq seconds
+  state.previewPhase += dt * state.freq;
+  activeDrawers.forEach((fn, n)=>{
+    if(n === currentSlide){
+      try{ fn(now, dt); }catch(e){ console.error('draw',n,e); }
+    }
+  });
+  requestAnimationFrame(sharedLoop);
+}
+requestAnimationFrame(sharedLoop);
+
+/* ============================================================
+   SLIDE 1 INIT — cover scope inside photo
+   ============================================================ */
+window.slideInits[1] = (function(){
+  let inited = false;
+  return function(){
+    const c = document.getElementById('s1-scope');
+    if(!c) return;
+    activeDrawers.set(1, (now, dt)=>{
+      drawScopeOnRect(c, IMG_COORDS.screen, { cycles: 3 });
+    });
+    inited = true;
+  };
+})();
+
+/* ============================================================
+   SLIDE 2 INIT — 4 waveforms, live scope + harmonic spectrum
+   ============================================================ */
+window.slideInits[2] = (function(){
+  let inited = false;
+  return function(){
+    if(inited) return;
+    inited = true;
+
+    // Waveform buttons
+    document.querySelectorAll('#s2-waves .wf-btn').forEach(btn=>{
+      btn.addEventListener('click', e=>{
+        e.stopPropagation();
+        const w = btn.getAttribute('data-wave');
+        setWave(w);
+        document.querySelectorAll('#s2-waves .wf-btn').forEach(b=>b.classList.toggle('active', b===btn));
+      });
+    });
+
+    // Draw: scope in the screen window (zoomed — same rect but with 2 cycles),
+    // and harmonic spectrum in a rectangular area below the knobs (on the panel)
+    const scopeC = document.getElementById('s2-scope');
+    const specC  = document.getElementById('s2-spec');
+
+    activeDrawers.set(2, (now, dt)=>{
+      // Scope (2 cycles for closer look)
+      drawScopeOnRect(scopeC, IMG_COORDS.screen, { cycles: 2 });
+
+      // Spectrum — draw in an area below the screen, on the panel
+      // Use a rect that spans the screen width, at y ~0.56 to 0.66
+      const specRect = { x0: IMG_COORDS.screen.x0, y0: 0.53, x1: IMG_COORDS.screen.x1, y1: 0.615 };
+      drawSpectrumOnRect(specC, specRect, { maxHarmonic: 16 });
+    });
+  };
+})();
+
+/* Draw harmonic spectrum bars in a rectangle */
+function drawSpectrumOnRect(canvas, rect, opts){
+  opts = opts || {};
+  const { ctx, w, h } = fitCanvas(canvas);
+  ctx.clearRect(0,0,w,h);
+  const rx = rect.x0 * w;
+  const ry = rect.y0 * h;
+  const rw = (rect.x1 - rect.x0) * w;
+  const rh = (rect.y1 - rect.y0) * h;
+
+  // No background — spectrum sits directly on the panel
+  const N = opts.maxHarmonic || 16;
+  const barW = rw / (N+2);
+  const maxAmp = 1.0; // normalize
+  const baseY = ry + rh - 3;
+
+  // Draw baseline
+  ctx.strokeStyle = 'rgba(136,180,156,0.18)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(rx, baseY); ctx.lineTo(rx+rw, baseY);
+  ctx.stroke();
+
+  for(let k=1;k<=N;k++){
+    const mag = spectrumMagnitude(k * state.freq, state.freq, state.wave, state.cutoff);
+    const norm = mag / maxAmp;
+    const bh = norm * (rh - 8);
+    const x = rx + (k-0.5) * (rw/(N+1));
+    const bw = barW * 0.6;
+    // Gradient bar
+    const grad = ctx.createLinearGradient(0, baseY - bh, 0, baseY);
+    grad.addColorStop(0, 'rgba(136,180,156,0.95)');
+    grad.addColorStop(1, 'rgba(136,180,156,0.15)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - bw/2, baseY - bh, bw, bh);
+    // Tick label
+    if(k%2===1){
+      ctx.font = '9px "JetBrains Mono", monospace';
+      ctx.fillStyle = 'rgba(231,230,220,0.35)';
+      ctx.textAlign = 'center';
+      ctx.fillText(k+'×', x, ry + 10);
+    }
+  }
+  ctx.textAlign = 'left';
+  // Label
+  ctx.font = '10px "JetBrains Mono", monospace';
+  ctx.fillStyle = 'rgba(136,180,156,0.55)';
+  ctx.fillText('HARMONIC SPECTRUM · 110 Hz fundamental', rx, ry - 6);
+}
+
+/* ============================================================
+   SLIDE 3 INIT — Filter cutoff interactive (left knob + slider)
+   ============================================================ */
+window.slideInits[3] = (function(){
+  let inited = false;
+  const knobState = { angle: 0, dragging: false, lastY: 0 };
+  return function(){
+    if(inited) return;
+    inited = true;
+
+    // On entering slide 3, use sawtooth so filter effect is dramatic.
+    setWave('sawtooth');
+
+    const slider = document.getElementById('s3-cutoff');
+    const label  = document.getElementById('s3-cutoff-label');
+    const knobC  = document.getElementById('s3-knob');
+    const scopeC = document.getElementById('s3-scope');
+
+    function sliderToHz(v){
+      const t = v/1000;
+      return Math.exp(Math.log(150) + t * (Math.log(8000) - Math.log(150)));
+    }
+    function hzToSlider(hz){
+      const t = (Math.log(hz) - Math.log(150)) / (Math.log(8000) - Math.log(150));
+      return Math.round(t * 1000);
+    }
+    function hzLabel(hz){
+      if(hz >= 1000) return (hz/1000).toFixed(2) + ' kHz';
+      return Math.round(hz) + ' Hz';
+    }
+    function applyCutoff(hz){
+      setCutoff(hz);
+      label.textContent = hzLabel(hz);
+      slider.value = hzToSlider(hz);
+      const t = (Math.log(hz) - Math.log(150)) / (Math.log(8000) - Math.log(150));
+      knobState.angle = -135 + t * 270;
+    }
+    applyCutoff(state.cutoff);
+
+    slider.addEventListener('input', e=>{
+      e.stopPropagation();
+      applyCutoff(sliderToHz(+e.target.value));
+    });
+    slider.addEventListener('pointerdown', e=>e.stopPropagation());
+
+    function canvasPos(e){
+      const rect = knobC.getBoundingClientRect();
+      return {
+        x: (e.clientX - rect.left) / rect.width,
+        y: (e.clientY - rect.top)  / rect.height,
+        py: (e.clientY - rect.top)
+      };
+    }
+    function hitKnob(nx, ny){
+      const k = IMG_COORDS.knobs[0];
+      const dx = nx - k.cx, dy = ny - k.cy;
+      return Math.sqrt(dx*dx + dy*dy) < k.r * 1.15;
+    }
+    knobC.addEventListener('pointerdown', e=>{
+      e.stopPropagation();
+      const p = canvasPos(e);
+      // Accept drag start from the knob OR from anywhere on the canvas (the canvas is
+      // the sole interactive surface on this slide; users expect "drag the panel").
+      knobState.dragging = true;
+      knobState.lastY = p.py;
+      try{ knobC.setPointerCapture(e.pointerId); }catch(_){}
+      knobC.style.cursor = 'grabbing';
+    });
+    knobC.addEventListener('pointermove', e=>{
+      e.stopPropagation();
+      const p = canvasPos(e);
+      if(knobState.dragging){
+        const dy = knobState.lastY - p.py;
+        knobState.lastY = p.py;
+        const t = (Math.log(state.cutoff) - Math.log(150)) / (Math.log(8000) - Math.log(150));
+        const newT = Math.max(0, Math.min(1, t + dy/220));
+        const hz = Math.exp(Math.log(150) + newT * (Math.log(8000) - Math.log(150)));
+        applyCutoff(hz);
+      } else {
+        knobC.style.cursor = hitKnob(p.x, p.y) ? 'grab' : 'default';
+      }
+    });
+    knobC.addEventListener('pointerup', e=>{
+      e.stopPropagation();
+      knobState.dragging = false;
+      knobC.style.cursor = 'grab';
+    });
+    knobC.addEventListener('pointercancel', ()=>{ knobState.dragging = false; });
+
+    activeDrawers.set(3, (now, dt)=>{
+      drawScopeOnRect(scopeC, IMG_COORDS.screen, { cycles: 3 });
+      const specRect = { x0: IMG_COORDS.screen.x0, y0: 0.53, x1: IMG_COORDS.screen.x1, y1: 0.615 };
+      drawSpectrumOnRect(knobC, specRect, { maxHarmonic: 16 });
+      drawFilterCurve(knobC, specRect, state.cutoff);
+      drawKnobNeedle(knobC, IMG_COORDS.knobs[0], knobState.angle);
+    });
+  };
+})();
+
+function drawKnobNeedle(canvas, knob, angleDeg){
+  const { ctx, w, h } = fitCanvas(canvas);
+  const cx = knob.cx * w;
+  const cy = knob.cy * h;
+  const r  = knob.r * w * 0.98;
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(136,180,156,0.30)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI*2);
+  ctx.stroke();
+
+  const rad = (angleDeg - 90) * Math.PI / 180;
+  const x1 = cx + Math.cos(rad) * r * 0.25;
+  const y1 = cy + Math.sin(rad) * r * 0.25;
+  const x2 = cx + Math.cos(rad) * r * 0.85;
+  const y2 = cy + Math.sin(rad) * r * 0.85;
+  ctx.shadowColor = 'rgba(136,180,156,0.9)';
+  ctx.shadowBlur = 6;
+  ctx.strokeStyle = 'rgba(200,235,215,0.95)';
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x1,y1); ctx.lineTo(x2,y2);
+  ctx.stroke();
+
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(200,235,215,1)';
+  ctx.beginPath();
+  ctx.arc(x2, y2, 2.4, 0, Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/* ============================================================
+   SLIDE 4 INIT — ADSR envelope + Trigger
+   ============================================================ */
+window.slideInits[4] = (function(){
+  let inited = false;
+  const env = {
+    phase: 'idle',   // idle | attack | decay | sustain | release
+    t0: 0,
+    triggerHeld: false
+  };
+  return function(){
+    if(inited) return;
+    inited = true;
+
+    const c = document.getElementById('s4-env');
+    const phaseLbl = document.getElementById('s4-phase');
+    const aR = document.getElementById('s4-a');
+    const dR = document.getElementById('s4-d');
+    const sR = document.getElementById('s4-s');
+    const rR = document.getElementById('s4-r');
+    const aL = document.getElementById('s4-a-lbl');
+    const dL = document.getElementById('s4-d-lbl');
+    const sL = document.getElementById('s4-s-lbl');
+    const rL = document.getElementById('s4-r-lbl');
+    const trigger = document.getElementById('s4-trigger');
+
+    function syncLabels(){
+      aL.textContent = (state.adsr.a).toFixed(3) + ' s';
+      dL.textContent = (state.adsr.d).toFixed(3) + ' s';
+      sL.textContent = state.adsr.s.toFixed(2);
+      rL.textContent = (state.adsr.r).toFixed(3) + ' s';
+    }
+    syncLabels();
+
+    aR.addEventListener('input', e=>{ e.stopPropagation(); state.adsr.a = +e.target.value/1000; syncLabels(); });
+    dR.addEventListener('input', e=>{ e.stopPropagation(); state.adsr.d = +e.target.value/1000; syncLabels(); });
+    sR.addEventListener('input', e=>{ e.stopPropagation(); state.adsr.s = +e.target.value/100; syncLabels(); });
+    rR.addEventListener('input', e=>{ e.stopPropagation(); state.adsr.r = +e.target.value/1000; syncLabels(); });
+    [aR,dR,sR,rR].forEach(el=>el.addEventListener('pointerdown', e=>e.stopPropagation()));
+
+    function startAttack(now){
+      env.phase = 'attack';
+      env.t0 = now;
+      if(state.ctx && state.osc){
+        // Real gain automation on the envelope gain node (separate from master).
+        // We'll route through an envGain node — for simplicity, use master gain modulated.
+        // Here we do a lightweight approach: use a separate env gain.
+      }
+    }
+    function releaseNow(now){
+      env.phase = 'release';
+      env.t0 = now;
+    }
+
+    trigger.addEventListener('pointerdown', e=>{
+      e.stopPropagation();
+      env.triggerHeld = true;
+      startAttack(performance.now());
+      trigger.classList.add('active');
+    });
+    function endTrigger(e){
+      if(e) e.stopPropagation();
+      if(env.triggerHeld){
+        env.triggerHeld = false;
+        releaseNow(performance.now());
+        trigger.classList.remove('active');
+      }
+    }
+    trigger.addEventListener('pointerup', endTrigger);
+    trigger.addEventListener('pointerleave', endTrigger);
+    trigger.addEventListener('pointercancel', endTrigger);
+
+    // Compute current envelope value at time `now`
+    function envValue(now){
+      const t = (now - env.t0) / 1000;
+      const {a,d,s,r} = state.adsr;
+      if(env.phase === 'idle'){
+        return 0;
+      } else if(env.phase === 'attack'){
+        if(t >= a){
+          // transition to decay
+          env.phase = 'decay';
+          env.t0 = now - a*1000;
+          return envValue(now);
+        }
+        return t/a;
+      } else if(env.phase === 'decay'){
+        if(t >= d){
+          if(env.triggerHeld){
+            env.phase = 'sustain';
+            return s;
+          } else {
+            env.phase = 'release';
+            env.t0 = now - d*1000;
+            return envValue(now);
+          }
+        }
+        return 1 - (1-s) * (t/d);
+      } else if(env.phase === 'sustain'){
+        return s;
+      } else if(env.phase === 'release'){
+        if(t >= r){
+          env.phase = 'idle';
+          return 0;
+        }
+        return s * (1 - t/r);
+      }
+      return 0;
+    }
+
+    activeDrawers.set(4, (now)=>{
+      const { ctx, w, h } = fitCanvas(c);
+      ctx.clearRect(0,0,w,h);
+
+      // Envelope graph frame
+      const padL = 40, padR = 30, padT = 40, padB = 50;
+      const gw = w - padL - padR;
+      const gh = h - padT - padB;
+      const {a,d,s,r} = state.adsr;
+      const totalDur = a + d + Math.max(0.6, 0.6) + r; // include 0.6s sustain hold for visualization
+      const sustainShow = 0.6;
+      const fullDur = a + d + sustainShow + r;
+
+      // Axes
+      ctx.strokeStyle = 'rgba(231,230,220,0.14)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padL, padT);
+      ctx.lineTo(padL, padT+gh);
+      ctx.lineTo(padL+gw, padT+gh);
+      ctx.stroke();
+
+      // Y grid — dashed at 0.5 and 1.0
+      ctx.setLineDash([3,4]);
+      ctx.strokeStyle = 'rgba(231,230,220,0.10)';
+      [0.25,0.5,0.75,1.0].forEach(v=>{
+        const y = padT + gh - v*gh;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL+gw, y); ctx.stroke();
+      });
+      ctx.setLineDash([]);
+
+      // Phase boundary verticals
+      const xA = padL;
+      const xD = padL + (a/fullDur) * gw;
+      const xS = xD + (d/fullDur) * gw;
+      const xR = xS + (sustainShow/fullDur) * gw;
+      const xE = padL + gw;
+      ctx.strokeStyle = 'rgba(198,138,91,0.20)';
+      ctx.setLineDash([2,3]);
+      [xD, xS, xR].forEach(x=>{
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT+gh); ctx.stroke();
+      });
+      ctx.setLineDash([]);
+
+      // Envelope outline
+      ctx.strokeStyle = 'rgba(136,180,156,0.9)';
+      ctx.lineWidth = 1.6;
+      ctx.shadowColor = 'rgba(136,180,156,0.6)';
+      ctx.shadowBlur = 4;
+      ctx.beginPath();
+      ctx.moveTo(xA, padT+gh);
+      ctx.lineTo(xD, padT);
+      ctx.lineTo(xS, padT + (1-s)*gh);
+      ctx.lineTo(xR, padT + (1-s)*gh);
+      ctx.lineTo(xE, padT+gh);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Fill under
+      ctx.fillStyle = 'rgba(136,180,156,0.08)';
+      ctx.beginPath();
+      ctx.moveTo(xA, padT+gh);
+      ctx.lineTo(xD, padT);
+      ctx.lineTo(xS, padT + (1-s)*gh);
+      ctx.lineTo(xR, padT + (1-s)*gh);
+      ctx.lineTo(xE, padT+gh);
+      ctx.closePath();
+      ctx.fill();
+
+      // Phase labels
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillStyle = 'rgba(231,230,220,0.5)';
+      ctx.textAlign = 'center';
+      ctx.fillText('A', (xA+xD)/2, padT+gh+18);
+      ctx.fillText('D', (xD+xS)/2, padT+gh+18);
+      ctx.fillText('S', (xS+xR)/2, padT+gh+18);
+      ctx.fillText('R', (xR+xE)/2, padT+gh+18);
+      ctx.fillStyle = 'rgba(231,230,220,0.3)';
+      ctx.fillText('0 s', padL, padT+gh+32);
+      ctx.fillText(fullDur.toFixed(2)+' s', padL+gw, padT+gh+32);
+
+      // Y labels
+      ctx.textAlign = 'right';
+      ctx.fillStyle = 'rgba(231,230,220,0.35)';
+      ctx.fillText('1.0', padL-6, padT+6);
+      ctx.fillText('0.0', padL-6, padT+gh+4);
+      ctx.textAlign = 'left';
+
+      // Playhead
+      const v = envValue(now);
+      // Find x for current env time
+      let x = padL;
+      const t = (now - env.t0)/1000;
+      if(env.phase === 'attack'){
+        x = xA + Math.min(1, t/a) * (xD - xA);
+      } else if(env.phase === 'decay'){
+        x = xD + Math.min(1, t/d) * (xS - xD);
+      } else if(env.phase === 'sustain'){
+        // Loop the sustain visualization within its window
+        const p = (t % sustainShow) / sustainShow;
+        x = xS + p * (xR - xS);
+      } else if(env.phase === 'release'){
+        x = xR + Math.min(1, t/r) * (xE - xR);
+      } else {
+        x = null;
+      }
+      if(x !== null){
+        ctx.strokeStyle = 'rgba(198,138,91,0.9)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x, padT); ctx.lineTo(x, padT+gh);
+        ctx.stroke();
+        // Current value dot
+        const y = padT + gh - v*gh;
+        ctx.fillStyle = 'rgba(200,235,215,1)';
+        ctx.shadowColor = 'rgba(136,180,156,0.9)';
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.arc(x, y, 4, 0, Math.PI*2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      // Title
+      ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.fillStyle = 'rgba(136,180,156,0.55)';
+      ctx.textAlign = 'left';
+      ctx.fillText('GAIN ENVELOPE · 0 → 1 → SUSTAIN → 0', padL, padT-16);
+
+      phaseLbl.textContent = 'Phase: ' + env.phase + (env.phase!=='idle' ? ' · gain '+v.toFixed(2) : '');
+    });
+  };
+})();
+
+function drawFilterCurve(canvas, rect, cutoff){
+  const { ctx, w, h } = fitCanvas(canvas);
+  const rx = rect.x0 * w;
+  const ry = rect.y0 * h;
+  const rw = (rect.x1 - rect.x0) * w;
+  const rh = (rect.y1 - rect.y0) * h;
+  const fMin = state.freq, fMax = 16 * state.freq;
+  const baseY = ry + rh - 3;
+  const topY = ry + 8;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(198,138,91,0.75)';
+  ctx.lineWidth = 1.4;
+  ctx.setLineDash([4,3]);
+  ctx.beginPath();
+  const N = 80;
+  for(let i=0;i<=N;i++){
+    const f = fMin + (fMax - fMin) * (i/N);
+    const mag = lowpassResponse(f, cutoff);
+    const x = rx + (i/N) * rw;
+    const y = baseY - mag * (baseY - topY);
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const cutT = (Math.log(cutoff) - Math.log(fMin)) / (Math.log(fMax) - Math.log(fMin));
+  if(cutT >= 0 && cutT <= 1){
+    const cx = rx + cutT * rw;
+    ctx.strokeStyle = 'rgba(198,138,91,0.4)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx, topY); ctx.lineTo(cx, baseY);
+    ctx.stroke();
+    ctx.font = '9px "JetBrains Mono", monospace';
+    ctx.fillStyle = 'rgba(198,138,91,0.9)';
+    ctx.fillText('fc', cx+3, topY+8);
+  }
+  ctx.restore();
+}
+
+/* ============================================================
+   SLIDE 5 INIT — Presets
+   ============================================================ */
+const PRESETS = {
+  pad:  { name:'Soft Pad',    wave:'sine',     cutoff:900,  adsr:{a:0.30,d:0.25,s:0.85,r:0.50} },
+  bass: { name:'Punchy Bass', wave:'sawtooth', cutoff:500,  adsr:{a:0.005,d:0.18,s:0.00,r:0.25} },
+  pulse:{ name:'Bright Pulse',wave:'square',   cutoff:5000, adsr:{a:0.008,d:0.12,s:0.30,r:0.30} }
+};
+
+window.slideInits[5] = (function(){
+  let inited = false;
+  let lastPreset = 'pad';
+  return function(){
+    if(inited) return;
+    inited = true;
+
+    const scopeC = document.getElementById('s5-scope');
+    const delta  = document.getElementById('s5-delta');
+
+    function applyPreset(key, showDelta){
+      const p = PRESETS[key];
+      if(!p) return;
+      const prev = { wave: state.wave, cutoff: state.cutoff, adsr: {...state.adsr} };
+      setWave(p.wave);
+      setCutoff(p.cutoff);
+      state.adsr = { ...p.adsr };
+      lastPreset = key;
+      if(showDelta){
+        const lines = [];
+        if(prev.wave !== p.wave) lines.push('wave ' + prev.wave + ' → ' + p.wave);
+        lines.push('cutoff ' + Math.round(prev.cutoff) + ' → ' + Math.round(p.cutoff) + ' Hz');
+        lines.push('A ' + prev.adsr.a.toFixed(3) + ' → ' + p.adsr.a.toFixed(3) + ' s');
+        lines.push('D ' + prev.adsr.d.toFixed(3) + ' → ' + p.adsr.d.toFixed(3) + ' s');
+        lines.push('S ' + prev.adsr.s.toFixed(2) + ' → ' + p.adsr.s.toFixed(2));
+        delta.innerHTML = lines.join('<br>');
+      }
+    }
+
+    document.querySelectorAll('#s5-presets .preset').forEach(el=>{
+      el.addEventListener('click', e=>{
+        e.stopPropagation();
+        document.querySelectorAll('#s5-presets .preset').forEach(b=>b.classList.toggle('active', b===el));
+        applyPreset(el.getAttribute('data-preset'), true);
+      });
+    });
+
+    // Initial preset
+    applyPreset('pad', false);
+
+    activeDrawers.set(5, (now)=>{
+      drawScopeOnRect(scopeC, IMG_COORDS.screen, { cycles: 3 });
+    });
+  };
+})();
+
+/* ============================================================
+   SLIDE 6 INIT — Save in-page patches
+   ============================================================ */
+const savedPatches = []; // {name, wave, cutoff, adsr, ts}
+
+window.slideInits[6] = (function(){
+  let inited = false;
+  return function(){
+    if(inited) return;
+    inited = true;
+
+    const scopeC = document.getElementById('s6-scope');
+    const saveBtn = document.getElementById('s6-save');
+    const trigBtn = document.getElementById('s6-trigger');
+    const savedEl = document.getElementById('s6-saved');
+    const status = document.getElementById('s6-status');
+
+    function renderSaved(){
+      if(savedPatches.length === 0){
+        savedEl.innerHTML = '<div class="saved-item"><span class="empty">No patches saved yet</span></div>';
+        return;
+      }
+      savedEl.innerHTML = savedPatches.map((p,i)=>{
+        return `<div class="saved-item" data-i="${i}">
+          <div>
+            <div class="name">${p.name}</div>
+            <div class="meta">${p.wave} · ${Math.round(p.cutoff)} Hz · A${p.adsr.a.toFixed(2)} D${p.adsr.d.toFixed(2)} S${p.adsr.s.toFixed(2)} R${p.adsr.r.toFixed(2)}</div>
+          </div>
+          <div class="mono" style="font-size:10px;color:var(--ink-faint);letter-spacing:.1em">↩</div>
+        </div>`;
+      }).join('');
+      savedEl.querySelectorAll('.saved-item[data-i]').forEach(el=>{
+        el.addEventListener('click', e=>{
+          e.stopPropagation();
+          const i = +el.getAttribute('data-i');
+          const p = savedPatches[i];
+          setWave(p.wave);
+          setCutoff(p.cutoff);
+          state.adsr = { ...p.adsr };
+          status.textContent = 'Recalled: ' + p.name;
+          setTimeout(()=>{ status.textContent = ''; }, 2400);
+        });
+      });
+    }
+    renderSaved();
+
+    saveBtn.addEventListener('click', e=>{
+      e.stopPropagation();
+      if(savedPatches.length >= 3){
+        status.textContent = 'Patch bank full (3 max)';
+        setTimeout(()=>{ status.textContent = ''; }, 2400);
+        return;
+      }
+      const names = ['Warm Voice','Sharp Edge','Deep Tone','Airy Lead','Round Pluck'];
+      const name = names[savedPatches.length % names.length];
+      savedPatches.push({
+        name,
+        wave: state.wave,
+        cutoff: state.cutoff,
+        adsr: { ...state.adsr },
+        ts: Date.now()
+      });
+      renderSaved();
+      status.textContent = 'Saved: ' + name;
+      setTimeout(()=>{ status.textContent = ''; }, 2400);
+    });
+
+    // Simple trigger flash (visual only — plays a short envelope blip if audio enabled)
+    let trigT0 = 0, trigActive = false;
+    trigBtn.addEventListener('click', e=>{
+      e.stopPropagation();
+      trigActive = true;
+      trigT0 = performance.now();
+      trigBtn.classList.add('active');
+      setTimeout(()=>{ trigBtn.classList.remove('active'); }, 250);
+      status.textContent = 'Trigger sent';
+      setTimeout(()=>{ status.textContent = ''; }, 1200);
+    });
+
+    activeDrawers.set(6, (now)=>{
+      drawScopeOnRect(scopeC, IMG_COORDS.screen, { cycles: 3 });
+    });
+  };
+})();
+function fitDeck(){
+  const s = Math.min(window.innerWidth/1280, window.innerHeight/720);
+  document.getElementById('deck').style.transform = `scale(${s})`;
+}
+window.addEventListener('resize', fitDeck);
+
+/* ============================================================
+   KEYBOARD + INIT
+   ============================================================ */
+window.addEventListener('keydown', e=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+  if(e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' '){
+    e.preventDefault(); goto(currentSlide+1);
+  } else if(e.key === 'ArrowLeft' || e.key === 'PageUp'){
+    e.preventDefault(); goto(currentSlide-1);
+  }
+});
+
+document.addEventListener('click', e=>{
+  // Global click does NOT navigate; only explicit controls do.
+});
+
+/* ============================================================
+   OSCILLOSCOPE DRAWING (shared)
+   Draws a phosphor waveform inside a rectangular region (normalized).
+   Uses analyser when audio enabled, else math preview.
+   ============================================================ */
+function drawScopeOnRect(canvas, rect, opts){
+  opts = opts || {};
+  const { ctx, w, h } = fitCanvas(canvas);
+  ctx.clearRect(0,0,w,h);
+  // Rect in pixel space (rect is normalized 0..1 relative to canvas)
+  const rx = rect.x0 * w;
+  const ry = rect.y0 * h;
+  const rw = (rect.x1 - rect.x0) * w;
+  const rh = (rect.y1 - rect.y0) * h;
+
+  // Clip to screen window
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(rx, ry, rw, rh);
+  ctx.clip();
+
+  // Dark bezel background
+  ctx.fillStyle = 'rgba(6,8,9,0.55)';
+  ctx.fillRect(rx, ry, rw, rh);
+
+  // Faint grid — a subtle center crosshair only (no grid底纹)
+  ctx.strokeStyle = 'rgba(136,180,156,0.10)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(rx, ry + rh/2); ctx.lineTo(rx+rw, ry + rh/2);
+  ctx.moveTo(rx + rw/2, ry); ctx.lineTo(rx + rw/2, ry+rh);
+  ctx.stroke();
+
+  // Waveform
+  const padY = rh * 0.18;
+  const centerY = ry + rh/2;
+  const halfHeight = rh/2 - padY;
+  const samples = Math.floor(rw / 1.2);
+  const cycles = opts.cycles || 3; // number of periods visible
+
+  // Get sample function
+  let sampleFn;
+  if(state.audioEnabled && state.analyser){
+    const data = new Uint8Array(state.analyser.fftSize);
+    state.analyser.getByteTimeDomainData(data);
+    sampleFn = (i)=>{
+      // Map across visible time
+      const idx = Math.floor((i/samples) * (data.length-1));
+      return (data[idx]-128)/128;
+    };
+  } else {
+    const phase0 = state.previewPhase;
+    sampleFn = (i)=>{
+      const p = (i/samples) * cycles + phase0;
+      return filteredWave(state.wave, p, state.freq, state.cutoff);
+    };
+  }
+
+  // Outer glow
+  ctx.shadowColor = 'rgba(136,180,156,0.85)';
+  ctx.shadowBlur = 8;
+  ctx.strokeStyle = 'rgba(136,180,156,0.85)';
+  ctx.lineWidth = 1.4;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for(let i=0;i<=samples;i++){
+    const x = rx + (i/samples) * rw;
+    const v = Math.max(-1, Math.min(1, sampleFn(i)));
+    const y = centerY - v * halfHeight;
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+
+  // Crisp core
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(200,235,215,0.95)';
+  ctx.lineWidth = 1.0;
+  ctx.stroke();
+
+  ctx.restore();
+
+  // Label overlay inside the screen (top-left)
+  ctx.save();
+  ctx.font = '10px "JetBrains Mono", monospace';
+  ctx.fillStyle = 'rgba(136,180,156,0.55)';
+  ctx.fillText((state.audioEnabled?'LIVE':'PREVIEW') + ' · ' + state.wave.toUpperCase() + ' · 110 Hz', rx+8, ry+14);
+  ctx.restore();
+}
+
+document.addEventListener('DOMContentLoaded', ()=>{
+  fitDeck();
+  window.focus();
+  // Persistent mute button
+  const muteBtn = document.getElementById('mute-btn');
+  muteBtn.setAttribute('data-mute-toggle','1');
+  muteBtn.addEventListener('click', e=>{
+    e.stopPropagation();
+    setMuted(!state.muted);
+  });
+  // Enable audio on slide 1
+  document.querySelectorAll('#enable-audio-1, [data-audio-toggle]').forEach(b=>{
+    if(!b.hasAttribute('data-audio-toggle')) b.setAttribute('data-audio-toggle','1');
+    b.addEventListener('click', e=>{
+      e.stopPropagation();
+      setAudioEnabled(!state.audioEnabled);
+    });
+  });
+  document.querySelectorAll('#mute-audio-1, [data-mute-toggle]').forEach(b=>{
+    b.addEventListener('click', e=>{
+      e.stopPropagation();
+      setMuted(!state.muted);
+    });
+  });
+  updateAudioButtons();
+  updateHud();
+
+  // URL ?slide=N
+  const p = new URLSearchParams(location.search).get('slide');
+  const initial = p ? parseInt(p,10) : 1;
+  if(initial >= 1 && initial <= TOTAL && initial !== 1){
+    // switch without transition
+    document.querySelector('.slide.active').classList.remove('active');
+    document.querySelector(`.slide[data-slide="${initial}"]`).classList.add('active');
+    currentSlide = initial;
+    updateHud();
+    if(typeof window.slideInits[initial] === 'function'){
+      try{ window.slideInits[initial](); }catch(e){ console.error(e); }
+    }
+  } else {
+    // Slide 1 init
+    if(typeof window.slideInits[1] === 'function'){
+      try{ window.slideInits[1](); }catch(e){ console.error(e); }
+    }
+  }
+});
+</script>
+</body>
+</html>

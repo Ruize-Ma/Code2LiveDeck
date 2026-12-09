@@ -1,0 +1,1443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One Parameter, Two Worlds — Boundaries of the Complex Plane</title>
+<meta name="viewport" content="width=1280,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script>window.slideInits = window.slideInits || {};</script>
+<style>
+:root{
+  --paper:#F4F1E9;
+  --paper-2:#EDE9DE;
+  --ink:#243137;
+  --ink-deep:#1E282E;
+  --ink-soft:rgba(36,49,55,.66);
+  --copper:#B8884A;
+  --copper-soft:#C9A76F;
+  --slate:#8BA0AD;
+  --rule:rgba(36,49,55,.14);
+  --rule-strong:rgba(36,49,55,.35);
+
+  --font-display:"Cormorant Garamond", "Libre Caslon Text", serif;
+  --font-body:"Libre Caslon Text", "Cormorant Garamond", serif;
+  --font-mono:"JetBrains Mono", ui-monospace, monospace;
+
+  --safe-x:64px;
+  --safe-y:58px;
+  --gap-s:12px;
+  --gap-m:24px;
+  --gap-l:48px;
+  --fs-min:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:var(--paper);color:var(--ink);font-family:var(--font-body);overflow:hidden;-webkit-font-smoothing:antialiased}
+
+/* Global background layer */
+#bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none;background:var(--paper);overflow:hidden}
+#bg-layer::before{
+  content:"";position:absolute;inset:-4%;
+  background:
+    radial-gradient(60% 45% at 82% 18%, rgba(184,136,74,.055), transparent 60%),
+    radial-gradient(50% 40% at 12% 88%, rgba(139,160,173,.06), transparent 65%),
+    radial-gradient(120% 90% at 50% 50%, transparent 55%, rgba(36,49,55,.05) 100%);
+  animation:bgBreathe 24s ease-in-out infinite;
+}
+#bg-layer::after{
+  content:"";position:absolute;inset:0;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(36,49,55,.022) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(36,49,55,.018) 0 1px, transparent 1px 3px);
+  mix-blend-mode:multiply;
+  opacity:.55;
+  -webkit-mask-image:radial-gradient(120% 120% at 50% 50%, #000 60%, transparent 100%);
+          mask-image:radial-gradient(120% 120% at 50% 50%, #000 60%, transparent 100%);
+}
+@keyframes bgBreathe{
+  0%,100%{transform:scale(1) translate(0,0)}
+  50%{transform:scale(1.006) translate(-6px,4px)}
+}
+
+/* Stage / Deck */
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+.deck{position:relative;width:1280px;height:720px;overflow:hidden;transform-origin:center center;background:transparent}
+
+/* Slides */
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .28s ease, visibility 0s linear .28s}
+.slide.active{opacity:1;visibility:visible;pointer-events:auto;
+  transition:opacity .28s ease, visibility 0s linear 0s}
+
+/* Slide-internal entrance */
+.slide .reveal{opacity:0;transform:translateY(10px)}
+.slide.active .reveal{animation:rev .7s cubic-bezier(.2,.7,.2,1) both}
+.slide.active .reveal.d1{animation-delay:.08s}
+.slide.active .reveal.d2{animation-delay:.22s}
+.slide.active .reveal.d3{animation-delay:.36s}
+.slide.active .reveal.d4{animation-delay:.5s}
+@keyframes rev{to{opacity:1;transform:none}}
+
+/* Common typography */
+.eyebrow{font-family:var(--font-mono);font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--copper);font-weight:500}
+.h-title{font-family:var(--font-display);font-weight:500;line-height:1.02;letter-spacing:-.005em;color:var(--ink)}
+.h-hero{font-size:56px}
+.h-inner{font-size:34px}
+.body-copy{font-family:var(--font-body);font-size:19px;line-height:1.5;color:var(--ink);font-weight:400}
+.caption{font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;color:var(--ink-soft)}
+.rule{height:1px;background:var(--rule-strong);width:100%}
+.rule-thin{height:1px;background:var(--rule);width:100%}
+
+/* Scrim helper */
+.scrim-left{position:absolute;top:0;bottom:0;pointer-events:none;
+  background:linear-gradient(90deg, rgba(244,241,233,.96) 0%, rgba(244,241,233,.94) 62%, rgba(244,241,233,0) 100%)}
+.scrim-bottom{position:absolute;left:0;right:0;bottom:0;pointer-events:none;
+  background:linear-gradient(0deg, rgba(244,241,233,.94) 0%, rgba(244,241,233,.85) 55%, rgba(244,241,233,0) 100%)}
+
+/* Buttons */
+.btn{font-family:var(--font-mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;
+  padding:8px 14px;border:1px solid var(--rule-strong);background:transparent;color:var(--ink);
+  cursor:pointer;transition:background .2s, color .2s, border-color .2s;border-radius:0}
+.btn:hover{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.btn.primary{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.btn.primary:hover{background:var(--copper);border-color:var(--copper)}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap}
+
+/* HUD */
+.hud{position:absolute;left:0;right:0;bottom:0;height:36px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 var(--safe-x);z-index:50;pointer-events:none;font-family:var(--font-mono);font-size:11px;letter-spacing:.18em;color:var(--ink-soft);text-transform:uppercase}
+.hud .pagenum{font-family:var(--font-mono)}
+.hud .progress{position:absolute;left:0;bottom:0;height:2px;background:var(--copper);width:0;transition:width .5s cubic-bezier(.2,.7,.2,1)}
+.dots{display:flex;gap:6px;pointer-events:auto}
+.dots button{width:16px;height:16px;border:1px solid var(--rule-strong);background:transparent;cursor:pointer;padding:0;border-radius:0;position:relative}
+.dots button.on{background:var(--ink);border-color:var(--ink)}
+.dots button::after{content:"";position:absolute;inset:4px;background:transparent}
+.dots button.on::after{background:var(--paper)}
+
+/* Etching frame — used to frame fractal canvases */
+.etch-frame{position:relative;border:1px solid var(--rule-strong);background:var(--paper);overflow:hidden}
+.etch-frame canvas{display:block;width:100%;height:100%}
+.etch-tag{position:absolute;top:6px;left:8px;font-family:var(--font-mono);font-size:10px;letter-spacing:.16em;color:var(--ink-soft);text-transform:uppercase;pointer-events:none}
+.etch-tag.br{top:auto;left:auto;bottom:6px;right:8px}
+
+/* Coord readout */
+.readout{font-family:var(--font-mono);font-size:12px;letter-spacing:.08em;color:var(--ink);display:flex;gap:18px;flex-wrap:wrap}
+.readout .k{color:var(--ink-soft);margin-right:6px}
+
+/* Crosshair markers */
+.crosshair{position:absolute;pointer-events:none}
+.crosshair::before,.crosshair::after{content:"";position:absolute;background:var(--copper)}
+.crosshair::before{left:50%;top:-8px;bottom:-8px;width:1px;transform:translateX(-.5px)}
+.crosshair::after{top:50%;left:-8px;right:-8px;height:1px;transform:translateY(-.5px)}
+.crosshair .dot{position:absolute;left:50%;top:50%;width:6px;height:6px;border-radius:50%;background:var(--copper);transform:translate(-50%,-50%);box-shadow:0 0 0 2px rgba(244,241,233,.9)}
+
+/* Slider */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:2px;background:var(--rule-strong);outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:14px;height:14px;background:var(--ink);border:1px solid var(--copper);cursor:pointer;border-radius:0}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--ink);border:1px solid var(--copper);cursor:pointer;border-radius:0}
+
+/* Numeric input */
+.nin{font-family:var(--font-mono);font-size:12px;padding:5px 6px;border:1px solid var(--rule-strong);background:transparent;color:var(--ink);width:70px}
+.nin:focus{outline:none;border-color:var(--copper)}
+
+/* Bookmark chip */
+.bm{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--rule-strong);font-family:var(--font-mono);font-size:11px;letter-spacing:.12em;color:var(--ink);cursor:pointer;background:transparent;text-transform:uppercase}
+.bm:hover{background:var(--ink);color:var(--paper)}
+.bm .n{color:var(--copper)}
+
+/* Small caps utility */
+.sm-caps{font-family:var(--font-mono);font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--ink-soft)}
+
+</style>
+</head>
+<body>
+<div id="bg-layer"></div>
+<div class="stage">
+  <div class="deck" id="deck">
+
+    <!-- SLIDE 1: 封面 — Repeat One Rule -->
+    <section class="slide active" data-slide="1" id="s1">
+      <!-- left reading zone -->
+      <div style="position:absolute;left:64px;top:104px;width:340px;z-index:5">
+        <div class="eyebrow reveal d1">A Live Etching</div>
+        <h1 class="h-title h-hero reveal d2" style="margin-top:12px">One<br>Parameter,<br>Two Worlds</h1>
+        <div class="reveal d3" style="margin:22px 0 16px;width:88px;height:1px;background:var(--copper)"></div>
+        <div class="reveal d3" style="font-family:var(--font-mono);font-size:13px;letter-spacing:.03em;color:var(--ink)">
+          z<sub>n+1</sub>&nbsp;=&nbsp;z<sub>n</sub><sup>2</sup>&nbsp;+&nbsp;c
+        </div>
+        <p class="body-copy reveal d4" style="margin-top:22px;max-width:300px;font-size:18px;line-height:1.5">
+          Complexity emerges from repeating a single rule.
+        </p>
+        <div class="reveal d4" style="margin-top:38px">
+          <div class="sm-caps" style="margin-bottom:10px">Iteration Budget</div>
+          <div class="btn-row" id="s1-iter-row">
+            <button class="btn" data-iter="96">96</button>
+            <button class="btn primary" data-iter="256">256</button>
+            <button class="btn" data-iter="512">512</button>
+          </div>
+          <div class="caption" style="margin-top:12px">Refine the boundary. Higher budget, finer lacework.</div>
+        </div>
+      </div>
+
+      <!-- left scrim between reading zone and canvas -->
+      <div class="scrim-left" style="left:340px;width:120px;z-index:3"></div>
+
+      <!-- right hero etching -->
+      <div id="s1-frame" class="etch-frame reveal d2"
+           style="left:470px;top:110px;width:740px;height:480px;z-index:4">
+        <canvas id="s1-canvas" style="width:740px;height:480px"></canvas>
+        <div class="etch-tag">Julia Set · c = −0.745 + 0.186 i</div>
+        <div class="etch-tag br" id="s1-tag">n ≤ 256</div>
+      </div>
+
+      <!-- subtle caption below -->
+      <div class="reveal d4" style="position:absolute;left:470px;top:604px;width:740px;z-index:5;display:flex;justify-content:space-between">
+        <span class="sm-caps">Bounded interior · deep ink</span>
+        <span class="sm-caps" id="s1-meta">Escaped · smooth-count shaded</span>
+      </div>
+    </section>
+    <script>
+    window.slideInits[1] = function(section){
+      if(section.__init) return; section.__init = true;
+      const canvas = document.getElementById('s1-canvas');
+      const tag = document.getElementById('s1-tag');
+      const row = document.getElementById('s1-iter-row');
+      let iter = 256;
+      const C = {x:-0.745, y:0.186};
+      const CENTER = {x:0, y:0};
+      const SCALE = 0.0028; // complex units per canvas-height pixel — Julia fits ~1.5 tall
+
+      function render(scaleOverride){
+        Fractal.render({
+          canvas, center:CENTER, scale:scaleOverride||SCALE, iter, kind:1, c:C
+        });
+      }
+      function setActive(it){
+        iter = it;
+        tag.textContent = 'n ≤ ' + it;
+        [...row.children].forEach(b=>{
+          b.classList.toggle('primary', parseInt(b.dataset.iter,10)===it);
+        });
+        render();
+      }
+      row.addEventListener('click', e=>{
+        const b = e.target.closest('button'); if(!b) return;
+        e.stopPropagation();
+        setActive(parseInt(b.dataset.iter,10));
+      });
+      // initial 1.15x settle animation
+      const t0 = performance.now();
+      const DUR = 1200;
+      function anim(t){
+        if(!section.classList.contains('active')){ requestAnimationFrame(anim); return; }
+        const k = Math.min(1,(t-t0)/DUR);
+        const e = 1 - Math.pow(1-k, 3);
+        const scaleNow = SCALE * (1.15 - 0.15*e);
+        render(scaleNow);
+        if(k<1) requestAnimationFrame(anim);
+      }
+      setActive(256);
+      requestAnimationFrame(anim);
+    };
+    </script>
+
+    <!-- SLIDE 2: 对比（双联联动）— Pick a Parameter Left, Watch a World Right -->
+    <section class="slide" data-slide="2" id="s2">
+      <!-- Title bar -->
+      <div style="position:absolute;left:64px;right:64px;top:44px;z-index:5">
+        <div class="eyebrow reveal d1">§ II · Coupled Planes</div>
+        <h2 class="h-title h-inner reveal d2" style="margin-top:8px">Pick a Parameter Left, Watch a World Right.</h2>
+      </div>
+
+      <!-- Left scrim (behind readouts) -->
+      <div class="scrim-bottom" style="height:120px;z-index:2"></div>
+
+      <!-- LEFT: Mandelbrot navigator -->
+      <div class="reveal d2" style="position:absolute;left:88px;top:150px;width:460px;height:400px;z-index:4">
+        <div class="sm-caps" style="margin-bottom:6px">Parameter Plane · Mandelbrot</div>
+        <div class="etch-frame" id="s2-mframe" style="width:460px;height:400px;position:relative">
+          <canvas id="s2-mandel" style="width:460px;height:400px;display:block"></canvas>
+          <div class="crosshair" id="s2-cross" style="cursor:crosshair"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Julia set -->
+      <div class="reveal d3" style="position:absolute;left:690px;top:150px;width:500px;height:400px;z-index:4">
+        <div class="sm-caps" style="margin-bottom:6px">Initial-Value Plane · Julia</div>
+        <div class="etch-frame" style="width:500px;height:400px;position:relative">
+          <canvas id="s2-julia" style="width:500px;height:400px;display:block"></canvas>
+          <div class="etch-tag br" id="s2-jtag">n ≤ 256</div>
+        </div>
+      </div>
+
+      <!-- Bottom readout strip -->
+      <div class="reveal d4" style="position:absolute;left:64px;right:64px;bottom:56px;z-index:5">
+        <div class="rule-thin" style="margin-bottom:12px"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:24px">
+          <div class="readout">
+            <div><span class="k">c.real</span><span id="s2-cx">−0.7450</span></div>
+            <div><span class="k">c.imag</span><span id="s2-cy">+0.1860</span></div>
+            <div><span class="k">status</span><span id="s2-status">bounded within 1024</span></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn" data-preset="0,0">c = 0</button>
+            <button class="btn" data-preset="-1,0">c = −1</button>
+            <button class="btn primary" data-preset="-0.745,0.186">Douady</button>
+          </div>
+        </div>
+        <p class="body-copy" style="margin-top:14px;font-size:16px;color:var(--ink-soft)">
+          One plane holds parameters; the other holds starting points. Same rule, two questions.
+        </p>
+      </div>
+    </section>
+    <script>
+    window.slideInits[2] = function(section){
+      if(section.__init) return; section.__init = true;
+      const mandel = document.getElementById('s2-mandel');
+      const julia = document.getElementById('s2-julia');
+      const cross = document.getElementById('s2-cross');
+      const frame = document.getElementById('s2-mframe');
+      const cxEl = document.getElementById('s2-cx');
+      const cyEl = document.getElementById('s2-cy');
+      const statusEl = document.getElementById('s2-status');
+      const jtag = document.getElementById('s2-jtag');
+
+      // Mandelbrot view: center (-0.55, 0), span height 2.6 complex units (fits nicely in 400px)
+      const M_CENTER = {x:-0.55, y:0};
+      const M_SCALE = 2.6/400; // complex units per css pixel (height-based)
+
+      // Julia view: center (0,0), height 2 units
+      const J_CENTER = {x:0, y:0};
+      const J_SCALE = 2.0/400;
+
+      let c = {x:-0.745, y:0.186};
+      let iterFast = 96;
+      let iterFull = 256;
+      let dragging = false;
+      let refineTimer = null;
+
+      function pxToComplex(clientX, clientY){
+        const r = frame.getBoundingClientRect();
+        const deck = document.getElementById('deck');
+        const deckScale = deck.getBoundingClientRect().width / 1280;
+        const fx = (clientX - r.left) / deckScale;
+        const fy = (clientY - r.top) / deckScale;
+        const cx = M_CENTER.x + (fx - 230) * M_SCALE;
+        const cy = M_CENTER.y - (fy - 200) * M_SCALE;
+        return {x:cx, y:cy, fx, fy};
+      }
+      function complexToFrame(cx, cy){
+        const fx = 230 + (cx - M_CENTER.x) / M_SCALE;
+        const fy = 200 - (cy - M_CENTER.y) / M_SCALE;
+        return {fx, fy};
+      }
+      function placeCrosshair(){
+        const {fx, fy} = complexToFrame(c.x, c.y);
+        cross.style.left = fx + 'px';
+        cross.style.top = fy + 'px';
+        cross.style.transform = 'translate(-50%,-50%)';
+      }
+      function fmtC(cx,cy){
+        const sx = (cx<0?'−':'+') + ' ' + Math.abs(cx).toFixed(4);
+        const sy = (cy<0?'−':'+') + ' ' + Math.abs(cy).toFixed(4);
+        return `c = ${sx} ${sy} i`;
+      }
+      function mandelBounded(cx, cy, iters){
+        let zr=0, zi=0;
+        for(let k=0;k<iters;k++){
+          const zr2=zr*zr, zi2=zi*zi;
+          if(zr2+zi2>4) return false;
+          zi = 2*zr*zi + cy;
+          zr = zr2 - zi2 + cx;
+        }
+        return true;
+      }
+      function updateReadouts(){
+        cxEl.textContent = (c.x<0?'−':'+') + Math.abs(c.x).toFixed(4);
+        cyEl.textContent = (c.y<0?'−':'+') + Math.abs(c.y).toFixed(4);
+        const b = mandelBounded(c.x, c.y, 1024);
+        statusEl.textContent = b ? 'bounded within 1024' : 'escapes by 1024';
+      }
+      function renderMandel(){
+        Fractal.render({canvas:mandel, center:M_CENTER, scale:M_SCALE, iter:iterFull, kind:0});
+      }
+      function renderJulia(it){
+        Fractal.render({canvas:julia, center:J_CENTER, scale:J_SCALE, iter:it||iterFull, kind:1, c});
+        jtag.textContent = 'n ≤ ' + (it||iterFull);
+      }
+      function scheduleRefine(){
+        clearTimeout(refineTimer);
+        refineTimer = setTimeout(()=>{ renderJulia(iterFull); }, 220);
+      }
+
+      // Mandelbrot rendered once (static for this slide)
+      renderMandel();
+      renderJulia(iterFull);
+      placeCrosshair();
+      updateReadouts();
+
+      // Interaction
+      frame.addEventListener('pointerdown', e=>{
+        e.stopPropagation();
+        dragging = true;
+        frame.setPointerCapture && frame.setPointerCapture(e.pointerId);
+        const p = pxToComplex(e.clientX, e.clientY);
+        c = {x:p.x, y:p.y};
+        placeCrosshair();
+        updateReadouts();
+        renderJulia(iterFast);
+      });
+      frame.addEventListener('pointermove', e=>{
+        if(!dragging) return;
+        e.stopPropagation();
+        const p = pxToComplex(e.clientX, e.clientY);
+        c = {x:p.x, y:p.y};
+        placeCrosshair();
+        updateReadouts();
+        renderJulia(iterFast);
+        scheduleRefine();
+      });
+      frame.addEventListener('pointerup', e=>{
+        if(!dragging) return;
+        e.stopPropagation();
+        dragging = false;
+        renderJulia(iterFull);
+      });
+      frame.addEventListener('pointercancel', ()=>{ dragging=false; });
+
+      // Presets
+      section.querySelectorAll('[data-preset]').forEach(b=>{
+        b.addEventListener('click', e=>{
+          e.stopPropagation();
+          const [x,y] = b.dataset.preset.split(',').map(parseFloat);
+          c = {x,y};
+          placeCrosshair();
+          updateReadouts();
+          renderJulia(iterFull);
+          section.querySelectorAll('[data-preset]').forEach(x=>x.classList.remove('primary'));
+          b.classList.add('primary');
+        });
+      });
+
+      // Pause when slide inactive: nothing persistent to pause for 2D renderer
+    };
+    </script>
+
+    <!-- SLIDE 3: 流程（轨道步进）— Follow One Orbit Step by Step -->
+    <section class="slide" data-slide="3" id="s3">
+      <!-- Title -->
+      <div style="position:absolute;left:64px;right:64px;top:44px;z-index:5">
+        <div class="eyebrow reveal d1">§ III · Orbit Trace</div>
+        <h2 class="h-title h-inner reveal d2" style="margin-top:8px">Follow One Orbit Step by Step.</h2>
+      </div>
+
+      <!-- Left: readouts + controls -->
+      <div class="reveal d2" style="position:absolute;left:64px;top:150px;width:340px;z-index:5">
+        <div class="sm-caps" style="margin-bottom:14px">Fixed c · Varying z₀</div>
+        <div class="rule-thin" style="margin-bottom:14px"></div>
+
+        <div style="margin-bottom:14px">
+          <div class="sm-caps" style="margin-bottom:6px">c (fixed)</div>
+          <div style="font-family:var(--font-mono);font-size:15px;color:var(--ink)">−0.4000 + 0.6000 i</div>
+        </div>
+
+        <div style="margin-bottom:18px">
+          <div class="sm-caps" style="margin-bottom:6px">z₀ (initial point)</div>
+          <div style="display:flex;gap:6px;margin-top:4px;align-items:center">
+            <input class="nin" id="s3-z0r" type="text" value="-0.30" spellcheck="false">
+            <input class="nin" id="s3-z0i" type="text" value="0.50" spellcheck="false">
+            <span class="caption" style="font-size:11px">re · im</span>
+          </div>
+        </div>
+
+        <div class="rule-thin" style="margin:14px 0 14px"></div>
+
+        <div class="sm-caps" style="margin-bottom:8px">Current State</div>
+        <div id="s3-state" style="font-family:var(--font-mono);font-size:14px;line-height:1.7;color:var(--ink)">
+          step <span id="s3-step">0</span> / <span id="s3-esc">—</span><br>
+          z = <span id="s3-zr">-0.3000</span> + <span id="s3-zi">0.5000</span> i<br>
+          <span id="s3-flag" style="color:var(--copper)">· ready</span>
+        </div>
+
+        <div class="rule-thin" style="margin:18px 0 14px"></div>
+
+        <div class="btn-row" style="margin-bottom:10px">
+          <button class="btn" id="s3-step-btn">Step</button>
+          <button class="btn primary" id="s3-play-btn">Play</button>
+          <button class="btn" id="s3-reset-btn">Reset</button>
+        </div>
+        <div class="caption" style="margin-top:10px">Halts immediately on first |z| &gt; 2.</div>
+      </div>
+
+      <!-- Right: orbit canvas with muted Julia backdrop -->
+      <div class="reveal d3" style="position:absolute;left:470px;top:150px;width:740px;height:440px;z-index:4">
+        <div class="sm-caps" style="margin-bottom:6px">Complex Plane · Orbit of z₀ under z² + c</div>
+        <div class="etch-frame" style="width:740px;height:440px;position:relative">
+          <canvas id="s3-back" style="width:740px;height:440px;display:block;opacity:.25"></canvas>
+          <canvas id="s3-fore" style="position:absolute;left:0;top:0;width:740px;height:440px;display:block"></canvas>
+          <div class="etch-tag">c = −0.4 + 0.6 i</div>
+          <div class="etch-tag br" id="s3-axtag">real → · ↑ imag</div>
+        </div>
+      </div>
+
+      <!-- Footer caption -->
+      <p class="body-copy reveal d4" style="position:absolute;left:64px;right:64px;bottom:64px;font-size:17px;color:var(--ink-soft);z-index:5">
+        Each hop is one complex multiplication. Escape is decided the moment the orbit leaves the disk |z| ≤ 2.
+      </p>
+    </section>
+    <script>
+    window.slideInits[3] = function(section){
+      if(section.__init) return; section.__init = true;
+      const back = document.getElementById('s3-back');
+      const fore = document.getElementById('s3-fore');
+      const stepEl = document.getElementById('s3-step');
+      const escEl = document.getElementById('s3-esc');
+      const zrEl = document.getElementById('s3-zr');
+      const ziEl = document.getElementById('s3-zi');
+      const flagEl = document.getElementById('s3-flag');
+      const z0rInp = document.getElementById('s3-z0r');
+      const z0iInp = document.getElementById('s3-z0i');
+
+      const C = {x:-0.4, y:0.6};
+      // View: centered at (0, 0.3), height 2.6 complex units
+      const V_CENTER = {x:-0.1, y:0.3};
+      const V_SCALE = 2.6/440;
+
+      let z0 = {x:-0.3, y:0.5};
+      let orbit = []; // array of {x,y}
+      let step = 0;
+      let escaped = false;
+      let playing = false;
+      let playTimer = null;
+
+      // Render muted Julia backdrop once
+      function renderBackdrop(){
+        Fractal.render({canvas:back, center:V_CENTER, scale:V_SCALE, iter:128, kind:1, c:C});
+      }
+      renderBackdrop();
+
+      function complexFromPixel(fx, fy){
+        // fx, fy in css px within 740x440
+        return {
+          x: V_CENTER.x + (fx - 370) * V_SCALE,
+          y: V_CENTER.y - (fy - 220) * V_SCALE
+        };
+      }
+      function pixelFromComplex(cx, cy){
+        return {
+          fx: 370 + (cx - V_CENTER.x) / V_SCALE,
+          fy: 220 - (cy - V_CENTER.y) / V_SCALE
+        };
+      }
+      function fmt(x){ return (x<0?'−':'+') + Math.abs(x).toFixed(4); }
+
+      function drawOrbit(){
+        const ctx = fore.getContext('2d');
+        const dpr = Math.min(window.devicePixelRatio||1, 1.5);
+        const W = 740*dpr|0, H = 440*dpr|0;
+        if(fore.width!==W) fore.width=W;
+        if(fore.height!==H) fore.height=H;
+        ctx.setTransform(dpr,0,0,dpr,0,0);
+        ctx.clearRect(0,0,740,440);
+
+        // Axes (subtle)
+        ctx.strokeStyle = 'rgba(36,49,55,.28)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        // real axis (y=0 in complex) -> pixel y where cy=0
+        const pY0 = pixelFromComplex(0,0).fy;
+        const pX0 = pixelFromComplex(0,0).fx;
+        ctx.moveTo(0, pY0); ctx.lineTo(740, pY0);
+        ctx.moveTo(pX0, 0); ctx.lineTo(pX0, 440);
+        ctx.stroke();
+
+        // Tick marks on axes
+        ctx.fillStyle = 'rgba(36,49,55,.5)';
+        ctx.font = '10px "JetBrains Mono", monospace';
+        for(let k=-1;k<=1;k++){
+          if(k===0) continue;
+          const p = pixelFromComplex(k,0);
+          ctx.fillRect(p.fx-0.5, p.fy-3, 1, 6);
+          ctx.fillText(k.toString(), p.fx-4, p.fy+14);
+          const p2 = pixelFromComplex(0,k);
+          ctx.fillRect(p2.fx-3, p2.fy-0.5, 6, 1);
+          ctx.fillText((k>0?'+':'')+k, p2.fx+6, p2.fy+3);
+        }
+
+        // Orbit polyline
+        if(orbit.length>0){
+          ctx.strokeStyle = '#B8884A';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          let prev = null;
+          for(let i=0;i<orbit.length;i++){
+            const p = pixelFromComplex(orbit[i].x, orbit[i].y);
+            // Detect off-screen jump: draw arrow to edge
+            const inX = p.fx>=-40 && p.fx<=780;
+            const inY = p.fy>=-40 && p.fy<=480;
+            if(!inX || !inY){
+              // Draw to previous point then stop (arrow indicator handled by caller)
+              if(prev){ ctx.lineTo(prev.fx, prev.fy); }
+              ctx.stroke();
+              // Draw a short arrow at prev pointing outward
+              if(prev){
+                const dx = p.fx - prev.fx, dy = p.fy - prev.fy;
+                const len = Math.hypot(dx,dy)||1;
+                const ux = dx/len, uy = dy/len;
+                const ax = prev.fx + ux*22, ay = prev.fy + uy*22;
+                ctx.beginPath();
+                ctx.moveTo(prev.fx, prev.fy); ctx.lineTo(ax, ay);
+                ctx.stroke();
+                // arrowhead
+                ctx.beginPath();
+                ctx.moveTo(ax, ay);
+                ctx.lineTo(ax - ux*8 - uy*4, ay - uy*8 + ux*4);
+                ctx.lineTo(ax - ux*8 + uy*4, ay - uy*8 - ux*4);
+                ctx.closePath();
+                ctx.fillStyle = '#B8884A';
+                ctx.fill();
+              }
+              break;
+            }
+            if(i===0) ctx.moveTo(p.fx, p.fy);
+            else ctx.lineTo(p.fx, p.fy);
+            prev = p;
+          }
+          // If we made it through all points, stroke the whole thing
+          if(prev && (prev.fx>=0 && prev.fx<=740 && prev.fy>=0 && prev.fy<=440)){
+            ctx.stroke();
+          }
+        }
+
+        // Points
+        for(let i=0;i<orbit.length;i++){
+          const p = pixelFromComplex(orbit[i].x, orbit[i].y);
+          if(p.fx<-4 || p.fx>744 || p.fy<-4 || p.fy>444) continue;
+          const isZ0 = (i===0);
+          const isLast = (i===orbit.length-1);
+          ctx.beginPath();
+          ctx.arc(p.fx, p.fy, isZ0?5:(isLast?4:2.4), 0, Math.PI*2);
+          ctx.fillStyle = isZ0 ? '#243137' : (isLast ? '#B8884A' : 'rgba(36,49,55,.7)');
+          ctx.fill();
+          if(isZ0){
+            ctx.font = '11px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#243137';
+            ctx.fillText('z₀', p.fx+8, p.fy-6);
+          }
+          if(isLast && orbit.length>1){
+            ctx.font = '11px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#B8884A';
+            ctx.fillText('z'+orbit.length, p.fx+8, p.fy-6);
+          }
+        }
+      }
+
+      function updateReadouts(){
+        stepEl.textContent = step;
+        if(orbit.length>0){
+          const last = orbit[orbit.length-1];
+          zrEl.textContent = fmt(last.x);
+          ziEl.textContent = fmt(last.y);
+        }
+        if(escaped){
+          escEl.textContent = step;
+          flagEl.textContent = '· escaped at step ' + step;
+          flagEl.style.color = '#B8884A';
+        } else {
+          escEl.textContent = '—';
+          flagEl.textContent = step===0 ? '· ready' : '· iterating';
+          flagEl.style.color = step===0 ? '#B8884A' : 'rgba(36,49,55,.66)';
+        }
+      }
+
+      function doStep(){
+        if(escaped) return false;
+        const cur = orbit[orbit.length-1] || z0;
+        const nx = cur.x*cur.x - cur.y*cur.y + C.x;
+        const ny = 2*cur.x*cur.y + C.y;
+        orbit.push({x:nx, y:ny});
+        step++;
+        if(nx*nx + ny*ny > 4){ escaped = true; }
+        drawOrbit();
+        updateReadouts();
+        return !escaped;
+      }
+
+      function reset(){
+        orbit = [{x:z0.x, y:z0.y}];
+        step = 0;
+        escaped = false;
+        playing = false;
+        clearInterval(playTimer);
+        playTimer = null;
+        document.getElementById('s3-play-btn').textContent = 'Play';
+        drawOrbit();
+        updateReadouts();
+      }
+
+      function readZ0(){
+        const r = parseFloat(z0rInp.value);
+        const i = parseFloat(z0iInp.value);
+        if(!isNaN(r) && !isNaN(i)){ z0 = {x:r, y:i}; reset(); }
+      }
+      z0rInp.addEventListener('change', e=>{ e.stopPropagation(); readZ0(); });
+      z0iInp.addEventListener('change', e=>{ e.stopPropagation(); readZ0(); });
+      z0rInp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.stopPropagation(); readZ0(); }});
+      z0iInp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.stopPropagation(); readZ0(); }});
+
+      document.getElementById('s3-step-btn').addEventListener('click', e=>{
+        e.stopPropagation();
+        if(playing){ playing=false; clearInterval(playTimer); document.getElementById('s3-play-btn').textContent='Play'; }
+        doStep();
+      });
+      document.getElementById('s3-play-btn').addEventListener('click', e=>{
+        e.stopPropagation();
+        if(playing){
+          playing=false; clearInterval(playTimer); playTimer=null;
+          document.getElementById('s3-play-btn').textContent='Play';
+        } else {
+          if(escaped) reset();
+          playing=true;
+          document.getElementById('s3-play-btn').textContent='Pause';
+          playTimer = setInterval(()=>{
+            if(!section.classList.contains('active')){ playing=false; clearInterval(playTimer); document.getElementById('s3-play-btn').textContent='Play'; return; }
+            if(!doStep()){ playing=false; clearInterval(playTimer); playTimer=null; document.getElementById('s3-play-btn').textContent='Play'; }
+          }, 320);
+        }
+      });
+      document.getElementById('s3-reset-btn').addEventListener('click', e=>{
+        e.stopPropagation();
+        reset();
+      });
+
+      // Click on canvas to set z0
+      fore.addEventListener('click', e=>{
+        e.stopPropagation();
+        const r = fore.getBoundingClientRect();
+        const deck = document.getElementById('deck');
+        const deckScale = deck.getBoundingClientRect().width / 1280;
+        const fx = (e.clientX - r.left)/deckScale;
+        const fy = (e.clientY - r.top)/deckScale;
+        const p = complexFromPixel(fx, fy);
+        z0 = {x:p.x, y:p.y};
+        z0rInp.value = p.x.toFixed(3);
+        z0iInp.value = p.y.toFixed(3);
+        reset();
+      });
+
+      reset();
+    };
+    </script>
+
+    <!-- SLIDE 4: 数据（迭代预算）— Near the Edge, Answers Slow Down -->
+    <section class="slide" data-slide="4" id="s4">
+      <div style="position:absolute;left:64px;right:64px;top:44px;z-index:5">
+        <div class="eyebrow reveal d1">§ IV · Compute Budget</div>
+        <h2 class="h-title h-inner reveal d2" style="margin-top:8px">Near the Edge, Answers Slow Down.</h2>
+      </div>
+
+      <!-- Left: copy + slider -->
+      <div class="reveal d2" style="position:absolute;left:64px;top:150px;width:330px;z-index:5">
+        <p class="body-copy" style="font-size:18px;line-height:1.55">
+          Compute budget changes the boundary we can currently see.
+        </p>
+        <p class="body-copy" style="font-size:15px;line-height:1.5;color:var(--ink-soft);margin-top:14px">
+          Raise the iteration cap on the same patch; finer lacework appears where points barely refuse to escape.
+        </p>
+
+        <div class="rule-thin" style="margin:22px 0 16px"></div>
+
+        <div class="sm-caps" style="margin-bottom:8px">Iteration Budget</div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">
+          <span style="font-family:var(--font-mono);font-size:22px;color:var(--ink)" id="s4-iterval">256</span>
+          <span class="caption">64 – 1024</span>
+        </div>
+        <input type="range" id="s4-iter" min="64" max="1024" step="32" value="256">
+
+        <div class="rule-thin" style="margin:22px 0 16px"></div>
+
+        <div class="sm-caps" style="margin-bottom:10px">Test Point (in c-plane)</div>
+        <div id="s4-testinfo" style="font-family:var(--font-mono);font-size:13px;line-height:1.8;color:var(--ink)">
+          c = −0.7500 + 0.0000 i<br>
+          <span id="s4-verdict" style="color:var(--copper)">· bounded within 256</span><br>
+          <span id="s4-detail" style="color:var(--ink-soft)">escape step n = —</span>
+        </div>
+
+        <div class="rule-thin" style="margin:22px 0 14px"></div>
+        <div class="caption">Click on the main view to move the test point.</div>
+      </div>
+
+      <!-- Right: main parameter view + inset -->
+      <div class="reveal d3" style="position:absolute;left:470px;top:150px;width:740px;height:440px;z-index:4">
+        <div class="sm-caps" style="margin-bottom:6px">Parameter Plane · Local View near c = −0.75</div>
+        <div class="etch-frame" style="width:740px;height:440px;position:relative">
+          <canvas id="s4-main" style="width:740px;height:440px;display:block"></canvas>
+          <div class="crosshair" id="s4-cross"></div>
+          <div class="etch-tag">Center ≈ (−0.5, 0) · span 2.4</div>
+        </div>
+      </div>
+
+      <!-- Inset zoom box (positioned at right of main canvas bottom) -->
+      <div class="reveal d3" style="position:absolute;left:1010px;top:530px;width:200px;z-index:6">
+        <div class="sm-caps" style="margin-bottom:4px">Local Zoom · seahorse valley, 20×</div>
+        <div id="s4-inset" style="width:200px;height:100px;border:1px solid var(--ink);background:var(--paper);position:relative;box-shadow:0 0 0 3px var(--paper)">
+          <canvas id="s4-inset-cv" style="width:200px;height:100px;display:block"></canvas>
+        </div>
+      </div>
+
+      <p class="body-copy reveal d4" style="position:absolute;left:470px;right:270px;bottom:64px;font-size:16px;color:var(--ink-soft);z-index:5">
+        Bounded-within-budget is not proof of membership. It is a promise limited by how long we are willing to wait.
+      </p>
+    </section>
+    <script>
+    window.slideInits[4] = function(section){
+      if(section.__init) return; section.__init = true;
+      const main = document.getElementById('s4-main');
+      const inset = document.getElementById('s4-inset-cv');
+      const cross = document.getElementById('s4-cross');
+      const iterSlider = document.getElementById('s4-iter');
+      const iterVal = document.getElementById('s4-iterval');
+      const verdict = document.getElementById('s4-verdict');
+      const detail = document.getElementById('s4-detail');
+      const testinfo = document.getElementById('s4-testinfo');
+
+      // Main view: center (-0.5, 0), height 2.4 complex units (fits M nicely)
+      const M_CENTER = {x:-0.5, y:0};
+      const M_SCALE = 2.4/440;
+      // Inset: 20x zoom into seahorse valley near (-0.75, 0.1) — spiraling lacework
+      const I_CENTER = {x:-0.75, y:0.1};
+      const I_SCALE = M_SCALE / 20;
+
+      let iter = 256;
+      let testC = {x:-0.75, y:0};
+
+      function pxToComplex(fx, fy){
+        return {
+          x: M_CENTER.x + (fx - 370) * M_SCALE,
+          y: M_CENTER.y - (fy - 220) * M_SCALE
+        };
+      }
+      function complexToPx(cx, cy){
+        return {
+          fx: 370 + (cx - M_CENTER.x) / M_SCALE,
+          fy: 220 - (cy - M_CENTER.y) / M_SCALE
+        };
+      }
+      function fmt(x){ return (x<0?'−':'+') + Math.abs(x).toFixed(4); }
+
+      function mandelEscapeStep(cx, cy, maxIter){
+        let zr=0, zi=0;
+        for(let k=0;k<maxIter;k++){
+          const zr2=zr*zr, zi2=zi*zi;
+          if(zr2+zi2>4) return k;
+          zi = 2*zr*zi + cy;
+          zr = zr2 - zi2 + cx;
+        }
+        return -1;
+      }
+
+      function renderMain(){
+        Fractal.render({canvas:main, center:M_CENTER, scale:M_SCALE, iter, kind:0});
+      }
+      function renderInset(){
+        Fractal.render({canvas:inset, center:I_CENTER, scale:I_SCALE, iter:Math.min(iter*3, 3072), kind:0});
+      }
+      function placeCross(){
+        const {fx, fy} = complexToPx(testC.x, testC.y);
+        cross.style.left = fx + 'px';
+        cross.style.top = fy + 'px';
+        cross.style.transform = 'translate(-50%,-50%)';
+      }
+      function updateTest(){
+        const n = mandelEscapeStep(testC.x, testC.y, iter);
+        testinfo.innerHTML =
+          `c = ${fmt(testC.x)} ${fmt(testC.y)} i<br>` +
+          `<span id="s4-verdict" style="color:${n<0?'#B8884A':'#243137'}">· ${n<0?'bounded within '+iter:'escaped at step '+n}</span><br>` +
+          `<span id="s4-detail" style="color:var(--ink-soft)">escape step n = ${n<0?'—':n}</span>`;
+      }
+      function renderAll(){
+        renderMain();
+        renderInset();
+        placeCross();
+        updateTest();
+      }
+
+      iterSlider.addEventListener('input', e=>{
+        e.stopPropagation();
+        iter = parseInt(iterSlider.value,10);
+        iterVal.textContent = iter;
+        renderAll();
+      });
+      iterSlider.addEventListener('pointerdown', e=>e.stopPropagation());
+
+      // Click on main canvas moves test point
+      main.addEventListener('click', e=>{
+        e.stopPropagation();
+        const r = main.getBoundingClientRect();
+        const deck = document.getElementById('deck');
+        const deckScale = deck.getBoundingClientRect().width / 1280;
+        const fx = (e.clientX - r.left)/deckScale;
+        const fy = (e.clientY - r.top)/deckScale;
+        const p = pxToComplex(fx, fy);
+        testC = {x:p.x, y:p.y};
+        renderAll();
+      });
+
+      renderAll();
+    };
+    </script>
+
+    <!-- SLIDE 5: 数据（缩放极限）— Even Zoom Has a Horizon -->
+    <section class="slide" data-slide="5" id="s5">
+      <div style="position:absolute;left:64px;right:64px;top:44px;z-index:5">
+        <div class="eyebrow reveal d1">§ V · Numerical Horizon</div>
+        <h2 class="h-title h-inner reveal d2" style="margin-top:8px">Even Zoom Has a Horizon.</h2>
+      </div>
+
+      <!-- Left: controls -->
+      <div class="reveal d2" style="position:absolute;left:64px;top:150px;width:340px;z-index:5">
+        <p class="body-copy" style="font-size:17px;line-height:1.55">
+          Wheel or tap to zoom, drag to pan. At 64× the field of view is smaller than a double-precision pixel can resolve.
+        </p>
+
+        <div class="rule-thin" style="margin:20px 0 16px"></div>
+
+        <div class="sm-caps" style="margin-bottom:12px">Zoom</div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+          <button class="btn" id="s5-zoomout">−</button>
+          <div style="flex:1;text-align:center;font-family:var(--font-mono);font-size:20px" id="s5-zoomval">1×</div>
+          <button class="btn" id="s5-zoomin">+</button>
+        </div>
+        <div class="caption" style="margin-bottom:14px">Range 1× to 64×. Cursor-anchored.</div>
+
+        <div class="rule-thin" style="margin:12px 0 14px"></div>
+
+        <div class="sm-caps" style="margin-bottom:10px">Viewport</div>
+        <div style="font-family:var(--font-mono);font-size:13px;line-height:1.75;color:var(--ink)" id="s5-vp">
+          center = −0.55 + 0.0000 i<br>
+          field width = 3.0000<br>
+          <span id="s5-warn" style="color:var(--ink-soft)">· nominal</span>
+        </div>
+
+        <div class="rule-thin" style="margin:20px 0 14px"></div>
+
+        <button class="btn primary" id="s5-reset" style="width:100%">Reset View</button>
+
+        <div class="caption" style="margin-top:14px">
+          c = −0.745 + 0.186 i · Julia set · n ≤ 256
+        </div>
+      </div>
+
+      <!-- Right: zoomable canvas -->
+      <div class="reveal d3" style="position:absolute;left:470px;top:150px;width:740px;height:440px;z-index:4">
+        <div class="sm-caps" style="margin-bottom:6px">Detail Pane · Julia set, cursor-anchored zoom</div>
+        <div class="etch-frame" style="width:740px;height:440px;position:relative;cursor:grab" id="s5-frame">
+          <canvas id="s5-canvas" style="width:740px;height:440px;display:block"></canvas>
+          <div class="etch-tag br" id="s5-hint">scroll to zoom · drag to pan</div>
+        </div>
+      </div>
+
+      <p class="body-copy reveal d4" style="position:absolute;left:64px;right:64px;bottom:64px;font-size:17px;color:var(--ink-soft);z-index:5">
+        Past a certain depth, the same rule, run the same way, will no longer produce new answers — the machine has spoken.
+      </p>
+    </section>
+    <script>
+    window.slideInits[5] = function(section){
+      if(section.__init) return; section.__init = true;
+      const canvas = document.getElementById('s5-canvas');
+      const frame = document.getElementById('s5-frame');
+      const zoomval = document.getElementById('s5-zoomval');
+      const vp = document.getElementById('s5-vp');
+      const warn = document.getElementById('s5-warn');
+
+      const C = {x:-0.745, y:0.186};
+      const BASE_SCALE = 2.0/440; // 2 complex units tall at 1x
+      const INITIAL = {center:{x:0, y:0}, zoom:1};
+
+      let center = {x:0, y:0};
+      let zoom = 1;
+      let dragging = false;
+      let lastPt = null;
+      let refineTimer = null;
+
+      function curScale(){ return BASE_SCALE / zoom; }
+
+      function pxToComplex(fx, fy){
+        // fx, fy in css px within 740x440
+        return {
+          x: center.x + (fx - 370) * curScale(),
+          y: center.y - (fy - 220) * curScale()
+        };
+      }
+
+      function fmt(x){ return (x<0?'−':'+') + Math.abs(x).toFixed(6); }
+
+      function updateReadouts(){
+        zoomval.textContent = zoom.toFixed(zoom<10?1:0) + '×';
+        const fieldW = 740 * curScale();
+        vp.innerHTML =
+          `center = ${fmt(center.x)} ${fmt(center.y)} i<br>` +
+          `field width = ${fieldW.toFixed(6)}<br>` +
+          `<span id="s5-warn" style="color:${zoom>=64?'#B8884A':'var(--ink-soft)'}">· ${zoom>=64?'floating-point exploration limit':'nominal'}</span>`;
+      }
+
+      function render(it){
+        Fractal.render({canvas, center, scale:curScale(), iter:it||256, kind:1, c:C});
+      }
+      function scheduleRefine(){
+        clearTimeout(refineTimer);
+        refineTimer = setTimeout(()=>render(512), 260);
+      }
+
+      render(256);
+      updateReadouts();
+
+      // Wheel zoom (anchored under cursor)
+      frame.addEventListener('wheel', e=>{
+        e.stopPropagation();
+        e.preventDefault();
+        const r = frame.getBoundingClientRect();
+        const deck = document.getElementById('deck');
+        const deckScale = deck.getBoundingClientRect().width / 1280;
+        const fx = (e.clientX - r.left)/deckScale;
+        const fy = (e.clientY - r.top)/deckScale;
+        const anchor = pxToComplex(fx, fy);
+        const factor = Math.pow(1.008, -e.deltaY);
+        const newZoom = Math.max(1, Math.min(64, zoom * factor));
+        // Keep anchor under cursor: anchor = center + (fx-370)*scale
+        // We want: anchor = newCenter + (fx-370)*newScale
+        // => newCenter = anchor - (fx-370)*newScale
+        const newScale = BASE_SCALE / newZoom;
+        center = {
+          x: anchor.x - (fx - 370) * newScale,
+          y: anchor.y + (fy - 220) * newScale
+        };
+        zoom = newZoom;
+        render(96);
+        scheduleRefine();
+        updateReadouts();
+      }, {passive:false});
+
+      // Drag to pan
+      frame.addEventListener('pointerdown', e=>{
+        e.stopPropagation();
+        dragging = true;
+        lastPt = {x:e.clientX, y:e.clientY};
+        frame.setPointerCapture && frame.setPointerCapture(e.pointerId);
+        frame.style.cursor = 'grabbing';
+      });
+      frame.addEventListener('pointermove', e=>{
+        if(!dragging) return;
+        e.stopPropagation();
+        const deck = document.getElementById('deck');
+        const deckScale = deck.getBoundingClientRect().width / 1280;
+        const dx = (e.clientX - lastPt.x) / deckScale;
+        const dy = (e.clientY - lastPt.y) / deckScale;
+        lastPt = {x:e.clientX, y:e.clientY};
+        const s = curScale();
+        center.x -= dx * s;
+        center.y += dy * s;
+        render(96);
+        scheduleRefine();
+        updateReadouts();
+      });
+      frame.addEventListener('pointerup', e=>{
+        if(!dragging) return;
+        e.stopPropagation();
+        dragging = false;
+        frame.style.cursor = 'grab';
+        render(512);
+      });
+      frame.addEventListener('pointercancel', ()=>{ dragging=false; frame.style.cursor='grab'; });
+
+      // +/- buttons
+      function zoomBy(factor){
+        const newZoom = Math.max(1, Math.min(64, zoom * factor));
+        zoom = newZoom;
+        render(96);
+        scheduleRefine();
+        updateReadouts();
+      }
+      document.getElementById('s5-zoomin').addEventListener('click', e=>{ e.stopPropagation(); zoomBy(1.5); });
+      document.getElementById('s5-zoomout').addEventListener('click', e=>{ e.stopPropagation(); zoomBy(1/1.5); });
+
+      // Reset
+      document.getElementById('s5-reset').addEventListener('click', e=>{
+        e.stopPropagation();
+        center = {x:INITIAL.center.x, y:INITIAL.center.y};
+        zoom = 1;
+        render(256);
+        updateReadouts();
+      });
+
+      // Pause when slide inactive: nothing persistent for 2D, but cancel pending refine
+      window.addEventListener('slidechange', ()=>{
+        if(!section.classList.contains('active')){
+          clearTimeout(refineTimer);
+        }
+      });
+    };
+    </script>
+
+    <!-- SLIDE 6: 总结 — Aligning Both Worlds Again -->
+    <section class="slide" data-slide="6" id="s6">
+      <div style="position:absolute;left:64px;top:104px;width:400px;z-index:5">
+        <div class="eyebrow reveal d1">§ VI · Coda</div>
+        <h2 class="h-title h-hero reveal d2" style="margin-top:12px;font-size:44px;line-height:1.06">
+          Aligning<br>Both Worlds<br>Again.
+        </h2>
+        <div class="reveal d3" style="margin:22px 0 18px;width:88px;height:1px;background:var(--copper)"></div>
+
+        <p class="body-copy reveal d3" style="font-size:18px;line-height:1.55;max-width:380px">
+          <em>Parameter, initial condition, iteration cap</em> — three questions, three distinct choices.
+        </p>
+
+        <div class="reveal d4" style="margin-top:34px">
+          <div class="sm-caps" style="margin-bottom:12px">Bookmarks</div>
+          <div id="s6-bm-list" style="display:flex;flex-direction:column;gap:8px;max-width:360px">
+            <div class="caption" id="s6-empty" style="color:var(--ink-soft)">No bookmarks yet. Save the current state from the pair view.</div>
+          </div>
+          <div class="btn-row" style="margin-top:14px">
+            <button class="btn primary" id="s6-bookmark">Bookmark Current View</button>
+          </div>
+          <div class="caption" style="margin-top:10px">Saves up to 3 · restores c, center, zoom &amp; iteration cap.</div>
+        </div>
+      </div>
+
+      <!-- Right: paired small views -->
+      <div class="reveal d3" style="position:absolute;left:540px;top:104px;right:64px;z-index:4">
+        <div class="sm-caps" style="margin-bottom:8px">Paired View · user's current state</div>
+        <div style="display:flex;gap:20px">
+          <div style="flex:1">
+            <div class="sm-caps" style="margin-bottom:4px;color:var(--ink-soft)">Mandelbrot</div>
+            <div class="etch-frame" style="width:100%;height:200px;position:relative">
+              <canvas id="s6-mandel" style="width:100%;height:200px;display:block"></canvas>
+              <div class="crosshair" id="s6-cross"></div>
+            </div>
+          </div>
+          <div style="flex:1">
+            <div class="sm-caps" style="margin-bottom:4px;color:var(--ink-soft)">Julia</div>
+            <div class="etch-frame" style="width:100%;height:200px;position:relative">
+              <canvas id="s6-julia" style="width:100%;height:200px;display:block"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="rule-thin" style="margin:16px 0 12px"></div>
+
+        <div class="readout" id="s6-readout" style="font-size:13px">
+          <div><span class="k">c</span><span id="s6-c">−0.7450 + 0.1860 i</span></div>
+          <div><span class="k">center</span><span id="s6-center">0 + 0 i</span></div>
+          <div><span class="k">zoom</span><span id="s6-zoom">1×</span></div>
+          <div><span class="k">iter</span><span id="s6-iter">256</span></div>
+        </div>
+
+        <!-- Preset selector for demo state -->
+        <div class="rule-thin" style="margin:16px 0 12px"></div>
+        <div class="sm-caps" style="margin-bottom:10px">Try a State</div>
+        <div class="btn-row" id="s6-presets">
+          <button class="btn" data-p="0,0,0,0,1,256">c = 0 · unit circle</button>
+          <button class="btn" data-p="-1,0,0,0,1,256">c = −1 · basilica</button>
+          <button class="btn primary" data-p="-0.745,0.186,0,0,1,256">Douady</button>
+          <button class="btn" data-p="-0.4,0.6,-0.3,0.5,1,256">Spiral c</button>
+        </div>
+      </div>
+
+      <!-- Bottom closing rule -->
+      <div class="reveal d4" style="position:absolute;left:64px;right:64px;bottom:60px;z-index:5">
+        <div class="rule-thin"></div>
+        <div style="display:flex;justify-content:space-between;margin-top:12px">
+          <span class="sm-caps">One rule · z² + c · two questions · many worlds</span>
+          <span class="sm-caps" style="color:var(--copper)">— Fin —</span>
+        </div>
+      </div>
+    </section>
+    <script>
+    window.slideInits[6] = function(section){
+      if(section.__init) return; section.__init = true;
+      const mandel = document.getElementById('s6-mandel');
+      const julia = document.getElementById('s6-julia');
+      const cross = document.getElementById('s6-cross');
+      const bmList = document.getElementById('s6-bm-list');
+      const empty = document.getElementById('s6-empty');
+      const cxEl = document.getElementById('s6-c');
+      const cenEl = document.getElementById('s6-center');
+      const zoomEl = document.getElementById('s6-zoom');
+      const iterEl = document.getElementById('s6-iter');
+
+      // Shared "user state"
+      const state = {
+        c:{x:-0.745, y:0.186},
+        center:{x:0, y:0},
+        zoom:1,
+        iter:256
+      };
+      const bookmarks = [];
+
+      // Mandelbrot frame fixed view
+      const M_CENTER = {x:-0.55, y:0};
+      const M_SCALE = 2.6/200;
+
+      function fmtC(cx,cy){ return (cx<0?'−':'+')+Math.abs(cx).toFixed(4)+' '+(cy<0?'−':'+')+Math.abs(cy).toFixed(4)+' i'; }
+
+      function renderAll(){
+        // Mandelbrot (small)
+        Fractal.render({canvas:mandel, center:M_CENTER, scale:M_SCALE, iter:256, kind:0});
+        // Julia with state
+        const jScale = (2.0/200) / state.zoom;
+        Fractal.render({canvas:julia, center:state.center, scale:jScale, iter:state.iter, kind:1, c:state.c});
+        // Crosshair on Mandelbrot at state.c
+        const fx = (mandel.offsetWidth||438)/2 + (state.c.x - M_CENTER.x) / M_SCALE;
+        const fy = (mandel.offsetHeight||200)/2 - (state.c.y - M_CENTER.y) / M_SCALE;
+        cross.style.left = fx + 'px';
+        cross.style.top = fy + 'px';
+        cross.style.transform = 'translate(-50%,-50%)';
+        // Readouts
+        cxEl.textContent = fmtC(state.c.x, state.c.y);
+        cenEl.textContent = fmtC(state.center.x, state.center.y);
+        zoomEl.textContent = state.zoom.toFixed(state.zoom<10?1:0) + '×';
+        iterEl.textContent = state.iter;
+      }
+
+      function paintBookmarks(){
+        [...bmList.querySelectorAll('.bm')].forEach(el=>el.remove());
+        if(bookmarks.length===0){
+          empty.style.display = '';
+          return;
+        }
+        empty.style.display = 'none';
+        bookmarks.forEach((bm, i)=>{
+          const el = document.createElement('button');
+          el.className = 'bm';
+          el.innerHTML = `<span class="n">#${i+1}</span> c = ${fmtC(bm.state.c.x, bm.state.c.y)} · ${bm.state.zoom.toFixed(bm.state.zoom<10?1:0)}× · n ${bm.state.iter}`;
+          el.addEventListener('click', e=>{
+            e.stopPropagation();
+            const s = bm.state;
+            state.c = {x:s.c.x, y:s.c.y};
+            state.center = {x:s.center.x, y:s.center.y};
+            state.zoom = s.zoom;
+            state.iter = s.iter;
+            renderAll();
+          });
+          bmList.appendChild(el);
+        });
+      }
+
+      document.getElementById('s6-bookmark').addEventListener('click', e=>{
+        e.stopPropagation();
+        if(bookmarks.length>=3){
+          bookmarks.shift();
+        }
+        bookmarks.push({state: JSON.parse(JSON.stringify(state))});
+        paintBookmarks();
+      });
+
+      document.querySelectorAll('#s6-presets [data-p]').forEach(b=>{
+        b.addEventListener('click', e=>{
+          e.stopPropagation();
+          const [cx,cy,ccx,ccy,z,it] = b.dataset.p.split(',').map(parseFloat);
+          state.c = {x:cx, y:cy};
+          state.center = {x:ccx, y:ccy};
+          state.zoom = z;
+          state.iter = it;
+          renderAll();
+          document.querySelectorAll('#s6-presets [data-p]').forEach(x=>x.classList.remove('primary'));
+          b.classList.add('primary');
+        });
+      });
+
+      renderAll();
+      paintBookmarks();
+    };
+    </script>
+
+    <!-- HUD -->
+    <div class="hud">
+      <div class="pagenum" id="pagenum">01 / 06</div>
+      <div class="dots" id="dots"></div>
+      <div class="pagenum">Boundaries of the Complex Plane</div>
+      <div class="progress" id="progress"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ Global fractal helpers (Canvas-2D, portable) ============ */
+const Fractal = (function(){
+  // Palette stops for escape-count shading
+  // Paper -> subtle slate -> copper-soft -> copper near boundary -> ink for interior
+  function palette(n, maxIter){
+    // n: escape iteration (0..maxIter). Returns [r,g,b] 0..255.
+    if(n < 0) return [30,40,46]; // ink interior
+    if(n <= 4) return [244,241,233]; // paper white
+    // t in [0,1], 0 = paper (low n), 1 = copper (high n, near boundary)
+    const t = 1 - Math.exp(-n / (maxIter*0.55));
+    // Piecewise blend
+    let r,g,b;
+    if(t < 0.35){
+      const k = t/0.35;
+      r = 244 + (139-244)*k;
+      g = 241 + (160-241)*k;
+      b = 233 + (173-233)*k;
+    } else if(t < 0.7){
+      const k = (t-0.35)/0.35;
+      r = 139 + (201-139)*k;
+      g = 160 + (167-160)*k;
+      b = 173 + (111-173)*k;
+    } else {
+      const k = (t-0.7)/0.3;
+      r = 201 + (184-201)*k;
+      g = 167 + (136-167)*k;
+      b = 111 + (74-111)*k;
+    }
+    // Copper-gold filigree hugging the very boundary
+    const edge = Math.max(0, (t-0.86)/0.14);
+    r = r + (184-r)*edge*0.55;
+    g = g + (136-g)*edge*0.55;
+    b = b + (74-b)*edge*0.55;
+    return [r|0, g|0, b|0];
+  }
+  const INK = [30,40,46];
+
+  // Render Mandelbrot (kind=0) or Julia (kind=1) into canvas 2D context.
+  // opts: {canvas, center:{x,y}, scale (complex units per height-pixel), iter, kind, c}
+  // Uses ImageData for pixel-level control. Returns {w,h} backing size.
+  function render(opts){
+    const canvas = opts.canvas;
+    const dpr = Math.min(window.devicePixelRatio||1, 1.5);
+    const cssW = canvas.offsetWidth || parseInt(canvas.style.width)||canvas.width||512;
+    const cssH = canvas.offsetHeight || parseInt(canvas.style.height)||canvas.height||512;
+    const w = Math.max(2, Math.round(cssW*dpr));
+    const h = Math.max(2, Math.round(cssH*dpr));
+    if(canvas.width!==w) canvas.width=w;
+    if(canvas.height!==h) canvas.height=h;
+    const ctx = canvas.getContext('2d');
+    const img = ctx.createImageData(w,h);
+    const data = img.data;
+    const cx = opts.center.x, cy = opts.center.y;
+    const scale = opts.scale; // complex units per pixel (based on height)
+    const iter = opts.iter|0;
+    const kind = opts.kind|0;
+    const cRe = kind===1 ? opts.c.x : 0;
+    const cIm = kind===1 ? opts.c.y : 0;
+    // Precompute row offset: pixel (i,j) -> complex (cx + (i - w/2)*scale, cy - (j - h/2)*scale)
+    // (j increases downward, so imaginary axis flipped)
+    const halfW = w*0.5, halfH = h*0.5;
+    for(let j=0;j<h;j++){
+      const py = cy - (j - halfH)*scale;
+      const rowBase = j*w;
+      for(let i=0;i<w;i++){
+        const px = cx + (i - halfW)*scale;
+        let zr, zi, cr, ci;
+        if(kind===0){ // Mandelbrot: pixel -> c, z0=0
+          zr = 0; zi = 0; cr = px; ci = py;
+        } else {      // Julia: pixel -> z0, c fixed
+          zr = px; zi = py; cr = cRe; ci = cIm;
+        }
+        let n = -1;
+        for(let k=0;k<iter;k++){
+          const zr2 = zr*zr, zi2 = zi*zi;
+          if(zr2 + zi2 > 4.0){ n = k; break; }
+          zi = 2*zr*zi + ci;
+          zr = zr2 - zi2 + cr;
+        }
+        let r,g,b;
+        if(n<0){ r=INK[0]; g=INK[1]; b=INK[2]; }
+        else { const p = palette(n, iter); r=p[0]; g=p[1]; b=p[2]; }
+        const idx = (rowBase + i)*4;
+        data[idx]=r; data[idx+1]=g; data[idx+2]=b; data[idx+3]=255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return {w,h};
+  }
+
+  // Async tiled renderer for large canvases; returns a "job" with cancel().
+  function renderTiled(opts){
+    const job = {cancelled:false, gen: (opts.gen||0)};
+    // For simplicity we do a single synchronous pass (fast enough at dpr<=1.5
+    // for our canvas sizes). But wrap in microtask so caller gets async feel.
+    Promise.resolve().then(()=>{
+      if(job.cancelled) return;
+      render(opts);
+      if(opts.onDone) opts.onDone(job);
+    });
+    return job;
+  }
+
+  return { render, renderTiled, palette };
+})();
+
+/* ============ Navigation ============ */
+(function(){
+  const slides = document.querySelectorAll('.slide');
+  const total = slides.length;
+  const pagenum = document.getElementById('pagenum');
+  const progress = document.getElementById('progress');
+  const dotsWrap = document.getElementById('dots');
+  let cur = 1;
+  slides.forEach((_,i)=>{
+    const b = document.createElement('button');
+    b.addEventListener('click', e=>{ e.stopPropagation(); go(i+1); });
+    dotsWrap.appendChild(b);
+  });
+  function paintHUD(){
+    pagenum.textContent = String(cur).padStart(2,'0') + ' / ' + String(total).padStart(2,'0');
+    progress.style.width = (cur/total*100).toFixed(2) + '%';
+    [...dotsWrap.children].forEach((b,i)=>b.classList.toggle('on', i+1===cur));
+  }
+  function go(n){
+    n = Math.max(1, Math.min(total, n));
+    if(n===cur) return;
+    slides.forEach(s=>s.classList.remove('active'));
+    const tgt = document.querySelector('.slide[data-slide="'+n+'"]');
+    tgt.classList.add('active');
+    cur = n;
+    paintHUD();
+    if(window.slideInits && typeof window.slideInits[n]==='function'){
+      try{ window.slideInits[n](tgt); }catch(e){ console.warn('slideInit', n, e); }
+    }
+    window.dispatchEvent(new CustomEvent('slidechange',{detail:{n}}));
+  }
+  window.__deckGo = go;
+  window.__deckCur = ()=>cur;
+  window.addEventListener('keydown', e=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+    if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){ e.preventDefault(); go(cur+1); }
+    else if(e.key==='ArrowLeft'||e.key==='PageUp'){ e.preventDefault(); go(cur-1); }
+    else if(/^[1-9]$/.test(e.key)){ go(parseInt(e.key,10)); }
+  });
+  window.addEventListener('load', ()=>{
+    window.focus();
+    // URL ?slide=N
+    const q = new URLSearchParams(location.search).get('slide');
+    const startN = q ? parseInt(q,10) : 1;
+    paintHUD();
+    if(startN>=1 && startN<=total && startN!==1){
+      // set without transition jump
+      slides.forEach(s=>s.classList.remove('active'));
+      document.querySelector('.slide[data-slide="'+startN+'"]').classList.add('active');
+      cur = startN;
+      paintHUD();
+    }
+    // Call init for whichever is active
+    if(window.slideInits && typeof window.slideInits[cur]==='function'){
+      try{ window.slideInits[cur](document.querySelector('.slide[data-slide="'+cur+'"]')); }catch(e){}
+    }
+  });
+})();
+
+/* ============ Deck fit ============ */
+(function(){
+  const deck = document.getElementById('deck');
+  function fit(){
+    const s = Math.min(window.innerWidth/1280, window.innerHeight/720);
+    deck.style.transform = 'scale('+s+')';
+  }
+  fit();
+  window.addEventListener('resize', fit);
+})();
+</script>
+</body>
+</html>

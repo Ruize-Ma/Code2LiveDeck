@@ -1,0 +1,1527 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=1280,initial-scale=1"/>
+<title>没有指挥者的队形：群体如何涌现</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;700;900&family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>window.slideInits = window.slideInits || {};</script>
+<style>
+:root{
+  --bg:#ECEDE6;
+  --ink:#283B38;
+  --accent:#B65445;
+  --accent-2:#83988E;
+  --ink-soft:rgba(40,59,56,.62);
+  --rule:rgba(40,59,56,.14);
+  --font-display:"Noto Serif SC", "Songti SC", serif;
+  --font-body:"Noto Sans SC", "PingFang SC", sans-serif;
+  --font-mono:"JetBrains Mono", ui-monospace, monospace;
+
+  --safe-x:64px;      /* 5% of 1280 */
+  --safe-y:58px;      /* 8% of 720 */
+  --gap-s:12px;
+  --gap-m:24px;
+  --gap-l:48px;
+  --fs-min:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--ink);font-family:var(--font-body);overflow:hidden}
+body{font-feature-settings:"palt";}
+
+#bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none;background:var(--bg);}
+#bg-layer::before{
+  content:"";position:absolute;inset:0;
+  background:
+    radial-gradient(1200px 800px at 12% 8%, rgba(255,255,255,.55), transparent 55%),
+    radial-gradient(900px 700px at 90% 100%, rgba(131,152,142,.10), transparent 60%);
+}
+#bg-layer::after{
+  content:"";position:absolute;inset:0;
+  background-image:
+    radial-gradient(rgba(40,59,56,.05) 0.6px, transparent 0.9px);
+  background-size:3px 3px;
+  mix-blend-mode:multiply;
+  opacity:.35;
+  -webkit-mask-image:radial-gradient(120% 120% at 50% 50%, #000 40%, transparent 100%);
+          mask-image:radial-gradient(120% 120% at 50% 50%, #000 40%, transparent 100%);
+}
+
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+.deck{position:relative;width:1280px;height:720px;overflow:hidden;background:var(--bg);
+  box-shadow:0 30px 80px rgba(40,59,56,.18), 0 2px 0 rgba(40,59,56,.05);
+  transform-origin:center center;}
+
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;
+  transform:translateX(40px);filter:blur(8px);
+  transition:opacity .7s ease, filter .7s ease, transform .7s cubic-bezier(.2,.7,.2,1),
+             visibility 0s linear .7s;}
+.slide.active{opacity:1;visibility:visible;pointer-events:auto;
+  transform:none;filter:none;
+  transition:opacity .7s ease, filter .7s ease, transform .7s cubic-bezier(.2,.7,.2,1),
+             visibility 0s linear 0s;}
+.slide.prev{transform:translateX(-40px)}
+
+/* 阅读区（左）通用 */
+.readCol{position:absolute;top:var(--safe-y);left:var(--safe-x);
+  width:calc(29% * 1280px / 100 - var(--safe-x)); /* ≈ 29% - safe */
+  height:calc(92% * 720px / 100 - var(--safe-y));}
+.readCol{width:310px;z-index:4;}  /* 5%..29% of 1280 = 307px, minus safe-x offset */
+
+.scrim-left{position:absolute;top:0;left:29%;width:8%;height:100%;pointer-events:none;
+  background:linear-gradient(90deg, rgba(236,237,230,.94) 0%, rgba(236,237,230,.94) 30%, rgba(236,237,230,0) 100%);
+  z-index:3;}
+.scrim-bottom{position:absolute;bottom:0;left:0;width:100%;height:22%;pointer-events:none;
+  background:linear-gradient(0deg, rgba(236,237,230,.94) 0%, rgba(236,237,230,.94) 40%, rgba(236,237,230,0) 100%);
+  z-index:3;}
+
+/* 舞台 canvas 通用 */
+.stage-canvas{position:absolute;top:0;left:0;width:1280px;height:720px;z-index:2;pointer-events:none;}
+.stage-canvas.interactive{pointer-events:auto;cursor:crosshair;}
+
+/* 排印 */
+.eyebrow{font-family:var(--font-mono);font-size:12px;letter-spacing:.18em;
+  color:var(--accent-2);text-transform:uppercase;}
+h1.title{font-family:var(--font-display);font-weight:900;font-size:52px;line-height:1.15;
+  color:var(--ink);letter-spacing:.01em;text-wrap:balance;}
+h2.title{font-family:var(--font-display);font-weight:700;font-size:34px;line-height:1.25;
+  color:var(--ink);text-wrap:balance;}
+p.lead{font-size:20px;line-height:1.6;color:var(--ink);text-wrap:pretty;}
+p.body{font-size:20px;line-height:1.65;color:var(--ink);}
+.caption{font-family:var(--font-mono);font-size:14px;letter-spacing:.06em;color:var(--ink-soft);}
+.rule{height:1px;background:var(--rule);width:100%;}
+
+/* HUD 页码 + 进度条 */
+.hud{position:absolute;left:var(--safe-x);right:var(--safe-x);bottom:20px;height:24px;
+  display:flex;align-items:center;justify-content:space-between;z-index:50;pointer-events:none;}
+.hud .pgnum{font-family:var(--font-mono);font-size:12px;letter-spacing:.15em;color:var(--ink-soft);}
+.hud .pgbtns{display:flex;gap:6px;pointer-events:auto;}
+.hud .pgbtns button{width:22px;height:22px;border:1px solid var(--rule);background:transparent;
+  color:var(--ink-soft);font-family:var(--font-mono);font-size:11px;cursor:pointer;
+  border-radius:2px;padding:0;line-height:20px;}
+.hud .pgbtns button.active{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+.hud .pgbtns button:hover{border-color:var(--ink);}
+.hud .brand{font-family:var(--font-mono);font-size:11px;letter-spacing:.22em;color:var(--ink-soft);}
+
+.progress{position:absolute;left:0;right:0;bottom:0;height:2px;background:transparent;z-index:50;pointer-events:none;}
+.progress > i{display:block;height:100%;background:var(--accent);width:0%;transition:width .6s cubic-bezier(.2,.7,.2,1);}
+
+/* 控件 */
+.btn{font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;
+  border:1px solid var(--ink);background:transparent;color:var(--ink);
+  padding:8px 14px;cursor:pointer;border-radius:2px;transition:background .2s, color .2s;}
+.btn:hover{background:var(--ink);color:var(--bg);}
+.btn.primary{background:var(--ink);color:var(--bg);}
+.btn.primary:hover{background:var(--accent);border-color:var(--accent);}
+.btn.small{padding:5px 10px;font-size:11px;}
+
+.slider-row{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;}
+.slider-row .lbl{display:flex;justify-content:space-between;align-items:baseline;
+  font-size:13px;color:var(--ink);}
+.slider-row .lbl .name{font-family:var(--font-body);font-weight:500;}
+.slider-row .lbl .val{font-family:var(--font-mono);font-size:12px;color:var(--accent);}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:2px;
+  background:var(--rule);outline:none;border-radius:0;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;
+  width:12px;height:12px;background:var(--accent);border-radius:50%;cursor:pointer;
+  border:2px solid var(--bg);box-shadow:0 0 0 1px var(--accent);}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;background:var(--accent);
+  border-radius:50%;cursor:pointer;border:2px solid var(--bg);box-shadow:0 0 0 1px var(--accent);}
+
+.kpi{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;color:var(--ink-soft);text-transform:uppercase;}
+.kpi-val{font-family:var(--font-mono);font-size:26px;color:var(--ink);font-variant-numeric:tabular-nums;}
+
+/* 各页专属样式 */
+#s1 .hero-title{font-family:var(--font-display);font-weight:900;font-size:48px;line-height:1.15;color:var(--ink);letter-spacing:.005em;text-wrap:balance;width:320px;}
+#s1 .hero-sub{margin-top:22px;font-size:20px;line-height:1.55;color:var(--ink);}
+#s1 .meta{position:absolute;left:var(--safe-x);bottom:64px;font-family:var(--font-mono);
+  font-size:11px;letter-spacing:.2em;color:var(--ink-soft);}
+
+/* utility */
+.row{display:flex;gap:12px;align-items:center;}
+.col{display:flex;flex-direction:column;}
+.mt-s{margin-top:12px}.mt-m{margin-top:24px}.mt-l{margin-top:48px}
+
+/* 键盘提示 */
+.kbd{font-family:var(--font-mono);font-size:11px;color:var(--ink-soft);letter-spacing:.15em;}
+</style>
+</head>
+<body>
+<div id="bg-layer"></div>
+<div class="stage">
+  <div class="deck" id="deck">
+
+    <!-- SLIDE 01: 封面 —— 一个群体，没有领队 -->
+    <section class="slide active" data-slide="1" id="s1">
+      <div class="scrim-left"></div>
+      <canvas class="stage-canvas" id="s1-cv" width="1280" height="720"></canvas>
+      <div class="readCol">
+        <div class="eyebrow" style="margin-bottom:22px;">Chapter 01 · 群体智能</div>
+        <h1 class="hero-title">没有指挥者的队形</h1>
+        <p class="hero-sub">每个个体只读取附近的信息。</p>
+        <div style="margin-top:36px;display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn small no-flip" id="s1-pause">暂停</button>
+          <button class="btn small no-flip" id="s1-slow">慢放 0.25×</button>
+        </div>
+        <div class="caption" style="margin-top:22px;">
+          N = 256 · 局部规则 · 无领队
+        </div>
+      </div>
+      <div class="meta">Seed 1337 · boids 分离 / 对齐 / 聚合</div>
+    </section>
+    <script>
+    window.slideInits[1] = function(){
+      if(window.__s1_init) { window.__s1_resume && window.__s1_resume(); return; }
+      window.__s1_init = true;
+      const cv = document.getElementById('s1-cv');
+      const ctx = cv.getContext('2d');
+      const DPR = Math.min(1.5, window.devicePixelRatio || 1);
+      cv.width = 1280*DPR; cv.height = 720*DPR;
+      cv.style.width = '1280px'; cv.style.height = '720px';
+      ctx.scale(DPR,DPR);
+
+      const world = new window.BoidsWorld({
+        N:256, seed:1337,
+        area:{x1:475, y1:130, x2:1216, y2:610},
+        wSeparation:1.0, wAlignment:1.0, wCohesion:1.0
+      });
+
+      let running = true;
+      let timeScale = 1.0;
+      let acc = 0;
+      let last = performance.now();
+      let raf = 0;
+
+      const btnPause = document.getElementById('s1-pause');
+      const btnSlow = document.getElementById('s1-slow');
+      btnPause.addEventListener('click', (e)=>{ e.stopPropagation();
+        running = !running;
+        btnPause.textContent = running ? '暂停' : '继续';
+      });
+      btnSlow.addEventListener('click', (e)=>{ e.stopPropagation();
+        timeScale = (timeScale === 1.0) ? 0.25 : 1.0;
+        btnSlow.textContent = (timeScale === 1.0) ? '慢放 0.25×' : '正常速度';
+      });
+
+      function loop(now){
+        const dt = Math.min(0.05, (now - last)/1000);
+        last = now;
+        if(running){
+          acc += dt * timeScale;
+          const step = 1/120;
+          let n = 0;
+          while(acc >= step && n < 30){ world.step(); acc -= step; n++; }
+        }
+        ctx.clearRect(0,0,1280,720);
+        window.drawWorld(ctx, world, {trails:true});
+        raf = requestAnimationFrame(loop);
+      }
+      raf = requestAnimationFrame(loop);
+
+      window.__s1_resume = ()=>{ last = performance.now(); };
+      window.addEventListener('slidechange', (e)=>{
+        // 离页暂停仿真（rAF 继续但不再步进）
+        if(e.detail.slide !== 1){
+          running = false;
+          btnPause.textContent = '继续';
+          // 切回时恢复
+        } else {
+          running = true;
+          btnPause.textContent = '暂停';
+          last = performance.now();
+        }
+      });
+    };
+    </script>
+
+    <!-- SLIDE 02: 只跟着一只看 -->
+    <section class="slide" data-slide="2" id="s2">
+      <div class="scrim-left"></div>
+      <canvas class="stage-canvas interactive" id="s2-cv" width="1280" height="720"></canvas>
+      <div class="readCol">
+        <div class="eyebrow" style="margin-bottom:22px;">Chapter 02 · 局部视野</div>
+        <h2 class="title" style="font-size:34px;">只跟着<br/>一只看</h2>
+        <p class="body" style="margin-top:20px;">局部视野，<br/>已经足够产生协同。</p>
+
+        <div style="margin-top:36px;display:flex;flex-direction:column;gap:14px;">
+          <div>
+            <div class="kpi">邻居数量</div>
+            <div class="kpi-val" id="s2-nnbr">—</div>
+          </div>
+          <div>
+            <div class="kpi">个体速度（px/s）</div>
+            <div class="kpi-val" id="s2-spd">—</div>
+          </div>
+          <div>
+            <div class="kpi">感知半径</div>
+            <div class="kpi-val" style="font-size:20px;">64 <span style="font-size:12px;color:var(--ink-soft);">px</span></div>
+          </div>
+        </div>
+
+        <div class="caption" style="margin-top:26px;">点击任意个体，观察它实际看到的邻居。</div>
+      </div>
+      <div style="position:absolute;left:64px;bottom:64px;font-family:var(--font-mono);font-size:11px;letter-spacing:.2em;color:var(--ink-soft);">
+        N = 256 · 邻域半径 64 · 分离 22
+      </div>
+    </section>
+    <script>
+    window.slideInits[2] = function(){
+      if(window.__s2_init) { window.__s2_resume && window.__s2_resume(); return; }
+      window.__s2_init = true;
+      const cv = document.getElementById('s2-cv');
+      const ctx = cv.getContext('2d');
+      const DPR = Math.min(1.5, window.devicePixelRatio || 1);
+      cv.width = 1280*DPR; cv.height = 720*DPR;
+      cv.style.width = '1280px'; cv.style.height = '720px';
+      ctx.scale(DPR,DPR);
+
+      const world = new window.BoidsWorld({
+        N:256, seed:2024,
+        area:{x1:475, y1:130, x2:1216, y2:610}
+      });
+
+      let highlight = 42; // 初始预选中一个个体，展示效果
+      let running = true;
+      let acc = 0, last = performance.now();
+
+      const elN = document.getElementById('s2-nnbr');
+      const elS = document.getElementById('s2-spd');
+
+      cv.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        const rect = cv.getBoundingClientRect();
+        const scaleX = 1280 / rect.width;
+        const scaleY = 720 / rect.height;
+        const mx = (e.clientX - rect.left) * scaleX;
+        const my = (e.clientY - rect.top) * scaleY;
+        // 舞台外点击取消
+        const {x1,y1,x2,y2} = world.area;
+        if(mx < x1-20 || mx > x2+20 || my < y1-20 || my > y2+20){
+          highlight = -1; return;
+        }
+        // 最近邻搜索
+        let best = -1, bestD = 20;
+        for(let i=0;i<world.N;i++){
+          const dx = world.pos[i*2]-mx, dy = world.pos[i*2+1]-my;
+          const d = Math.hypot(dx,dy);
+          if(d < bestD){ bestD = d; best = i; }
+        }
+        highlight = best;
+      });
+
+      function loop(now){
+        const dt = Math.min(0.05, (now - last)/1000);
+        last = now;
+        if(running){
+          acc += dt;
+          const step = 1/120;
+          let n = 0;
+          while(acc >= step && n < 30){ world.step(); acc -= step; n++; }
+        }
+        ctx.clearRect(0,0,1280,720);
+        window.drawWorld(ctx, world, {
+          trails:true,
+          highlight:highlight,
+          dimOthers: highlight >= 0,
+          highlightColor:'#B65445'
+        });
+        // 更新读数
+        if(highlight >= 0){
+          world._hash = world._buildHash();
+          const nb = world.neighborsOf(highlight, world.radius);
+          elN.textContent = String(nb.length);
+          const spd = Math.hypot(world.vel[highlight*2], world.vel[highlight*2+1]) * 120;
+          elS.textContent = spd.toFixed(0);
+        } else {
+          elN.textContent = '—';
+          elS.textContent = '—';
+        }
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+
+      window.__s2_resume = ()=>{ last = performance.now(); };
+      window.addEventListener('slidechange', (e)=>{
+        if(e.detail.slide !== 2){ running = false; }
+        else { running = true; last = performance.now(); }
+      });
+    };
+    </script>
+
+    <!-- SLIDE 03: 三条规则三个方向 -->
+    <section class="slide" data-slide="3" id="s3">
+      <div class="scrim-left"></div>
+      <canvas class="stage-canvas" id="s3-cv" width="1280" height="720"></canvas>
+      <div class="readCol">
+        <div class="eyebrow" style="margin-bottom:22px;">Chapter 03 · 三条规则</div>
+        <h2 class="title" style="font-size:34px;">三条规则<br/>三个方向</h2>
+        <p class="body" style="margin-top:18px;font-size:18px;">躲开碰撞、匹配方向、靠近邻居。</p>
+
+        <div style="margin-top:32px;">
+          <div class="slider-row">
+            <div class="lbl"><span class="name" style="color:#B65445;">分离 Separation</span><span class="val" id="s3-wsep-v">1.00</span></div>
+            <input type="range" class="no-flip" id="s3-wsep" min="0" max="2" step="0.05" value="1"/>
+          </div>
+          <div class="slider-row">
+            <div class="lbl"><span class="name" style="color:#283B38;">对齐 Alignment</span><span class="val" id="s3-wali-v">1.00</span></div>
+            <input type="range" class="no-flip" id="s3-wali" min="0" max="2" step="0.05" value="1"/>
+          </div>
+          <div class="slider-row">
+            <div class="lbl"><span class="name" style="color:#83988E;">聚合 Cohesion</span><span class="val" id="s3-wcoh-v">1.00</span></div>
+            <input type="range" class="no-flip" id="s3-wcoh" min="0" max="2" step="0.05" value="1"/>
+          </div>
+        </div>
+
+        <div class="caption" style="margin-top:22px;">
+          箭头为当前力 · 白边墨线为合力
+        </div>
+      </div>
+      <div style="position:absolute;left:64px;bottom:64px;font-family:var(--font-mono);font-size:11px;letter-spacing:.2em;color:var(--ink-soft);">
+        力诊断 · 个体 #42 · 邻域放大
+      </div>
+    </section>
+    <script>
+    window.slideInits[3] = function(){
+      if(window.__s3_init) { window.__s3_resume && window.__s3_resume(); return; }
+      window.__s3_init = true;
+      const cv = document.getElementById('s3-cv');
+      const ctx = cv.getContext('2d');
+      const DPR = Math.min(1.5, window.devicePixelRatio || 1);
+      cv.width = 1280*DPR; cv.height = 720*DPR;
+      cv.style.width = '1280px'; cv.style.height = '720px';
+      ctx.scale(DPR,DPR);
+
+      const world = new window.BoidsWorld({
+        N:256, seed:3303,
+        area:{x1:475, y1:130, x2:1216, y2:610}
+      });
+      const FOCUS = 42;
+
+      const slSep = document.getElementById('s3-wsep');
+      const slAli = document.getElementById('s3-wali');
+      const slCoh = document.getElementById('s3-wcoh');
+      const vSep = document.getElementById('s3-wsep-v');
+      const vAli = document.getElementById('s3-wali-v');
+      const vCoh = document.getElementById('s3-wcoh-v');
+      function bindSlider(sl, val, key){
+        sl.addEventListener('input', (e)=>{ e.stopPropagation();
+          const v = parseFloat(sl.value);
+          world[key] = v;
+          val.textContent = v.toFixed(2);
+        });
+        sl.addEventListener('pointerdown', (e)=> e.stopPropagation());
+      }
+      bindSlider(slSep, vSep, 'wSeparation');
+      bindSlider(slAli, vAli, 'wAlignment');
+      bindSlider(slCoh, vCoh, 'wCohesion');
+
+      let running = true, acc = 0, last = performance.now();
+
+      function drawArrow(x, y, fx, fy, color, label, labelSide){
+        // 力值放大以便可视
+        const scale = 900;
+        const ex = x + fx*scale, ey = y + fy*scale;
+        const dx = ex-x, dy = ey-y;
+        const m = Math.hypot(dx,dy);
+        if(m < 2) return;
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x,y);
+        ctx.lineTo(ex,ey);
+        ctx.stroke();
+        // 箭头
+        const ang = Math.atan2(dy,dx);
+        const ah = 9;
+        ctx.beginPath();
+        ctx.moveTo(ex,ey);
+        ctx.lineTo(ex - ah*Math.cos(ang-0.4), ey - ah*Math.sin(ang-0.4));
+        ctx.lineTo(ex - ah*Math.cos(ang+0.4), ey - ah*Math.sin(ang+0.4));
+        ctx.closePath();
+        ctx.fill();
+        // 标签：垂直于箭头方向偏移
+        if(label){
+          ctx.font = '600 11px "JetBrains Mono", monospace';
+          ctx.fillStyle = color;
+          const side = labelSide || 1;
+          const px = -Math.sin(ang) * 12 * side;
+          const py =  Math.cos(ang) * 12 * side;
+          ctx.fillText(label, ex + px + Math.cos(ang)*4, ey + py + Math.sin(ang)*4 + 4);
+        }
+      }
+
+      function loop(now){
+        const dt = Math.min(0.05, (now - last)/1000);
+        last = now;
+        if(running){
+          acc += dt;
+          const step = 1/120;
+          let n = 0;
+          while(acc >= step && n < 30){ world.step(FOCUS); acc -= step; n++; }
+        }
+
+        ctx.clearRect(0,0,1280,720);
+
+        // 全群（远处降对比）
+        window.drawWorld(ctx, world, {
+          trails:true,
+          highlight:FOCUS,
+          dimOthers:true,
+          highlightColor:'#B65445'
+        });
+
+        // 邻域放大视图：一个无框圆形区域，展示 FOCUS 的局部
+        const fx = world.pos[FOCUS*2], fy = world.pos[FOCUS*2+1];
+        // 放大圆心放在舞台偏右（避免覆盖焦点本身）
+        const lensCX = 990, lensCY = 260, lensR = 165;
+        const zoom = 2.2;
+
+        ctx.save();
+        // 圆形裁剪
+        ctx.beginPath();
+        ctx.arc(lensCX, lensCY, lensR, 0, Math.PI*2);
+        ctx.clip();
+        // 淡淡的圆底
+        ctx.fillStyle = 'rgba(236,237,230,.75)';
+        ctx.fillRect(lensCX-lensR, lensCY-lensR, lensR*2, lensR*2);
+
+        // 绘制放大后的邻居与力
+        ctx.translate(lensCX, lensCY);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-fx, -fy);
+
+        // 邻居个体（灰绿小线）
+        world._hash = world._buildHash();
+        const nb = world.neighborsOf(FOCUS, world.radius);
+        ctx.lineCap = 'round';
+        for(let k=0;k<nb.length;k++){
+          const j = nb[k];
+          const px = world.pos[j*2], py = world.pos[j*2+1];
+          const vx = world.vel[j*2], vy = world.vel[j*2+1];
+          const m = Math.hypot(vx,vy)||1;
+          const ux = vx/m, uy = vy/m;
+          ctx.strokeStyle = 'rgba(40,59,56,.65)';
+          ctx.lineWidth = 1.4/zoom;
+          ctx.beginPath();
+          ctx.moveTo(px-ux*6, py-uy*6);
+          ctx.lineTo(px+ux*6, py+uy*6);
+          ctx.stroke();
+        }
+        // 焦点
+        ctx.strokeStyle = '#B65445';
+        ctx.lineWidth = 2.2/zoom;
+        const vfx = world.vel[FOCUS*2], vfy = world.vel[FOCUS*2+1];
+        const vm = Math.hypot(vfx,vfy)||1;
+        const vux = vfx/vm, vuy = vfy/vm;
+        ctx.beginPath();
+        ctx.moveTo(fx - vux*7, fy - vuy*7);
+        ctx.lineTo(fx + vux*7, fy + vuy*7);
+        ctx.stroke();
+        // 感知圆
+        ctx.strokeStyle = 'rgba(182,84,69,.35)';
+        ctx.lineWidth = 1/zoom;
+        ctx.setLineDash([3/zoom, 3/zoom]);
+        ctx.beginPath();
+        ctx.arc(fx, fy, world.radius, 0, Math.PI*2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.restore();
+
+        // 力箭头（画在放大视图中，坐标转换回屏幕）
+        if(world._diag){
+          const d = world._diag;
+          // 焦点在放大视图的中心
+          const screenX = lensCX, screenY = lensCY;
+          drawArrow(screenX, screenY, d.sep[0], d.sep[1], '#B65445', '分离', -1);
+          drawArrow(screenX, screenY, d.ali[0], d.ali[1], '#283B38', '对齐', 1);
+          drawArrow(screenX, screenY, d.coh[0], d.coh[1], '#83988E', '聚合', 1);
+          // 合力：白边墨线
+          const tx = d.total[0], ty = d.total[1];
+          const tScale = 900;
+          const tEx = screenX + tx*tScale, tEy = screenY + ty*tScale;
+          const tdx = tEx-screenX, tdy = tEy-screenY;
+          const tm = Math.hypot(tdx,tdy);
+          if(tm >= 2){
+            const tang = Math.atan2(tdy,tdx);
+            // 白边
+            ctx.strokeStyle = 'rgba(236,237,230,.95)';
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(screenX, screenY);
+            ctx.lineTo(tEx, tEy);
+            ctx.stroke();
+            // 墨线
+            ctx.strokeStyle = '#283B38';
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.moveTo(screenX, screenY);
+            ctx.lineTo(tEx, tEy);
+            ctx.stroke();
+            // 箭头
+            ctx.fillStyle = '#283B38';
+            const ah = 10;
+            ctx.beginPath();
+            ctx.moveTo(tEx, tEy);
+            ctx.lineTo(tEx - ah*Math.cos(tang-0.4), tEy - ah*Math.sin(tang-0.4));
+            ctx.lineTo(tEx - ah*Math.cos(tang+0.4), tEy - ah*Math.sin(tang+0.4));
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        // 放大圆外圈描边
+        ctx.strokeStyle = 'rgba(40,59,56,.25)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(lensCX, lensCY, lensR, 0, Math.PI*2);
+        ctx.stroke();
+
+        // 邻域连接虚线：从焦点到放大圆
+        ctx.strokeStyle = 'rgba(182,84,69,.35)';
+        ctx.setLineDash([3,4]);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(fx, fy);
+        const angToLens = Math.atan2(lensCY-fy, lensCX-fx);
+        ctx.lineTo(lensCX - Math.cos(angToLens)*lensR, lensCY - Math.sin(angToLens)*lensR);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+
+      window.__s3_resume = ()=>{ last = performance.now(); };
+      window.addEventListener('slidechange', (e)=>{
+        if(e.detail.slide !== 3){ running = false; }
+        else { running = true; last = performance.now(); }
+      });
+    };
+    </script>
+
+    <!-- SLIDE 04: 一枚障碍，群体会绕开 -->
+    <section class="slide" data-slide="4" id="s4">
+      <div class="scrim-left"></div>
+      <canvas class="stage-canvas interactive" id="s4-cv" width="1280" height="720"></canvas>
+      <div class="readCol">
+        <div class="eyebrow" style="margin-bottom:22px;">Chapter 04 · 局部避障</div>
+        <h2 class="title" style="font-size:34px;">一枚障碍<br/>群体会绕开</h2>
+        <p class="body" style="margin-top:18px;font-size:18px;">新增避障规则，<br/>改变局部决策。</p>
+
+        <div style="margin-top:32px;">
+          <div class="slider-row">
+            <div class="lbl"><span class="name">障碍半径</span><span class="val" id="s4-rad-v">48</span></div>
+            <input type="range" class="no-flip" id="s4-rad" min="24" max="90" step="1" value="48"/>
+          </div>
+        </div>
+
+        <div style="margin-top:8px;display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn small no-flip" id="s4-reset">重置群体</button>
+          <button class="btn small no-flip" id="s4-clear">清除障碍</button>
+        </div>
+
+        <div class="caption" style="margin-top:24px;line-height:1.55;">
+          拖拽右侧圆盘到群体前方 · 避障是额外外力，<br/>不是三条规则自然产生的。
+        </div>
+      </div>
+      <div style="position:absolute;left:64px;bottom:64px;font-family:var(--font-mono);font-size:11px;letter-spacing:.2em;color:var(--ink-soft);">
+        柔性避障力 · 局部响应
+      </div>
+    </section>
+    <script>
+    window.slideInits[4] = function(){
+      if(window.__s4_init) { window.__s4_resume && window.__s4_resume(); return; }
+      window.__s4_init = true;
+      const cv = document.getElementById('s4-cv');
+      const ctx = cv.getContext('2d');
+      const DPR = Math.min(1.5, window.devicePixelRatio || 1);
+      cv.width = 1280*DPR; cv.height = 720*DPR;
+      cv.style.width = '1280px'; cv.style.height = '720px';
+      ctx.scale(DPR,DPR);
+
+      const world = new window.BoidsWorld({
+        N:256, seed:4044,
+        area:{x1:475, y1:130, x2:1216, y2:610}
+      });
+      // 初始障碍：舞台右前方
+      world.obstacle = {x: 950, y: 380, r: 48};
+
+      const slRad = document.getElementById('s4-rad');
+      const vRad = document.getElementById('s4-rad-v');
+      slRad.addEventListener('input', (e)=>{ e.stopPropagation();
+        world.obstacle.r = parseInt(slRad.value,10);
+        vRad.textContent = String(world.obstacle.r);
+      });
+      slRad.addEventListener('pointerdown', (e)=> e.stopPropagation());
+
+      const btnReset = document.getElementById('s4-reset');
+      const btnClear = document.getElementById('s4-clear');
+      btnReset.addEventListener('click', (e)=>{ e.stopPropagation(); world.reset(); });
+      btnClear.addEventListener('click', (e)=>{ e.stopPropagation(); world.obstacle = null; });
+
+      // 拖拽障碍
+      let dragging = false;
+      function toLocal(e){
+        const rect = cv.getBoundingClientRect();
+        const sx = 1280 / rect.width, sy = 720 / rect.height;
+        return {x:(e.clientX - rect.left)*sx, y:(e.clientY - rect.top)*sy};
+      }
+      cv.addEventListener('pointerdown', (e)=>{
+        e.stopPropagation();
+        if(!world.obstacle) return;
+        const p = toLocal(e);
+        const o = world.obstacle;
+        if(Math.hypot(p.x-o.x, p.y-o.y) <= o.r + 6){
+          dragging = true;
+          cv.setPointerCapture(e.pointerId);
+          cv.style.cursor = 'grabbing';
+        }
+      });
+      cv.addEventListener('pointermove', (e)=>{
+        if(!dragging || !world.obstacle) return;
+        e.stopPropagation();
+        const p = toLocal(e);
+        const {x1,y1,x2,y2} = world.area;
+        // 限制在舞台内，且不进阅读区
+        world.obstacle.x = Math.max(x1+world.obstacle.r, Math.min(x2-world.obstacle.r, p.x));
+        world.obstacle.y = Math.max(y1+world.obstacle.r, Math.min(y2-world.obstacle.r, p.y));
+      });
+      cv.addEventListener('pointerup', (e)=>{
+        if(dragging){
+          dragging = false;
+          cv.style.cursor = 'grab';
+        }
+      });
+      cv.style.cursor = 'grab';
+
+      let running = true, acc = 0, last = performance.now();
+      function loop(now){
+        const dt = Math.min(0.05, (now - last)/1000);
+        last = now;
+        if(running){
+          acc += dt;
+          const step = 1/120;
+          let n = 0;
+          while(acc >= step && n < 30){ world.step(); acc -= step; n++; }
+        }
+        ctx.clearRect(0,0,1280,720);
+        window.drawWorld(ctx, world, {trails:true});
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+
+      window.__s4_resume = ()=>{ last = performance.now(); };
+      window.addEventListener('slidechange', (e)=>{
+        if(e.detail.slide !== 4){ running = false; }
+        else { running = true; last = performance.now(); }
+      });
+    };
+    </script>
+
+    <!-- SLIDE 05: 同一起点，改变一个条件 -->
+    <section class="slide" data-slide="5" id="s5">
+      <canvas class="stage-canvas" id="s5-cvA" width="1280" height="720" style="clip-path: inset(0 50% 0 0);"></canvas>
+      <canvas class="stage-canvas" id="s5-cvB" width="1280" height="720" style="clip-path: inset(0 0 0 50%);"></canvas>
+      <div class="scrim-bottom"></div>
+
+      <div style="position:absolute;left:64px;top:56px;right:64px;display:flex;justify-content:space-between;align-items:flex-end;">
+        <div>
+          <div class="eyebrow" style="margin-bottom:10px;">Chapter 05 · 对照实验</div>
+          <h2 class="title" style="font-size:32px;">同一起点，改变一个条件</h2>
+        </div>
+        <div class="caption" style="text-align:right;">
+          对照实验，比分别看两段动画更有解释力。
+        </div>
+      </div>
+
+      <!-- 两个实验场标签 -->
+      <div style="position:absolute;left:96px;top:212px;z-index:5;">
+        <div class="kpi" style="color:var(--ink-soft);">A · 基线</div>
+        <div style="font-family:var(--font-mono);font-size:12px;color:var(--ink);margin-top:2px;">
+          w<sub>sep</sub>=1.0 · w<sub>ali</sub>=1.0 · w<sub>coh</sub>=1.0
+        </div>
+      </div>
+      <div style="position:absolute;left:680px;top:212px;z-index:5;">
+        <div class="kpi" style="color:var(--accent);">B · 降低对齐</div>
+        <div style="font-family:var(--font-mono);font-size:12px;color:var(--ink);margin-top:2px;">
+          w<sub>sep</sub>=1.0 · w<sub>ali</sub>=<span style="color:var(--accent);">0.25</span> · w<sub>coh</sub>=1.0
+        </div>
+      </div>
+
+      <!-- 底部读数区 -->
+      <div style="position:absolute;left:64px;right:64px;bottom:56px;z-index:5;
+                  display:grid;grid-template-columns:1fr 1fr;gap:32px;">
+        <div style="border-top:1px solid var(--rule);padding-top:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;">
+            <div class="kpi">极化度 P<sub>A</sub></div>
+            <div class="kpi-val" id="s5-pA" style="font-size:22px;">—</div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;">
+            <div class="kpi">近邻距离<sub>A</sub></div>
+            <div class="kpi-val" id="s5-dA" style="font-size:22px;">—</div>
+          </div>
+          <canvas id="s5-chartA" width="520" height="70" style="width:100%;height:70px;margin-top:8px;"></canvas>
+        </div>
+        <div style="border-top:1px solid var(--accent);padding-top:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;">
+            <div class="kpi" style="color:var(--accent);">极化度 P<sub>B</sub></div>
+            <div class="kpi-val" id="s5-pB" style="font-size:22px;color:var(--accent);">—</div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;">
+            <div class="kpi">近邻距离<sub>B</sub></div>
+            <div class="kpi-val" id="s5-dB" style="font-size:22px;">—</div>
+          </div>
+          <canvas id="s5-chartB" width="520" height="70" style="width:100%;height:70px;margin-top:8px;"></canvas>
+        </div>
+      </div>
+    </section>
+    <script>
+    window.slideInits[5] = function(){
+      if(window.__s5_init) { window.__s5_resume && window.__s5_resume(); return; }
+      window.__s5_init = true;
+      const cvA = document.getElementById('s5-cvA');
+      const cvB = document.getElementById('s5-cvB');
+      const ctxA = cvA.getContext('2d');
+      const ctxB = cvB.getContext('2d');
+      const DPR = Math.min(1.5, window.devicePixelRatio || 1);
+      [cvA, cvB].forEach(cv=>{
+        cv.width = 1280*DPR; cv.height = 720*DPR;
+        cv.style.width = '1280px'; cv.style.height = '720px';
+      });
+      ctxA.scale(DPR,DPR); ctxB.scale(DPR,DPR);
+
+      // 两个实验场：同一 seed，同一 area 布局（左右各一半）
+      const areaA = {x1:90,  y1:260, x2:580,  y2:560};  // x7~47%
+      const areaB = {x1:680, y1:260, x2:1190, y2:560};  // x53~93%
+      const seed = 5505;
+
+      const wA = new window.BoidsWorld({N:160, seed:seed, area:areaA,
+        wSeparation:1.0, wAlignment:1.0, wCohesion:1.0});
+      const wB = new window.BoidsWorld({N:160, seed:seed, area:areaB,
+        wSeparation:1.0, wAlignment:0.25, wCohesion:1.0});
+
+      // 让 B 的初始状态与 A 完全相同（平移坐标）——通过手动同步位置速度
+      const dx = areaB.x1 - areaA.x1, dy = areaB.y1 - areaA.y1;
+      // 因为种子相同，A 与 B 的相对位置相同，但 area 不同导致初始化位置不同；
+      // 我们把 A 的初始快照平移 dx,dy 赋给 B 的 pos/vel（覆盖 B 的初始化）
+      for(let i=0;i<wA.N;i++){
+        wB.pos[i*2]   = wA.pos[i*2]   + dx;
+        wB.pos[i*2+1] = wA.pos[i*2+1] + dy;
+        wB.vel[i*2]   = wA.vel[i*2];
+        wB.vel[i*2+1] = wA.vel[i*2+1];
+        wB.hist[i] = [];
+      }
+      wB._saveSnapshot();
+      wA._saveSnapshot();
+
+      const elPA = document.getElementById('s5-pA');
+      const elPB = document.getElementById('s5-pB');
+      const elDA = document.getElementById('s5-dA');
+      const elDB = document.getElementById('s5-dB');
+      const chartA = document.getElementById('s5-chartA').getContext('2d');
+      const chartB = document.getElementById('s5-chartB').getContext('2d');
+      const chartCDPR = DPR;
+      document.getElementById('s5-chartA').width = 520*chartCDPR;
+      document.getElementById('s5-chartA').height = 70*chartCDPR;
+      document.getElementById('s5-chartB').width = 520*chartCDPR;
+      document.getElementById('s5-chartB').height = 70*chartCDPR;
+      chartA.scale(chartCDPR,chartCDPR);
+      chartB.scale(chartCDPR,chartCDPR);
+
+      const histP_A = [], histP_B = [], histD_A = [], histD_B = [];
+      const MAXH = 130;
+
+      let running = true, acc = 0, last = performance.now(), sampleAcc = 0;
+
+      // 预跑一小段，让曲线启动时就有一定历史（同步、公平）
+      for(let pre=0; pre<240; pre++){ wA.step(); wB.step(); }
+      // 采样几个初始点
+      for(let s=0; s<6; s++){
+        histP_A.push(wA.polarization());
+        histP_B.push(wB.polarization());
+        histD_A.push(wA.meanNearestDist());
+        histD_B.push(wB.meanNearestDist());
+      }
+      elPA.textContent = wA.polarization().toFixed(3);
+      elPB.textContent = wB.polarization().toFixed(3);
+      elDA.textContent = wA.meanNearestDist().toFixed(1) + ' px';
+      elDB.textContent = wB.meanNearestDist().toFixed(1) + ' px';
+      function loop(now){
+        const dt = Math.min(0.05, (now - last)/1000);
+        last = now;
+        if(running){
+          acc += dt;
+          sampleAcc += dt;
+          const step = 1/120;
+          let n = 0;
+          while(acc >= step && n < 30){ wA.step(); wB.step(); acc -= step; n++; }
+          // 每 0.5s 采样一次
+          if(sampleAcc >= 0.5){
+            sampleAcc = 0;
+            histP_A.push(wA.polarization());
+            histP_B.push(wB.polarization());
+            histD_A.push(wA.meanNearestDist());
+            histD_B.push(wB.meanNearestDist());
+            if(histP_A.length > MAXH){ histP_A.shift(); histP_B.shift(); histD_A.shift(); histD_B.shift(); }
+            elPA.textContent = wA.polarization().toFixed(3);
+            elPB.textContent = wB.polarization().toFixed(3);
+            elDA.textContent = wA.meanNearestDist().toFixed(1) + ' px';
+            elDB.textContent = wB.meanNearestDist().toFixed(1) + ' px';
+          }
+        }
+        ctxA.clearRect(0,0,1280,720);
+        ctxB.clearRect(0,0,1280,720);
+        window.drawWorld(ctxA, wA, {trails:true});
+        window.drawWorld(ctxB, wB, {trails:true});
+
+        drawChart(chartA, histP_A, histD_A, '#283B38');
+        drawChart(chartB, histP_B, histD_B, '#B65445');
+        requestAnimationFrame(loop);
+      }
+      function drawChart(c, pH, dH, color){
+        c.clearRect(0,0,520,70);
+        if(pH.length < 2) return;
+        // 极化度曲线（0-1）
+        c.strokeStyle = color;
+        c.lineWidth = 1.6;
+        c.beginPath();
+        for(let i=0;i<pH.length;i++){
+          const x = i/(MAXH-1) * 520;
+          const y = 60 - pH[i] * 55;
+          if(i===0) c.moveTo(x,y); else c.lineTo(x,y);
+        }
+        c.stroke();
+        // 近邻距离（灰绿）
+        // 归一化到 0-40px
+        c.strokeStyle = 'rgba(131,152,142,.85)';
+        c.lineWidth = 1.2;
+        c.setLineDash([3,3]);
+        c.beginPath();
+        for(let i=0;i<dH.length;i++){
+          const x = i/(MAXH-1) * 520;
+          const y = 60 - Math.min(1, dH[i]/40) * 55;
+          if(i===0) c.moveTo(x,y); else c.lineTo(x,y);
+        }
+        c.stroke();
+        c.setLineDash([]);
+        // 图例
+        c.font = '10px "JetBrains Mono", monospace';
+        c.fillStyle = color;
+        c.fillText('— P', 4, 12);
+        c.fillStyle = 'rgba(131,152,142,.9)';
+        c.fillText('- - d', 30, 12);
+      }
+      requestAnimationFrame(loop);
+
+      window.__s5_resume = ()=>{ last = performance.now(); };
+      window.addEventListener('slidechange', (e)=>{
+        if(e.detail.slide !== 5){ running = false; }
+        else { running = true; last = performance.now(); }
+      });
+    };
+    </script>
+
+    <!-- SLIDE 06: 从局部到整体 -->
+    <section class="slide" data-slide="6" id="s6">
+      <div class="scrim-left" style="left:35%;width:8%;
+        background:linear-gradient(90deg, rgba(236,237,230,.94) 0%, rgba(236,237,230,.94) 30%, rgba(236,237,230,0) 100%);"></div>
+      <canvas class="stage-canvas" id="s6-cv" width="1280" height="720"></canvas>
+
+      <div style="position:absolute;left:64px;top:var(--safe-y);width:360px;height:calc(92% * 720px / 100 - var(--safe-y));">
+        <div class="eyebrow" style="margin-bottom:22px;">Chapter 06 · 结语</div>
+        <h2 class="title" style="font-size:36px;line-height:1.2;">从局部，<br/>到整体</h2>
+        <p class="body" style="margin-top:22px;">涌现不是没有规则，<br/>而是规则没有写下最终队形。</p>
+
+        <div style="margin-top:36px;display:flex;flex-direction:column;gap:10px;">
+          <button class="btn no-flip" id="s6-replay">重放相同种子</button>
+          <button class="btn primary no-flip" id="s6-newseed">换一组种子</button>
+        </div>
+
+        <div style="margin-top:24px;font-family:var(--font-mono);font-size:12px;color:var(--ink-soft);letter-spacing:.06em;">
+          当前种子 <span id="s6-seed" style="color:var(--accent);">1337</span>
+        </div>
+
+        <div class="caption" style="margin-top:22px;line-height:1.6;">
+          相同种子 → 相同演化 · <br/>更换种子 → 不同初态，规则不变。
+        </div>
+      </div>
+
+      <!-- 底部三权重摘要 -->
+      <div style="position:absolute;left:64px;right:64px;bottom:96px;z-index:5;
+                  display:flex;justify-content:space-between;align-items:baseline;
+                  border-top:1px solid var(--rule);padding-top:14px;">
+        <div class="kpi">w<sub>sep</sub> · 分离</div>
+        <div class="kpi">w<sub>ali</sub> · 对齐</div>
+        <div class="kpi">w<sub>coh</sub> · 聚合</div>
+        <div class="kpi">N</div>
+        <div class="kpi">Seed</div>
+      </div>
+      <div style="position:absolute;left:64px;right:64px;bottom:66px;z-index:5;
+                  display:flex;justify-content:space-between;align-items:baseline;
+                  font-family:var(--font-mono);font-size:14px;color:var(--ink);">
+        <div>1.00</div>
+        <div>1.00</div>
+        <div>1.00</div>
+        <div>256</div>
+        <div id="s6-seed-val" style="color:var(--accent);">1337</div>
+      </div>
+    </section>
+    <script>
+    window.slideInits[6] = function(){
+      if(window.__s6_init) { window.__s6_resume && window.__s6_resume(); return; }
+      window.__s6_init = true;
+      const cv = document.getElementById('s6-cv');
+      const ctx = cv.getContext('2d');
+      const DPR = Math.min(1.5, window.devicePixelRatio || 1);
+      cv.width = 1280*DPR; cv.height = 720*DPR;
+      cv.style.width = '1280px'; cv.style.height = '720px';
+      ctx.scale(DPR,DPR);
+
+      let currentSeed = 1337;
+      const world = new window.BoidsWorld({
+        N:256, seed:currentSeed,
+        area:{x1:555, y1:130, x2:1216, y2:610}
+      });
+
+      const elSeed = document.getElementById('s6-seed');
+      const elSeedVal = document.getElementById('s6-seed-val');
+      const btnReplay = document.getElementById('s6-replay');
+      const btnNew = document.getElementById('s6-newseed');
+      btnReplay.addEventListener('click', (e)=>{ e.stopPropagation();
+        world.reseed(currentSeed);
+      });
+      btnNew.addEventListener('click', (e)=>{ e.stopPropagation();
+        currentSeed = Math.floor(Math.random()*9000) + 1000;
+        world.reseed(currentSeed);
+        elSeed.textContent = String(currentSeed);
+        elSeedVal.textContent = String(currentSeed);
+      });
+
+      let running = true, acc = 0, last = performance.now();
+      function loop(now){
+        const dt = Math.min(0.05, (now - last)/1000);
+        last = now;
+        if(running){
+          acc += dt;
+          const step = 1/120;
+          let n = 0;
+          while(acc >= step && n < 30){ world.step(); acc -= step; n++; }
+        }
+        ctx.clearRect(0,0,1280,720);
+        window.drawWorld(ctx, world, {trails:true});
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+
+      window.__s6_resume = ()=>{ last = performance.now(); };
+      window.addEventListener('slidechange', (e)=>{
+        if(e.detail.slide !== 6){ running = false; }
+        else { running = true; last = performance.now(); }
+      });
+    };
+    </script>
+
+    <div class="hud">
+      <div class="brand">FLOCKING · EMERGENCE STUDY</div>
+      <div class="pgbtns" id="pgbtns"></div>
+      <div class="pgnum"><span id="pgcur">01</span> / <span id="pgtot">06</span></div>
+    </div>
+    <div class="progress"><i id="progbar"></i></div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+ * 全局 boids 引擎（可多实例）
+ * ============================================================ */
+(function(){
+  // 简单可复现随机（mulberry32）
+  function mulberry32(seed){
+    let a = seed>>>0;
+    return function(){
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a>>>15), 1 | a);
+      t = (t + Math.imul(t ^ (t>>>7), 61 | t)) ^ t;
+      return ((t ^ (t>>>14)) >>> 0) / 4294967296;
+    };
+  }
+
+  class BoidsWorld{
+    constructor(opts){
+      this.N = opts.N || 256;
+      this.seed = opts.seed != null ? opts.seed : 1337;
+      this.area = opts.area || {x1:475,y1:144,x2:1216,y2:590}; // 舞台像素范围
+      this.radius = opts.radius || 64;
+      this.sepRadius = opts.sepRadius || 22;
+      this.maxSpeed = opts.maxSpeed || 1.6;
+      this.maxTurn = opts.maxTurn || 0.06;
+      this.wSeparation = opts.wSeparation != null ? opts.wSeparation : 1.0;
+      this.wAlignment  = opts.wAlignment  != null ? opts.wAlignment  : 1.0;
+      this.wCohesion   = opts.wCohesion   != null ? opts.wCohesion   : 1.0;
+      this.dt = 1/120;
+      this.cell = this.radius;
+      this.rng = mulberry32(this.seed);
+
+      // 障碍（可选）
+      this.obstacle = opts.obstacle || null; // {x,y,r}
+
+      this.pos = new Float32Array(this.N*2);
+      this.vel = new Float32Array(this.N*2);
+      this.hist = new Array(this.N); // 尾迹
+      this.histLen = 24; // 0.4s @ 60fps 显示；仿真 120Hz 每 2 步记一次
+
+      this._initFromSeed();
+      this._saveSnapshot();
+    }
+    _initFromSeed(){
+      const {x1,y1,x2,y2} = this.area;
+      const cx = (x1+x2)/2 + 40; // 略偏右
+      const cy = (y1+y2)/2;
+      const rx = (x2-x1)*0.35;
+      const ry = (y2-y1)*0.30;
+      const rng = mulberry32(this.seed);
+      // 主方向：轻微右下
+      const baseAng = -0.15;
+      for(let i=0;i<this.N;i++){
+        // 椭圆分布
+        const u = rng(), v = rng();
+        const rr = Math.sqrt(u);
+        const phi = 2*Math.PI*v;
+        let px = cx + Math.cos(phi)*rr*rx;
+        let py = cy + Math.sin(phi)*rr*ry;
+        // 边界钳制
+        px = Math.max(x1+8, Math.min(x2-8, px));
+        py = Math.max(y1+8, Math.min(y2-8, py));
+        const ang = baseAng + (rng()-0.5)*0.4;
+        const spd = 0.9 + rng()*0.5;
+        this.pos[i*2]   = px;
+        this.pos[i*2+1] = py;
+        this.vel[i*2]   = Math.cos(ang)*spd;
+        this.vel[i*2+1] = Math.sin(ang)*spd;
+        this.hist[i] = [];
+      }
+    }
+    _saveSnapshot(){
+      this._snapPos = new Float32Array(this.pos);
+      this._snapVel = new Float32Array(this.vel);
+      for(let i=0;i<this.N;i++) this.hist[i] = [];
+    }
+    reset(){
+      this.pos.set(this._snapPos);
+      this.vel.set(this._snapVel);
+      for(let i=0;i<this.N;i++) this.hist[i] = [];
+      this._stepAcc = 0;
+    }
+    reseed(newSeed){
+      this.seed = newSeed;
+      this._initFromSeed();
+      this._saveSnapshot();
+    }
+    // 空间哈希
+    _buildHash(){
+      const map = new Map();
+      const inv = 1/this.cell;
+      for(let i=0;i<this.N;i++){
+        const cx = Math.floor(this.pos[i*2]*inv);
+        const cy = Math.floor(this.pos[i*2+1]*inv);
+        const k = cx + ',' + cy;
+        let arr = map.get(k);
+        if(!arr){ arr=[]; map.set(k,arr); }
+        arr.push(i);
+      }
+      return map;
+    }
+    // 返回邻居索引数组（不含自身），dist < radius
+    neighborsOf(i, radius){
+      const R = radius || this.radius;
+      const inv = 1/this.cell;
+      const cx = Math.floor(this.pos[i*2]*inv);
+      const cy = Math.floor(this.pos[i*2+1]*inv);
+      const out = [];
+      const r2 = R*R;
+      for(let dx=-1;dx<=1;dx++) for(let dy=-1;dy<=1;dy++){
+        const arr = this._hash.get((cx+dx)+','+(cy+dy));
+        if(!arr) continue;
+        for(let k=0;k<arr.length;k++){
+          const j = arr[k];
+          if(j===i) continue;
+          const ddx = this.pos[j*2]-this.pos[i*2];
+          const ddy = this.pos[j*2+1]-this.pos[i*2+1];
+          const d2 = ddx*ddx+ddy*ddy;
+          if(d2 < r2) out.push(j);
+        }
+      }
+      return out;
+    }
+    // 单步仿真（返回各力诊断，可选）
+    step(diagIndex){
+      this._hash = this._buildHash();
+      const N = this.N;
+      const ax = new Float32Array(N);
+      const ay = new Float32Array(N);
+      const {x1,y1,x2,y2} = this.area;
+
+      for(let i=0;i<N;i++){
+        const px = this.pos[i*2], py = this.pos[i*2+1];
+        const vx = this.vel[i*2], vy = this.vel[i*2+1];
+        const neigh = this.neighborsOf(i, this.radius);
+
+        let sepX=0, sepY=0, sepN=0;
+        let aliX=0, aliY=0, aliN=0;
+        let cohX=0, cohY=0, cohN=0;
+        const sepR2 = this.sepRadius*this.sepRadius;
+
+        for(let k=0;k<neigh.length;k++){
+          const j = neigh[k];
+          const dx = this.pos[j*2]   - px;
+          const dy = this.pos[j*2+1] - py;
+          const d2 = dx*dx + dy*dy;
+          // 分离
+          if(d2 < sepR2 && d2 > 0.0001){
+            const d = Math.sqrt(d2);
+            sepX -= dx/d * (1 - d/this.sepRadius);
+            sepY -= dy/d * (1 - d/this.sepRadius);
+            sepN++;
+          }
+          // 对齐
+          aliX += this.vel[j*2];
+          aliY += this.vel[j*2+1];
+          aliN++;
+          // 聚合
+          cohX += this.pos[j*2];
+          cohY += this.pos[j*2+1];
+          cohN++;
+        }
+
+        let FsepX=0, FsepY=0, FaliX=0, FaliY=0, FcohX=0, FcohY=0;
+        if(sepN>0){
+          // 归一化方向 * 权重
+          const m = Math.hypot(sepX, sepY);
+          if(m>1e-6){ FsepX = (sepX/m) * this.wSeparation * 0.09;
+                      FsepY = (sepY/m) * this.wSeparation * 0.09; }
+        }
+        if(aliN>0){
+          aliX/=aliN; aliY/=aliN;
+          // 目标速度方向 - 当前速度方向
+          let dx = aliX - vx, dy = aliY - vy;
+          const m = Math.hypot(dx,dy);
+          if(m>1e-6){ FaliX = (dx/m) * this.wAlignment * 0.055;
+                      FaliY = (dy/m) * this.wAlignment * 0.055; }
+        }
+        if(cohN>0){
+          cohX/=cohN; cohY/=cohN;
+          let dx = cohX - px, dy = cohY - py;
+          const m = Math.hypot(dx,dy);
+          if(m>1e-6){ FcohX = (dx/m) * this.wCohesion * 0.045;
+                      FcohY = (dy/m) * this.wCohesion * 0.045; }
+        }
+
+        // 柔性边界避障
+        const margin = 60;
+        let bx=0, by=0;
+        if(px < x1+margin) bx += (x1+margin-px)/margin;
+        if(px > x2-margin) bx -= (px-(x2-margin))/margin;
+        if(py < y1+margin) by += (y1+margin-py)/margin;
+        if(py > y2-margin) by -= (py-(y2-margin))/margin;
+        bx *= 0.14; by *= 0.14;
+
+        // 障碍避障（若设置）
+        if(this.obstacle){
+          const o = this.obstacle;
+          const dx = px - o.x, dy = py - o.y;
+          const d = Math.hypot(dx,dy);
+          const buffer = o.r + 40;
+          if(d < buffer && d > 0.01){
+            const s = (buffer - d)/buffer;
+            bx += dx/d * s * 0.35;
+            by += dy/d * s * 0.35;
+          }
+        }
+
+        ax[i] = FsepX + FaliX + FcohX + bx;
+        ay[i] = FsepY + FaliY + FcohY + by;
+
+        if(i === diagIndex){
+          this._diag = {sep:[FsepX,FsepY], ali:[FaliX,FaliY], coh:[FcohX,FcohY],
+                        total:[FsepX+FaliX+FcohX, FsepY+FaliY+FcohY], n:neigh.length};
+        }
+      }
+
+      // 积分：施加转向限制与速度上限
+      for(let i=0;i<N;i++){
+        let vx = this.vel[i*2]   + ax[i];
+        let vy = this.vel[i*2+1] + ay[i];
+
+        // 转向上限：限制加速度在垂直于速度方向的分量
+        const oldAng = Math.atan2(this.vel[i*2+1], this.vel[i*2]);
+        let newAng = Math.atan2(vy, vx);
+        let dAng = newAng - oldAng;
+        while(dAng >  Math.PI) dAng -= 2*Math.PI;
+        while(dAng < -Math.PI) dAng += 2*Math.PI;
+        const maxT = this.maxTurn;
+        if(dAng >  maxT) dAng =  maxT;
+        if(dAng < -maxT) dAng = -maxT;
+        const targetAng = oldAng + dAng;
+        let spd = Math.hypot(vx, vy);
+        if(spd > this.maxSpeed) spd = this.maxSpeed;
+        if(spd < 0.4) spd = 0.4;
+        vx = Math.cos(targetAng) * spd;
+        vy = Math.sin(targetAng) * spd;
+
+        this.vel[i*2]   = vx;
+        this.vel[i*2+1] = vy;
+        this.pos[i*2]   += vx;
+        this.pos[i*2+1] += vy;
+
+        // 硬边界保护
+        if(this.pos[i*2]   < x1){ this.pos[i*2]   = x1; }
+        if(this.pos[i*2]   > x2){ this.pos[i*2]   = x2; }
+        if(this.pos[i*2+1] < y1){ this.pos[i*2+1] = y1; }
+        if(this.pos[i*2+1] > y2){ this.pos[i*2+1] = y2; }
+      }
+
+      // 尾迹（每步记录，保留 histLen）
+      for(let i=0;i<N;i++){
+        const h = this.hist[i];
+        h.push(this.pos[i*2], this.pos[i*2+1]);
+        if(h.length > this.histLen*2) h.splice(0, h.length - this.histLen*2);
+      }
+    }
+    // 极化度 P = |Σ v̂| / N
+    polarization(){
+      let sx=0, sy=0;
+      for(let i=0;i<this.N;i++){
+        const vx = this.vel[i*2], vy = this.vel[i*2+1];
+        const m = Math.hypot(vx,vy) || 1;
+        sx += vx/m; sy += vy/m;
+      }
+      return Math.hypot(sx,sy)/this.N;
+    }
+    // 平均近邻距离
+    meanNearestDist(){
+      this._hash = this._buildHash();
+      let sum=0, cnt=0;
+      for(let i=0;i<this.N;i++){
+        const nb = this.neighborsOf(i, this.radius);
+        if(nb.length===0) continue;
+        let minD = Infinity;
+        for(let k=0;k<nb.length;k++){
+          const j=nb[k];
+          const dx = this.pos[j*2]-this.pos[i*2];
+          const dy = this.pos[j*2+1]-this.pos[i*2+1];
+          const d = Math.hypot(dx,dy);
+          if(d<minD) minD=d;
+        }
+        sum += minD; cnt++;
+      }
+      return cnt>0 ? sum/cnt : 0;
+    }
+  }
+
+  // 绘制函数：将世界画到 ctx
+  function drawWorld(ctx, world, opts){
+    opts = opts || {};
+    const {x1,y1,x2,y2} = world.area;
+    // 舞台底（几乎透明，让背景透出）
+    ctx.save();
+
+    // 尾迹
+    if(opts.trails !== false){
+      ctx.lineCap = 'round';
+      for(let i=0;i<world.N;i++){
+        const h = world.hist[i];
+        if(h.length < 4) continue;
+        const steps = h.length/2;
+        for(let s=1;s<steps;s++){
+          const a = (s/steps) * 0.18;
+          ctx.strokeStyle = `rgba(40,59,56,${a})`;
+          ctx.lineWidth = 1.0;
+          ctx.beginPath();
+          ctx.moveTo(h[(s-1)*2], h[(s-1)*2+1]);
+          ctx.lineTo(h[s*2], h[s*2+1]);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // 个体：朝向墨线
+    ctx.lineCap = 'round';
+    const highlight = opts.highlight;   // index or -1
+    const dimOthers = opts.dimOthers;   // bool
+    for(let i=0;i<world.N;i++){
+      const px = world.pos[i*2], py = world.pos[i*2+1];
+      const vx = world.vel[i*2], vy = world.vel[i*2+1];
+      const m = Math.hypot(vx,vy) || 1;
+      const ux = vx/m, uy = vy/m;
+      const L = 12;
+      const x0 = px - ux*L*0.55, y0 = py - uy*L*0.55;
+      const x1b = px + ux*L*0.45, y1b = py + uy*L*0.45;
+
+      let stroke = 'rgba(40,59,56,.78)';
+      let w = 1.8;
+      if(highlight === i){
+        stroke = opts.highlightColor || '#B65445';
+        w = 2.6;
+      } else if(dimOthers && highlight >= 0){
+        stroke = 'rgba(40,59,56,.20)';
+        w = 1.3;
+      }
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(x0,y0);
+      ctx.lineTo(x1b,y1b);
+      ctx.stroke();
+    }
+
+    // 高亮个体：感知圆 + 邻居连线
+    if(opts.highlight >= 0){
+      const i = opts.highlight;
+      const px = world.pos[i*2], py = world.pos[i*2+1];
+      // 感知圆
+      ctx.strokeStyle = 'rgba(182,84,69,.45)';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([4,4]);
+      ctx.beginPath();
+      ctx.arc(px, py, world.radius, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // 邻居连线
+      if(world._hash){
+        const nb = world.neighborsOf(i, world.radius);
+        ctx.strokeStyle = 'rgba(131,152,142,.55)';
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        for(let k=0;k<nb.length;k++){
+          const j = nb[k];
+          ctx.moveTo(px, py);
+          ctx.lineTo(world.pos[j*2], world.pos[j*2+1]);
+        }
+        ctx.stroke();
+      }
+    }
+
+    // 障碍圆
+    if(world.obstacle){
+      const o = world.obstacle;
+      ctx.fillStyle = 'rgba(40,59,56,.10)';
+      ctx.strokeStyle = 'rgba(40,59,56,.55)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, o.r, 0, Math.PI*2);
+      ctx.fill();
+      ctx.stroke();
+      // 中心点
+      ctx.fillStyle = 'rgba(40,59,56,.6)';
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, 2.5, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  window.BoidsWorld = BoidsWorld;
+  window.drawWorld = drawWorld;
+})();
+
+/* ============================================================
+ * 导航控制器
+ * ============================================================ */
+(function(){
+  const deck = document.getElementById('deck');
+  const slides = [...deck.querySelectorAll('.slide')];
+  const total = slides.length;
+  document.getElementById('pgtot').textContent = String(total).padStart(2,'0');
+  const btns = document.getElementById('pgbtns');
+  for(let i=0;i<total;i++){
+    const b = document.createElement('button');
+    b.textContent = String(i+1).padStart(2,'0');
+    b.addEventListener('click', (e)=>{ e.stopPropagation(); goto(i+1); });
+    btns.appendChild(b);
+  }
+  function updateBtns(){
+    [...btns.children].forEach((b,i)=>{
+      b.classList.toggle('active', i === (cur-1));
+    });
+    document.getElementById('pgcur').textContent = String(cur).padStart(2,'0');
+    document.getElementById('progbar').style.width = ((cur-1)/(total-1)*100)+'%';
+  }
+  let cur = 1;
+  function goto(n){
+    n = Math.max(1, Math.min(total, n));
+    if(n === cur) return;
+    slides.forEach((s,i)=>{
+      s.classList.remove('active','prev');
+      if(i+1 === n) s.classList.add('active');
+      else if(i+1 < n) s.classList.add('prev');
+    });
+    cur = n;
+    updateBtns();
+    if(window.slideInits && typeof window.slideInits[n] === 'function'){
+      try{ window.slideInits[n](); }catch(err){ console.warn('slideInit', n, err); }
+    }
+    window.dispatchEvent(new CustomEvent('slidechange',{detail:{slide:n}}));
+  }
+  window.__goto = goto;
+
+  document.addEventListener('keydown', (e)=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+    if(e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' '){
+      e.preventDefault(); goto(cur+1);
+    } else if(e.key === 'ArrowLeft' || e.key === 'PageUp'){
+      e.preventDefault(); goto(cur-1);
+    }
+  });
+  // 点击 deck 空白处翻页（但排除交互控件）
+  deck.addEventListener('click', (e)=>{
+    // 若点击的是交互元素，不翻页
+    if(e.target.closest('input, button, .no-flip, .interactive')) return;
+    if(e.clientX < window.innerWidth/2) goto(cur-1);
+    else goto(cur+1);
+  });
+
+  // URL 参数直跳
+  window.addEventListener('load', ()=>{
+    window.focus();
+    const p = new URLSearchParams(location.search).get('slide');
+    if(p){
+      const n = parseInt(p,10);
+      if(!isNaN(n) && n>=1 && n<=total){
+        // 直接切换
+        slides.forEach((s,i)=>{
+          s.classList.remove('active','prev');
+          if(i+1 === n) s.classList.add('active');
+          else if(i+1 < n) s.classList.add('prev');
+        });
+        cur = n;
+        updateBtns();
+        if(window.slideInits && typeof window.slideInits[n] === 'function'){
+          try{ window.slideInits[n](); }catch(err){ console.warn(err); }
+        }
+      }
+    } else {
+      updateBtns();
+      if(window.slideInits && typeof window.slideInits[1] === 'function'){
+        try{ window.slideInits[1](); }catch(err){ console.warn(err); }
+      }
+    }
+  });
+
+  /* 等比缩放 */
+  function fitDeck(){
+    const s = Math.min(window.innerWidth/1280, window.innerHeight/720);
+    deck.style.transform = `scale(${s})`;
+  }
+  window.addEventListener('resize', fitDeck);
+  fitDeck();
+})();
+</script>
+</body>
+</html>

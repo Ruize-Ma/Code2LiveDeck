@@ -1,0 +1,2335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="../../preview-runtime.js?v=e2d35401ec41"></script>
+<meta charset="utf-8">
+<title>One at a Time — How Two Slits Write Interference</title>
+<meta name="viewport" content="width=1280,initial-scale=1">
+
+
+
+<script>window.slideInits = window.slideInits || {};</script>
+<!-- three.js loaded lazily only if a slide needs it; not required for background/Canvas2D slides -->
+<style>
+  :root{
+    --bg:#060A13;
+    --bg-2:#0A1120;
+    --ink:#F0F5FA;
+    --muted:#94A4B8;
+    --dim:#5A6A82;
+    --accent:#52E8D8;
+    --accent-2:#F7BC5C;
+    --photon:#7CEBFF;
+    --white:#FFFFFF;
+    --danger:#FF6B8A;
+    --font-display:"Sora","Manrope",sans-serif;
+    --font-body:"Manrope","Sora",sans-serif;
+    --font-mono:"JetBrains Mono","Sora",monospace;
+    --safe-x:5%;
+    --safe-y:8%;
+    --gap-s:12px;
+    --gap-m:24px;
+    --gap-l:48px;
+    --fs-min:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;background:var(--bg);color:var(--ink);font-family:var(--font-body);overflow:hidden;-webkit-font-smoothing:antialiased}
+  #bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 45%, #0B1428 0%, #060A13 55%, #03060C 100%)}
+  #bg-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+  .deck{position:relative;width:1280px;height:720px;overflow:hidden;background:transparent;transform-origin:center center}
+  .slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;
+    transform:translateX(36px);filter:blur(8px);
+    transition:opacity .6s ease,filter .6s ease,transform .6s ease,visibility 0s linear .6s}
+  .slide.active{opacity:1;visibility:visible;pointer-events:auto;transform:none;filter:none;
+    transition:opacity .6s ease,filter .6s ease,transform .6s ease,visibility 0s linear 0s}
+  .slide.prev{transform:translateX(-36px)}
+
+  /* HUD */
+  .hud{position:absolute;left:0;right:0;bottom:0;height:36px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;z-index:50;pointer-events:none;color:var(--muted);font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+  .hud .brand{color:var(--muted);opacity:.75}
+  .hud .brand b{color:var(--accent);font-weight:600}
+  .hud .pager{color:var(--ink);letter-spacing:.2em}
+  .hud .pager .cur{color:var(--accent);font-weight:600}
+  .progress{position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(255,255,255,.05);z-index:49}
+  .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--photon));transition:width .6s cubic-bezier(.2,.7,.2,1);width:0%}
+  .nav-dots{position:absolute;left:22px;bottom:44px;display:flex;gap:10px;z-index:50}
+  .nav-dots button{width:8px;height:8px;border-radius:50%;border:1px solid rgba(148,164,184,.4);background:transparent;padding:0;cursor:pointer;transition:all .3s ease}
+  .nav-dots button.active{background:var(--accent);border-color:var(--accent);box-shadow:0 0 10px var(--accent)}
+  .nav-dots button:hover:not(.active){border-color:var(--accent)}
+
+  /* Common reading-zone scrim (radial, non-rectangular) */
+  .scrim-l{position:absolute;left:0;top:0;bottom:0;width:44%;background:radial-gradient(75% 100% at 15% 50%, rgba(6,10,19,.94) 0%, rgba(6,10,19,.88) 35%, rgba(6,10,19,.55) 65%, rgba(6,10,19,0) 100%);pointer-events:none;z-index:2}
+  .scrim-t{position:absolute;left:0;right:0;top:0;height:32%;background:linear-gradient(180deg, rgba(6,10,19,.92) 0%, rgba(6,10,19,.55) 60%, rgba(6,10,19,0) 100%);pointer-events:none;z-index:2}
+  .scrim-b{position:absolute;left:0;right:0;bottom:0;height:20%;background:linear-gradient(0deg, rgba(6,10,19,.85), rgba(6,10,19,0));pointer-events:none;z-index:2}
+
+  /* Typography utilities */
+  .display{font-family:var(--font-display);font-weight:800;letter-spacing:-.01em;line-height:1.02}
+  .title-lg{font-family:var(--font-display);font-weight:700;font-size:34px;letter-spacing:-.005em;line-height:1.1}
+  .kicker{font-family:var(--font-mono);font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:var(--accent);opacity:.9}
+  .body{font-family:var(--font-body);font-size:20px;line-height:1.55;color:var(--ink);font-weight:400}
+  .body-muted{font-family:var(--font-body);font-size:18px;line-height:1.55;color:var(--muted)}
+  .caption{font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .num{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-weight:600}
+
+  /* Generic control widget (sliders / buttons) — quantum darkroom theme */
+  .ctrl{position:relative;background:transparent;border:0;color:var(--ink);font-family:var(--font-body)}
+  .slider-row{margin:14px 0}
+  .slider-row .lbl{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+  .slider-row .lbl .name{font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .slider-row .lbl .val{font-family:var(--font-mono);font-size:14px;color:var(--ink);font-weight:500}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:pointer}
+  input[type=range]::-webkit-slider-runnable-track{height:3px;background:linear-gradient(90deg, rgba(82,232,216,.15), rgba(82,232,216,.55));border-radius:2px}
+  input[type=range]::-moz-range-track{height:3px;background:linear-gradient(90deg, rgba(82,232,216,.15), rgba(82,232,216,.55));border-radius:2px}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:14px;height:14px;border-radius:50%;background:var(--accent);margin-top:-6px;box-shadow:0 0 12px var(--accent);border:2px solid #06121A}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent);border:2px solid #06121A}
+  input[type=range].gold::-webkit-slider-runnable-track{background:linear-gradient(90deg, rgba(247,188,92,.15), rgba(247,188,92,.55))}
+  input[type=range].gold::-webkit-slider-thumb{background:var(--accent-2);box-shadow:0 0 12px var(--accent-2)}
+  input[type=range].gold::-moz-range-track{background:linear-gradient(90deg, rgba(247,188,92,.15), rgba(247,188,92,.55))}
+  input[type=range].gold::-moz-range-thumb{background:var(--accent-2);box-shadow:0 0 12px var(--accent-2)}
+
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);background:rgba(82,232,216,.06);border:1px solid rgba(82,232,216,.35);border-radius:6px;cursor:pointer;transition:all .2s ease;user-select:none}
+  .btn:hover{background:rgba(82,232,216,.14);border-color:var(--accent);box-shadow:0 0 18px rgba(82,232,216,.25)}
+  .btn.gold{background:rgba(247,188,92,.06);border-color:rgba(247,188,92,.4)}
+  .btn.gold:hover{background:rgba(247,188,92,.14);border-color:var(--accent-2);box-shadow:0 0 18px rgba(247,188,92,.3)}
+  .btn.active{background:var(--accent);color:#06121A;border-color:var(--accent);box-shadow:0 0 22px rgba(82,232,216,.5)}
+  .btn.gold.active{background:var(--accent-2);color:#1A1108;border-color:var(--accent-2)}
+  .btn.danger{background:rgba(255,107,138,.06);border-color:rgba(255,107,138,.4);color:var(--ink)}
+  .btn.danger:hover{background:rgba(255,107,138,.16);border-color:var(--danger)}
+
+  /* Toggle segmented */
+  .seg{display:inline-flex;border:1px solid rgba(148,164,184,.3);border-radius:8px;overflow:hidden;background:rgba(255,255,255,.02)}
+  .seg button{padding:9px 14px;font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);background:transparent;border:0;cursor:pointer;transition:all .2s ease}
+  .seg button.active{background:var(--accent);color:#06121A}
+  .seg button + button{border-left:1px solid rgba(148,164,184,.2)}
+
+  /* Reveal utilities */
+  .reveal{opacity:0;transform:translateY(14px)}
+  .slide.active .reveal{animation:rev .8s cubic-bezier(.2,.7,.2,1) both}
+  .slide.active .reveal.d1{animation-delay:.1s}
+  .slide.active .reveal.d2{animation-delay:.24s}
+  .slide.active .reveal.d3{animation-delay:.38s}
+  .slide.active .reveal.d4{animation-delay:.52s}
+  .slide.active .reveal.d5{animation-delay:.66s}
+  @keyframes rev{to{opacity:1;transform:translateY(0)}}
+
+  /* Corner marks */
+  .corner{position:absolute;font-family:var(--font-mono);font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--muted);opacity:.7}
+  .corner.tl{left:22px;top:22px}
+  .corner.tr{right:22px;top:22px}
+
+  canvas.sim{display:block}
+
+</style>
+</head>
+<body>
+  <div id="bg-layer">
+    <canvas id="bg-canvas"></canvas>
+  </div>
+
+  <div class="stage">
+    <div class="deck" id="deck">
+
+      <!-- SLIDE 1: Cover — "One at a Time" + live optics bench -->
+      <section class="slide active" data-slide="1" id="s1">
+        <div class="corner tl">QUANTUM OPTICS · LIVE</div>
+        <div class="corner tr">EXP. 01 / 06</div>
+
+        <!-- Left reading zone scrim -->
+        <div class="scrim-l"></div>
+
+        <!-- Hero canvas: optics bench spans right ~60% -->
+        <canvas id="s1bench" class="sim" width="1280" height="720"
+                style="position:absolute;left:0;top:0;width:1280px;height:720px;z-index:3;pointer-events:none"></canvas>
+
+        <!-- Left reading column -->
+        <div style="position:absolute;left:5%;top:14%;width:30%;z-index:5;color:var(--ink)">
+          <div class="kicker reveal d1" style="margin-bottom:18px">TWO-SLIT INTERFERENCE · LIVE</div>
+          <h1 class="display reveal d2" style="font-size:58px;line-height:.98;color:var(--ink);margin-bottom:14px">
+            One at<br>a Time
+          </h1>
+          <div class="reveal d3" style="width:64px;height:2px;background:var(--accent);margin:18px 0 22px;box-shadow:0 0 12px var(--accent)"></div>
+          <p class="body reveal d3" style="max-width:340px;margin-bottom:22px">
+            Each arrival is a single point. Together they weave a wave.
+          </p>
+          <div class="reveal d4" style="display:flex;flex-direction:column;gap:10px;max-width:340px">
+            <div style="display:flex;align-items:center;gap:10px">
+              <span class="caption" style="width:82px">Mode</span>
+              <div class="seg" id="s1mode">
+                <button data-mode="field" class="active">Continuous Field</button>
+                <button data-mode="photon">Single Photons</button>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span class="caption" style="width:82px">λ · d · L</span>
+              <span class="num" style="font-size:13px;color:var(--muted)">550 nm · 0.25 mm · 1.5 m</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span class="caption" style="width:82px">Δy</span>
+              <span class="num" style="font-size:15px;color:var(--accent)">3.30 mm</span>
+              <span class="caption" style="color:var(--dim)">fringe spacing</span>
+            </div>
+          </div>
+          <div class="reveal d5" style="margin-top:34px;display:flex;gap:14px;align-items:center;color:var(--muted);font-family:var(--font-mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase">
+            <span>→ press right arrow to continue</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 2: Making Fringes Appear — sliders λ, d, L -->
+      <section class="slide" data-slide="2" id="s2">
+        <div class="corner tl">INTERFERENCE · PARAMETERS</div>
+        <div class="corner tr">EXP. 02 / 06</div>
+
+        <div class="scrim-l"></div>
+
+        <canvas id="s2canvas" class="sim" width="1280" height="720"
+                style="position:absolute;left:0;top:0;width:1280px;height:720px;z-index:3;pointer-events:none"></canvas>
+
+        <!-- Left reading + controls -->
+        <div style="position:absolute;left:5%;top:11%;width:29%;z-index:5;color:var(--ink)">
+          <div class="kicker reveal d1" style="margin-bottom:14px">EXPERIMENT 02 · LIVE BENCH</div>
+          <h2 class="title-lg reveal d2" style="margin-bottom:10px">Making Fringes<br>Appear</h2>
+          <p class="body reveal d2" style="font-size:17px;color:var(--muted);max-width:320px;margin-bottom:22px">
+            Tune λ, d, L. The colour follows the wavelength; the spacing obeys Δy = λL / d.
+          </p>
+
+          <div class="reveal d3 slider-row">
+            <div class="lbl"><span class="name">Wavelength λ</span><span class="val" id="s2-lambda-v">550 nm</span></div>
+            <input type="range" id="s2-lambda" min="450" max="650" step="1" value="550">
+          </div>
+          <div class="reveal d3 slider-row">
+            <div class="lbl"><span class="name">Slit separation d</span><span class="val" id="s2-d-v">0.25 mm</span></div>
+            <input type="range" id="s2-d" class="gold" min="0.15" max="0.40" step="0.01" value="0.25">
+          </div>
+          <div class="reveal d4 slider-row">
+            <div class="lbl"><span class="name">Screen distance L</span><span class="val" id="s2-L-v">1.50 m</span></div>
+            <input type="range" id="s2-L" min="1.0" max="2.0" step="0.05" value="1.5">
+          </div>
+
+          <div class="reveal d4" style="margin-top:26px;padding-top:18px;border-top:1px solid rgba(148,164,184,.15)">
+            <div style="display:flex;align-items:baseline;gap:12px">
+              <span class="caption" style="color:var(--muted)">Δy = λL / d</span>
+            </div>
+            <div style="display:flex;align-items:baseline;gap:10px;margin-top:6px">
+              <span class="num" id="s2-dy" style="font-size:36px;color:var(--accent);text-shadow:0 0 20px rgba(82,232,216,.4);letter-spacing:-.01em">3.30</span>
+              <span class="caption" style="color:var(--muted);font-size:14px">mm fringe spacing</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 3: A Thousand Hits, One Pattern — stardust climax -->
+      <section class="slide" data-slide="3" id="s3">
+        <div class="corner tl">DETECTION · ACCUMULATION</div>
+        <div class="corner tr">EXP. 03 / 06</div>
+
+        <div class="scrim-l"></div>
+
+        <canvas id="s3canvas" class="sim" width="1280" height="720"
+                style="position:absolute;left:0;top:0;width:1280px;height:720px;z-index:3;pointer-events:none"></canvas>
+
+        <!-- Left controls -->
+        <div style="position:absolute;left:5%;top:11%;width:24%;z-index:5;color:var(--ink)">
+          <div class="kicker reveal d1" style="margin-bottom:14px">EXPERIMENT 03 · STARDUST</div>
+          <h2 class="title-lg reveal d2" style="margin-bottom:10px;font-size:32px">A Thousand Hits,<br>One Pattern</h2>
+          <p class="body reveal d2" style="font-size:16px;color:var(--muted);max-width:280px;margin-bottom:22px">
+            Send photons one at a time. Each lands as a point; the points assemble into fringes.
+          </p>
+
+          <div class="reveal d3" style="margin-bottom:18px;padding:16px 18px;border:1px solid rgba(82,232,216,.25);border-radius:8px;background:rgba(82,232,216,.03)">
+            <div class="caption" style="color:var(--muted);margin-bottom:6px">PHOTONS DETECTED</div>
+            <div style="display:flex;align-items:baseline;gap:8px">
+              <span class="num" id="s3-count" style="font-size:44px;color:var(--accent);text-shadow:0 0 24px rgba(82,232,216,.5);letter-spacing:-.02em">300</span>
+              <span class="caption" style="color:var(--dim)">/ 2000</span>
+            </div>
+          </div>
+
+          <div class="reveal d3" style="display:flex;flex-direction:column;gap:8px">
+            <button class="btn" id="s3-b1">+1 Photon</button>
+            <button class="btn" id="s3-b100">+100 Burst</button>
+            <button class="btn active" id="s3-bauto">Auto Stream · ON</button>
+            <button class="btn danger" id="s3-bclear">Clear</button>
+          </div>
+
+          <div class="reveal d4" style="margin-top:22px;font-family:var(--font-mono);font-size:11px;color:var(--dim);letter-spacing:.08em;line-height:1.6">
+            λ 550 nm · d 0.25 mm<br>
+            L 1.5 m · Δy 3.30 mm
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 4: Which-Path Information Rewrites Statistics -->
+      <section class="slide" data-slide="4" id="s4">
+        <div class="corner tl">COHERENCE · VISIBILITY</div>
+        <div class="corner tr">EXP. 04 / 06</div>
+
+        <div class="scrim-l"></div>
+
+        <canvas id="s4canvas" class="sim" width="1280" height="720"
+                style="position:absolute;left:0;top:0;width:1280px;height:720px;z-index:3;pointer-events:none"></canvas>
+
+        <div style="position:absolute;left:5%;top:11%;width:27%;z-index:5;color:var(--ink)">
+          <div class="kicker reveal d1" style="margin-bottom:14px">EXPERIMENT 04 · WHICH-PATH</div>
+          <h2 class="title-lg reveal d2" style="margin-bottom:10px;font-size:30px">Which-Path Information<br>Rewrites Statistics</h2>
+          <p class="body reveal d2" style="font-size:16px;color:var(--muted);max-width:320px;margin-bottom:20px">
+            Marking a path leaks information and reduces coherence. Fringes fade into the plain single-slit envelope.
+          </p>
+
+          <div class="reveal d3 slider-row">
+            <div class="lbl"><span class="name">Visibility V</span><span class="val" id="s4-V-v">1.00</span></div>
+            <input type="range" id="s4-V" min="0" max="1" step="0.01" value="1">
+          </div>
+          <div class="reveal d3" style="display:flex;gap:8px;margin-top:4px">
+            <button class="btn" id="s4-preset1" data-v="1">V = 1</button>
+            <button class="btn" id="s4-preset05" data-v="0.5">V = 0.5</button>
+            <button class="btn" id="s4-preset0" data-v="0">V = 0</button>
+          </div>
+
+          <div class="reveal d4" style="margin-top:20px">
+            <button class="btn gold" id="s4-newrun">Start New Run</button>
+            <div class="caption" style="color:var(--dim);margin-top:8px;line-height:1.5">
+              Archives the current run as a muted comparison; fresh hits accumulate from zero.
+            </div>
+          </div>
+
+          <div class="reveal d4" style="margin-top:22px;padding-top:16px;border-top:1px solid rgba(148,164,184,.15)">
+            <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:6px">
+              <span class="caption" style="color:var(--muted)">CURRENT RUN</span>
+              <span class="num" id="s4-count" style="font-size:20px;color:var(--accent)">0</span>
+            </div>
+            <div style="display:flex;align-items:baseline;gap:10px">
+              <span class="caption" style="color:var(--muted)">ARCHIVED</span>
+              <span class="num" id="s4-archived" style="font-size:16px;color:var(--dim)">—</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 5: The Envelope Limits What You See -->
+      <section class="slide" data-slide="5" id="s5">
+        <div class="corner tl">DIFFRACTION · ENVELOPE</div>
+        <div class="corner tr">EXP. 05 / 06</div>
+
+        <div class="scrim-t"></div>
+        <div class="scrim-b"></div>
+
+        <canvas id="s5canvas" class="sim" width="1280" height="720"
+                style="position:absolute;left:0;top:0;width:1280px;height:720px;z-index:3;pointer-events:none"></canvas>
+
+        <!-- Top title -->
+        <div style="position:absolute;left:5%;top:10%;right:5%;z-index:5;color:var(--ink)">
+          <div class="kicker reveal d1" style="margin-bottom:10px">EXPERIMENT 05 · DIFFRACTION ENVELOPE</div>
+          <h2 class="title-lg reveal d2" style="font-size:32px;margin-bottom:6px">The Envelope Limits What You See</h2>
+          <p class="body reveal d2" style="font-size:16px;color:var(--muted);max-width:640px">
+            Widening each slit narrows the single-slit envelope. The fine fringe spacing Δy = λL/d is untouched — only the outer envelope shrinks, and the first null sits at y = λL/a.
+          </p>
+        </div>
+
+        <!-- Bottom controls -->
+        <div style="position:absolute;left:8%;right:8%;bottom:9%;z-index:5;color:var(--ink);display:flex;align-items:center;justify-content:space-between;gap:24px">
+          <div class="reveal d3">
+            <div class="caption" style="color:var(--muted);margin-bottom:8px">SLIT WIDTH a</div>
+            <div class="seg" id="s5-a">
+              <button data-a="0.02">0.02 mm</button>
+              <button data-a="0.04" class="active">0.04 mm</button>
+              <button data-a="0.08">0.08 mm</button>
+            </div>
+          </div>
+          <div class="reveal d3" style="display:flex;gap:36px;align-items:baseline">
+            <div>
+              <div class="caption" style="color:var(--muted)">First null y₀ = λL/a</div>
+              <div class="num" id="s5-y0" style="font-size:24px;color:var(--accent-2);text-shadow:0 0 16px rgba(247,188,92,.35)">16.9 mm</div>
+            </div>
+            <div>
+              <div class="caption" style="color:var(--muted)">Δy = λL/d</div>
+              <div class="num" id="s5-dy" style="font-size:24px;color:var(--accent);text-shadow:0 0 16px rgba(82,232,216,.35)">3.30 mm</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 6: Three Ideas, Never Confused — closing synthesis -->
+      <section class="slide" data-slide="6" id="s6">
+        <div class="corner tl">SYNTHESIS</div>
+        <div class="corner tr">EXP. 06 / 06</div>
+
+        <div class="scrim-l"></div>
+
+        <canvas id="s6canvas" class="sim" width="1280" height="720"
+                style="position:absolute;left:0;top:0;width:1280px;height:720px;z-index:3;pointer-events:none"></canvas>
+
+        <!-- Left closing text -->
+        <div style="position:absolute;left:5%;top:14%;width:29%;z-index:5;color:var(--ink)">
+          <div class="kicker reveal d1" style="margin-bottom:14px">FINAL · THREE IDEAS</div>
+          <h2 class="title-lg reveal d2" style="margin-bottom:14px;font-size:34px;line-height:1.05">Three Ideas,<br>Never Confused</h2>
+
+          <div class="reveal d3" style="display:flex;flex-direction:column;gap:14px;margin-top:18px">
+            <div style="display:flex;gap:12px;align-items:flex-start">
+              <span class="num" style="color:var(--accent);font-size:20px;flex-shrink:0;width:26px">01</span>
+              <div>
+                <div style="font-family:var(--font-display);font-weight:600;font-size:16px;color:var(--ink);margin-bottom:2px">Amplitudes interfere.</div>
+                <div class="body-muted" style="font-size:14px;line-height:1.5">The wave from each slit adds with a phase.</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:12px;align-items:flex-start">
+              <span class="num" style="color:var(--accent-2);font-size:20px;flex-shrink:0;width:26px">02</span>
+              <div>
+                <div style="font-family:var(--font-display);font-weight:600;font-size:16px;color:var(--ink);margin-bottom:2px">Intensity gives probability.</div>
+                <div class="body-muted" style="font-size:14px;line-height:1.5">|ψ|² shapes where a photon is likely to land.</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:12px;align-items:flex-start">
+              <span class="num" style="color:var(--photon);font-size:20px;flex-shrink:0;width:26px">03</span>
+              <div>
+                <div style="font-family:var(--font-display);font-weight:600;font-size:16px;color:var(--ink);margin-bottom:2px">Detection leaves one point.</div>
+                <div class="body-muted" style="font-size:14px;line-height:1.5">A single photon arrives as a single crisp spot.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="reveal d4" style="margin-top:26px;padding-top:18px;border-top:1px solid rgba(148,164,184,.15);font-family:var(--font-mono);font-size:11px;color:var(--dim);letter-spacing:.14em;text-transform:uppercase;line-height:1.6">
+            One at a time.<br>Together, a wave.
+          </div>
+        </div>
+
+        <!-- Right: three bands with focus buttons -->
+        <div style="position:absolute;right:5%;top:14%;width:16%;z-index:5;color:var(--ink);display:flex;flex-direction:column;gap:14px;align-items:flex-end">
+          <div class="reveal d3 caption" style="color:var(--muted);align-self:flex-end">FOCUS</div>
+          <button class="btn reveal d3" id="s6-f1">Continuous Field</button>
+          <button class="btn gold reveal d3" id="s6-f2">Probability Curve</button>
+          <button class="btn reveal d3" id="s6-f3" style="border-color:rgba(124,235,255,.4);color:var(--ink)">Stardust Events</button>
+          <button class="btn reveal d4" id="s6-replay" style="margin-top:10px;background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.25)">Replay 100 Events</button>
+        </div>
+      </section>
+
+      <div class="progress"><i id="prog"></i></div>
+      <div class="nav-dots" id="navDots"></div>
+      <div class="hud">
+        <div class="brand"><b>ONE AT A TIME</b> · TWO-SLIT INTERFERENCE</div>
+        <div class="pager"><span class="cur" id="pgCur">01</span> <span style="opacity:.4">/</span> <span id="pgTot">06</span></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* =============================================================
+ * Fit / scale the 1280×720 stage to the viewport
+ * ============================================================= */
+(function fitSetup(){
+  const deck = document.getElementById('deck');
+  function fit(){
+    const s = Math.min(window.innerWidth/1280, window.innerHeight/720);
+    deck.style.transform = `scale(${s})`;
+  }
+  fit();
+  window.addEventListener('resize', fit);
+})();
+
+/* =============================================================
+ * Global background — subtle drifting stardust + vignette
+ * ============================================================= */
+(function bg(){
+  const cv = document.getElementById('bg-canvas');
+  const ctx = cv.getContext('2d');
+  let W=1280, H=720, DPR=Math.min(1.5, window.devicePixelRatio||1);
+  const particles = [];
+  const N = 140;
+  function resize(){
+    const r = cv.getBoundingClientRect();
+    W = r.width|0; H = r.height|0;
+    cv.width = W*DPR; cv.height = H*DPR;
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+  // Pre-render a soft radial sprite for the dust
+  const sprite = document.createElement('canvas');
+  sprite.width = sprite.height = 64;
+  const sc = sprite.getContext('2d');
+  const grad = sc.createRadialGradient(32,32,0,32,32,32);
+  grad.addColorStop(0,'rgba(200,235,255,1)');
+  grad.addColorStop(.35,'rgba(140,220,240,.55)');
+  grad.addColorStop(1,'rgba(82,232,216,0)');
+  sc.fillStyle = grad;
+  sc.fillRect(0,0,64,64);
+
+  for(let i=0;i<N;i++){
+    particles.push({
+      x: Math.random()*W,
+      y: Math.random()*H,
+      r: 3 + Math.random()*9,
+      vx: (Math.random()-.5)*0.06,
+      vy: (Math.random()-.5)*0.04,
+      a: .08 + Math.random()*.22,
+      tw: Math.random()*Math.PI*2,
+      tws: 0.4 + Math.random()*0.8
+    });
+  }
+
+  let last = performance.now();
+  function tick(t){
+    const dt = Math.min(50, t-last); last = t;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgba(6,10,19,0.16)';
+    ctx.fillRect(0,0,W,H);
+
+    ctx.globalCompositeOperation = 'lighter';
+    for(const p of particles){
+      p.x += p.vx*dt*0.06;
+      p.y += p.vy*dt*0.06;
+      p.tw += p.tws*dt*0.001;
+      if(p.x<-10) p.x=W+10; if(p.x>W+10) p.x=-10;
+      if(p.y<-10) p.y=H+10; if(p.y>H+10) p.y=-10;
+      const alpha = p.a * (0.6 + 0.4*Math.sin(p.tw));
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(sprite, p.x-p.r, p.y-p.r, p.r*2, p.r*2);
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+
+/* =============================================================
+ * Shared physics — exact far-field intensity, seeded CDF sampling
+ * ============================================================= */
+window.QOPT = (function(){
+  // Defaults
+  const DEF = {
+    lambda: 550e-9,   // m
+    d: 0.25e-3,       // slit separation, m
+    a: 0.04e-3,       // slit width, m
+    L: 1.5,           // screen distance, m
+    V: 1.0,           // visibility
+    yMin: -20e-3,     // m
+    yMax: 20e-3,      // m
+    N: 2048           // CDF samples
+  };
+
+  function sinc(x){ return x===0 ? 1 : Math.sin(x)/x; }
+
+  function intensity(y, p){
+    const lam = p.lambda, L=p.L, a=p.a, d=p.d, V=(p.V==null?1.0:p.V);
+    const env = Math.pow(sinc(Math.PI*a*y/(lam*L)), 2);
+    const cos = Math.cos(2*Math.PI*d*y/(lam*L));
+    return env * (1 + V*cos);
+  }
+
+  // Precompute a normalized CDF over y in [yMin,yMax]; returns {ys, cdf}
+  function buildCDF(p){
+    const N = p.N || DEF.N;
+    const yMin = p.yMin != null ? p.yMin : DEF.yMin;
+    const yMax = p.yMax != null ? p.yMax : DEF.yMax;
+    const step = (yMax - yMin)/(N-1);
+    const vals = new Float64Array(N);
+    let sum = 0;
+    for(let i=0;i<N;i++){
+      const y = yMin + i*step;
+      const v = Math.max(0, intensity(y, p));
+      vals[i] = v; sum += v;
+    }
+    if(sum<=0){ // degenerate — uniform
+      for(let i=0;i<N;i++) vals[i] = 1;
+      sum = N;
+    }
+    const cdf = new Float64Array(N);
+    let acc = 0;
+    for(let i=0;i<N;i++){ acc += vals[i]/sum; cdf[i] = acc; }
+    return { cdf, yMin, yMax, step };
+  }
+
+  // Deterministic PRNG (mulberry32)
+  function mulberry32(seed){
+    let a = seed>>>0;
+    return function(){
+      a |= 0; a = a+0x6D2B79F5|0;
+      let t = Math.imul(a ^ a>>>15, 1 | a);
+      t = t + Math.imul(t ^ t>>>7, 61 | t) ^ t;
+      return ((t ^ t>>>14) >>> 0) / 4294967296;
+    };
+  }
+
+  // Sample one y from CDF using binary search
+  function sampleCDF(cdf, u, yMin, step){
+    const N = cdf.length;
+    let lo = 0, hi = N-1;
+    while(lo < hi){
+      const mid = (lo+hi)>>1;
+      if(cdf[mid] < u) lo = mid+1; else hi = mid;
+    }
+    return yMin + lo*step;
+  }
+
+  // Approx visible wavelength -> RGB (approx CIE dominant for teaching)
+  function wavelengthToRGB(wl){
+    // clamp 380..780
+    if(wl<380) wl=380; if(wl>780) wl=780;
+    let r=0,g=0,b=0;
+    if(wl<440){ r=-(wl-440)/60; g=0; b=1; }
+    else if(wl<490){ r=0; g=(wl-440)/50; b=1; }
+    else if(wl<510){ r=0; g=1; b=-(wl-510)/20; }
+    else if(wl<580){ r=(wl-510)/70; g=1; b=0; }
+    else if(wl<645){ r=1; g=-(wl-645)/65; b=0; }
+    else { r=1; g=0; b=0; }
+    // Intensity falloff at edges
+    let f=1;
+    if(wl<420) f = 0.3 + 0.7*(wl-380)/40;
+    else if(wl>700) f = 0.3 + 0.7*(780-wl)/80;
+    const gam = 0.8;
+    const toC = c => Math.round(255*Math.pow(Math.max(0,c*f), gam));
+    return [toC(r),toC(g),toC(b)];
+  }
+
+  function wavelengthToHex(wl){
+    const [r,g,b] = wavelengthToRGB(wl*1e-9);
+    return '#'+[r,g,b].map(x=>x.toString(16).padStart(2,'0')).join('');
+  }
+
+  function wavelengthToCSS(wl, a){
+    const [r,g,b] = wavelengthToRGB(wl*1e-9);
+    return `rgba(${r},${g},${b},${a==null?1:a})`;
+  }
+
+  return { DEF, sinc, intensity, buildCDF, mulberry32, sampleCDF, wavelengthToRGB, wavelengthToHex, wavelengthToCSS };
+})();
+
+/* =============================================================
+ * Navigation controller
+ * ============================================================= */
+(function nav(){
+  const slides = [...document.querySelectorAll('.slide')];
+  const total = slides.length;
+  const prog = document.getElementById('prog');
+  const pgCur = document.getElementById('pgCur');
+  const pgTot = document.getElementById('pgTot');
+  const dotsWrap = document.getElementById('navDots');
+  pgTot.textContent = String(total).padStart(2,'0');
+
+  // Build dots
+  slides.forEach((s,i)=>{
+    const b = document.createElement('button');
+    b.setAttribute('aria-label', 'Go to slide '+(i+1));
+    b.addEventListener('click', e=>{ e.stopPropagation(); goto(i); });
+    dotsWrap.appendChild(b);
+  });
+  const dots = [...dotsWrap.children];
+
+  let cur = 0;
+  function setSlide(n){
+    cur = Math.max(0, Math.min(total-1, n));
+    slides.forEach((s,i)=>{
+      s.classList.remove('active','prev');
+      if(i===cur) s.classList.add('active');
+      else if(i<cur) s.classList.add('prev');
+    });
+    dots.forEach((d,i)=>d.classList.toggle('active', i===cur));
+    pgCur.textContent = String(cur+1).padStart(2,'0');
+    prog.style.width = ((cur+1)/total*100)+'%';
+    // Fire slide init
+    if(window.slideInits && typeof window.slideInits[cur+1] === 'function'){
+      try { window.slideInits[cur+1](slides[cur]); } catch(e){ console.error('slideInit '+(cur+1), e); }
+    }
+    // Notify
+    window.dispatchEvent(new CustomEvent('slidechange', { detail:{ index:cur, oneBased:cur+1 } }));
+  }
+  function goto(n){ setSlide(n); }
+
+  window.addEventListener('keydown', e=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+    if(e.key==='ArrowRight' || e.key==='PageDown' || e.key===' '){ e.preventDefault(); goto(cur+1); }
+    else if(e.key==='ArrowLeft' || e.key==='PageUp'){ e.preventDefault(); goto(cur-1); }
+    else if(e.key==='Home'){ goto(0); }
+    else if(e.key==='End'){ goto(total-1); }
+  });
+  window.addEventListener('load', ()=>window.focus());
+
+  // Initial slide from URL — must run after all inline <script> tags have parsed
+  const initial = parseInt(new URLSearchParams(location.search).get('slide')||'1',10) - 1;
+  function boot(){
+    if(initial>0) setSlide(initial);
+    else setSlide(0);
+  }
+  if(document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+
+  // Stop page flip when clicking inside interactive regions
+  document.addEventListener('click', e=>{
+    if(e.target.closest('input,button,.no-flip')) e.stopPropagation();
+  });
+})();
+</script>
+
+<script>
+/* =============================================================
+ * SLIDE 1 init — quantum optics bench (source → slits → fringes)
+ * ============================================================= */
+window.slideInits[1] = function(section){
+  if(section.__inited) return; section.__inited = true;
+  const cv = document.getElementById('s1bench');
+  const ctx = cv.getContext('2d');
+  const W = 1280, H = 720;
+  const DPR = Math.min(1.5, window.devicePixelRatio||1);
+  cv.width = W*DPR; cv.height = H*DPR;
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+
+  // Bench layout (percentages -> px)
+  const SRC_X = 0.42*W, SRC_Y = 0.5*H;     // laser source
+  const SLIT_X = 0.62*W;                    // barrier x
+  const SLIT_TOP_Y = 0.5*H - 90;
+  const SLIT_BOT_Y = 0.5*H + 90;
+  const SLIT_GAP = 14;                      // physical slit opening px
+  const SCR_X = 0.91*W;                     // detector screen x
+  const SCR_TOP = 0.16*H, SCR_BOT = 0.84*H;
+
+  // Physics defaults (used only for fringe pattern on the screen)
+  const p = { lambda:550e-9, d:0.25e-3, a:0.04e-3, L:1.5, V:1.0 };
+  const cdf = window.QOPT.buildCDF(p);
+
+  // Mode
+  let mode = 'field'; // 'field' | 'photon'
+  const modeWrap = document.getElementById('s1mode');
+  modeWrap.querySelectorAll('button').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      modeWrap.querySelectorAll('button').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+      mode = b.dataset.mode;
+      if(mode==='photon'){
+        // reset photon hits & start fresh stream
+        hits.length = 0;
+        seedHits(0);
+      }
+    });
+  });
+
+  // Photon hits accumulator
+  const hits = [];
+  const MAX_HITS = 1400;
+  let rng = window.QOPT.mulberry32(1337);
+  function yToScreen(y_m){
+    // map y in [-20,+20] mm -> screen pixel
+    const half = (SCR_BOT - SCR_TOP)/2;
+    const cy = (SCR_TOP+SCR_BOT)/2;
+    return cy + (y_m/20e-3)*half;
+  }
+  function seedHits(n){
+    for(let i=0;i<n;i++){
+      const u = rng();
+      const y = window.QOPT.sampleCDF(cdf.cdf, u, cdf.yMin, cdf.step);
+      hits.push({ sx: SCR_X + (Math.random()-.5)*6, sy: yToScreen(y), born: performance.now(), flash: 900 + Math.random()*600 });
+    }
+  }
+  // Pre-seed a few hundred so the cover looks alive immediately
+  seedHits(380);
+
+  // Continuous wavefront state
+  let waveT = 0;
+  const WAVE_SPEED = 60; // px/sec
+  const WAVE_LIFE = 320; // px radius at which wavefront fades
+
+  // Photon wavepackets
+  const packets = [];
+  let lastEmit = 0;
+
+  function drawBenchStatic(){
+    // Barrier
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    // Barrier glow
+    const grd = ctx.createLinearGradient(SLIT_X-2, 0, SLIT_X+2, 0);
+    grd.addColorStop(0,'rgba(247,188,92,0)');
+    grd.addColorStop(.5,'rgba(247,188,92,.85)');
+    grd.addColorStop(1,'rgba(247,188,92,0)');
+    ctx.fillStyle = grd;
+    // Top slab
+    ctx.fillRect(SLIT_X-2, 0.06*H, 4, SLIT_TOP_Y - SLIT_GAP/2 - 0.06*H);
+    // Bottom slab
+    ctx.fillRect(SLIT_X-2, SLIT_BOT_Y + SLIT_GAP/2, 4, H - (SLIT_BOT_Y + SLIT_GAP/2) - 0.06*H);
+    // Bright slit edge highlight
+    ctx.fillStyle = 'rgba(255,220,150,.9)';
+    ctx.fillRect(SLIT_X-1, SLIT_TOP_Y - SLIT_GAP/2, 2, SLIT_GAP);
+    ctx.fillRect(SLIT_X-1, SLIT_BOT_Y + SLIT_GAP/2, 2, SLIT_GAP);
+    // Slit apertures glow (additive)
+    ctx.globalCompositeOperation = 'lighter';
+    for(const yy of [SLIT_TOP_Y, SLIT_BOT_Y]){
+      const rg = ctx.createRadialGradient(SLIT_X, yy, 0, SLIT_X, yy, 40);
+      rg.addColorStop(0,'rgba(255,230,170,.9)');
+      rg.addColorStop(.3,'rgba(247,188,92,.5)');
+      rg.addColorStop(1,'rgba(247,188,92,0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(SLIT_X-40, yy-40, 80, 80);
+    }
+    // Source glow
+    const srg = ctx.createRadialGradient(SRC_X, SRC_Y, 0, SRC_X, SRC_Y, 60);
+    srg.addColorStop(0,'rgba(200,255,240,1)');
+    srg.addColorStop(.15,'rgba(82,232,216,.9)');
+    srg.addColorStop(.5,'rgba(82,232,216,.35)');
+    srg.addColorStop(1,'rgba(82,232,216,0)');
+    ctx.fillStyle = srg;
+    ctx.fillRect(SRC_X-60, SRC_Y-60, 120, 120);
+    // Source core
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(SRC_X, SRC_Y, 4, 0, Math.PI*2); ctx.fill();
+    // Screen vertical frame
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = 'rgba(148,164,184,.25)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(SCR_X+8, SCR_TOP);
+    ctx.lineTo(SCR_X+8, SCR_BOT);
+    ctx.stroke();
+    // Tick marks
+    ctx.strokeStyle = 'rgba(148,164,184,.15)';
+    for(let y=SCR_TOP;y<=SCR_BOT;y+=32){
+      ctx.beginPath(); ctx.moveTo(SCR_X+8, y); ctx.lineTo(SCR_X+12, y); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawWavefronts(dt){
+    waveT += dt;
+    // Emit a wavefront every ~0.18s
+    if(waveT > 180){
+      waveT = 0;
+    }
+    // Draw continuous expanding arcs from source, clipped to right of source
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const N = 14;
+    for(let i=0;i<N;i++){
+      const phase = ((waveT/1000)*WAVE_SPEED + i*(WAVE_LIFE/N));
+      const r = Math.max(0, phase % WAVE_LIFE);
+      const alpha = Math.max(0, 1 - r/WAVE_LIFE) * 0.5;
+      if(alpha<0.02) continue;
+      // Arc centered at source, only right half, but only until we hit barrier
+      const maxR = Math.min(r, SLIT_X - SRC_X);
+      if(maxR < 6) continue;
+      ctx.strokeStyle = `rgba(82,232,216,${alpha})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(SRC_X, SRC_Y, maxR, -Math.PI/2, Math.PI/2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // After the barrier: draw two sets of wavefronts from each slit (interference)
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const N2 = 20;
+    const speed2 = 48;
+    const life2 = 480;
+    for(const yy of [SLIT_TOP_Y, SLIT_BOT_Y]){
+      for(let i=0;i<N2;i++){
+        const phase = ((waveT/1000)*speed2 + i*(life2/N2));
+        const r = Math.max(0, phase % life2);
+        const alpha = Math.max(0, 1 - r/life2) * 0.42;
+        if(alpha<0.02) continue;
+        ctx.strokeStyle = `rgba(120,240,220,${alpha})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        // arc opening rightward from slit
+        ctx.arc(SLIT_X, yy, r, -Math.PI/2, Math.PI/2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawFringesOnScreen(){
+    // Draw the intensity pattern on the detector screen
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    // Draw a vertical luminous fringe column on the screen
+    const colX = SCR_X + 20;
+    const colW = 26;
+    // Precompute intensity profile at screen x
+    const rows = 220;
+    for(let i=0;i<rows;i++){
+      const y = SCR_TOP + (i/(rows-1))*(SCR_BOT - SCR_TOP);
+      // Map screen y back to physical y (m)
+      const yPhys = ((y - (SCR_TOP+SCR_BOT)/2) / ((SCR_BOT-SCR_TOP)/2)) * 20e-3;
+      const I = Math.max(0, window.QOPT.intensity(yPhys, p));
+      // Normalize roughly: envelope peak ~1, fringe peak up to 2
+      const a = Math.min(1, I*0.9);
+      if(a<0.02) continue;
+      // Emerald-cyan fringe glow
+      const grad = ctx.createRadialGradient(colX, y, 0, colX, y, colW);
+      grad.addColorStop(0, `rgba(180,255,240,${a*0.85})`);
+      grad.addColorStop(.3, `rgba(82,232,216,${a*0.55})`);
+      grad.addColorStop(1, 'rgba(82,232,216,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(colX-colW, y-2, colW*2, 4);
+    }
+    ctx.restore();
+  }
+
+  function drawPhotonPackets(dt, now){
+    // Emit a new wavepacket every 220ms
+    if(now - lastEmit > 220){
+      lastEmit = now;
+      // Start from source; aim at midpoint between slits, but conceptually "goes through both"
+      packets.push({
+        x: SRC_X + 8, y: SRC_Y,
+        vx: 90, vy: 0,
+        born: now
+      });
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for(let i=packets.length-1;i>=0;i--){
+      const pk = packets[i];
+      pk.x += pk.vx * dt/1000;
+      // Draw a glowing wavepacket (soft elliptical glow)
+      const r = 14;
+      const rg = ctx.createRadialGradient(pk.x, pk.y, 0, pk.x, pk.y, r);
+      rg.addColorStop(0,'rgba(255,255,255,.95)');
+      rg.addColorStop(.25,'rgba(124,235,255,.7)');
+      rg.addColorStop(.6,'rgba(82,232,216,.3)');
+      rg.addColorStop(1,'rgba(82,232,216,0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(pk.x-r, pk.y-r, r*2, r*2);
+      // Core
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(pk.x, pk.y, 2, 0, Math.PI*2); ctx.fill();
+
+      if(pk.x >= SLIT_X - 2){
+        // Photon reached the barrier: sample a hit on the screen with the true distribution
+        const u = Math.random();
+        const y = window.QOPT.sampleCDF(cdf.cdf, u, cdf.yMin, cdf.step);
+        hits.push({ sx: SCR_X + 18 + (Math.random()-.5)*10, sy: yToScreen(y), born: now, flash: 1200 });
+        if(hits.length > MAX_HITS) hits.shift();
+        packets.splice(i,1);
+      } else if(pk.x > W){
+        packets.splice(i,1);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawHits(now){
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for(const h of hits){
+      const age = now - h.born;
+      const flash = Math.max(0, 1 - age/h.flash);
+      // Stardust steady dot
+      const rg = ctx.createRadialGradient(h.sx, h.sy, 0, h.sx, h.sy, 6);
+      rg.addColorStop(0, `rgba(255,255,255,${0.75 + flash*0.25})`);
+      rg.addColorStop(.35, `rgba(124,235,255,${0.55 + flash*0.4})`);
+      rg.addColorStop(1, 'rgba(124,235,255,0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(h.sx-6, h.sy-6, 12, 12);
+      // Flash burst (bigger when just landed)
+      if(flash > 0.02){
+        const rr = 6 + (1-flash)*18;
+        const rg2 = ctx.createRadialGradient(h.sx, h.sy, 0, h.sx, h.sy, rr);
+        rg2.addColorStop(0, `rgba(255,255,255,${flash*0.9})`);
+        rg2.addColorStop(.4, `rgba(180,240,255,${flash*0.5})`);
+        rg2.addColorStop(1, 'rgba(124,235,255,0)');
+        ctx.fillStyle = rg2;
+        ctx.fillRect(h.sx-rr, h.sy-rr, rr*2, rr*2);
+      }
+    }
+    ctx.restore();
+  }
+
+  // Screen frame (drawn on top of fringes/hits for a "phosphor tube" feel)
+  function drawScreenFrame(){
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = 'rgba(247,188,92,.35)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(SCR_X+6, SCR_TOP-4, 34, SCR_BOT-SCR_TOP+8);
+    // Label
+    ctx.fillStyle = 'rgba(148,164,184,.6)';
+    ctx.font = '10px "JetBrains Mono", monospace';
+    ctx.fillText('DETECTOR', SCR_X+6, SCR_TOP-10);
+    ctx.restore();
+  }
+
+  let last = performance.now();
+  let rafId = null;
+  function tick(now){
+    if(!section.classList.contains('active')){
+      rafId = null; return;
+    }
+    const dt = Math.max(0, Math.min(50, now-last)); last = now;
+    // Clear with slight trail for photon mode, full clear otherwise
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0,0,W,H);
+
+    // 1) wavefronts (field mode only) OR photon packets (photon mode)
+    if(mode==='field'){
+      drawWavefronts(dt);
+    } else {
+      drawPhotonPackets(dt, now);
+    }
+
+    // 2) bench static (barrier, source, screen frame)
+    drawBenchStatic();
+
+    // 3) fringes on screen (field mode: crisp pattern; photon mode: skip — stardust is the pattern)
+    if(mode==='field'){
+      drawFringesOnScreen();
+    }
+
+    // 4) hits (photon mode)
+    if(mode==='photon'){
+      drawHits(now);
+    }
+
+    // 5) screen frame
+    drawScreenFrame();
+
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function start(){
+    if(rafId==null){ last = performance.now(); rafId = requestAnimationFrame(tick); }
+  }
+  function stop(){
+    if(rafId!=null){ cancelAnimationFrame(rafId); rafId=null; }
+  }
+
+  // Restart on slide re-activation
+  window.addEventListener('slidechange', (e)=>{
+    if(e.detail.oneBased===1) start(); else stop();
+  });
+
+  start();
+};
+
+/* =============================================================
+ * SLIDE 2 init — parameter lab: λ, d, L sliders drive live bench
+ * ============================================================= */
+window.slideInits[2] = function(section){
+  if(section.__inited) return; section.__inited = true;
+  const cv = document.getElementById('s2canvas');
+  const ctx = cv.getContext('2d');
+  const W = 1280, H = 720;
+  const DPR = Math.min(1.5, window.devicePixelRatio||1);
+  cv.width = W*DPR; cv.height = H*DPR;
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+
+  // Layout for slide 2: right side hosts the wide fringe screen + intensity curve
+  // Screen occupies x=40%..80%, y=14%..60%. Curve occupies x=40%..94%, y=65%..88%.
+  const SCR_X1 = 0.40*W, SCR_X2 = 0.80*W;
+  const SCR_Y1 = 0.14*H, SCR_Y2 = 0.60*H;
+  const CUR_X1 = 0.40*W, CUR_X2 = 0.94*W;
+  const CUR_Y1 = 0.65*H, CUR_Y2 = 0.88*H;
+
+  // Physics state
+  const state = {
+    lambda: 550e-9,
+    d: 0.25e-3,
+    a: 0.04e-3,
+    L: 1.5,
+    V: 1.0
+  };
+
+  const lambdaEl = document.getElementById('s2-lambda');
+  const dEl = document.getElementById('s2-d');
+  const LEl = document.getElementById('s2-L');
+  const lambdaV = document.getElementById('s2-lambda-v');
+  const dV = document.getElementById('s2-d-v');
+  const LV = document.getElementById('s2-L-v');
+  const dyEl = document.getElementById('s2-dy');
+
+  function updateReadouts(){
+    lambdaV.textContent = Math.round(state.lambda*1e9) + ' nm';
+    dV.textContent = (state.d*1e3).toFixed(2) + ' mm';
+    LV.textContent = state.L.toFixed(2) + ' m';
+    const dy_mm = state.lambda * state.L / state.d * 1e3;
+    dyEl.textContent = dy_mm.toFixed(2);
+  }
+  updateReadouts();
+
+  function onChange(){
+    state.lambda = parseFloat(lambdaEl.value)*1e-9;
+    state.d = parseFloat(dEl.value)*1e-3;
+    state.L = parseFloat(LEl.value);
+    updateReadouts();
+  }
+  lambdaEl.addEventListener('input', onChange);
+  dEl.addEventListener('input', onChange);
+  LEl.addEventListener('input', onChange);
+
+  // Animation state
+  let waveT = 0;
+  let last = performance.now();
+  let rafId = null;
+
+  // Precompute the intensity profile for the current state each frame
+  function drawFringeScreen(){
+    // The screen shows the actual colored interference pattern as smooth vertical bands.
+    const cols = 240;
+    const cellW = (SCR_X2 - SCR_X1) / cols;
+    const [r,g,b] = window.QOPT.wavelengthToRGB(state.lambda*1e9);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for(let i=0;i<cols;i++){
+      const yPhys = ((i/(cols-1)) - 0.5) * 40e-3;
+      const I = Math.max(0, window.QOPT.intensity(yPhys, state));
+      const norm = Math.min(1, I / 1.6);
+      if(norm < 0.02) continue;
+      const x = SCR_X1 + i*cellW;
+      // Vertical gradient for soft top/bottom falloff — one pass, no cell gaps
+      const grad = ctx.createLinearGradient(0, SCR_Y1, 0, SCR_Y2);
+      grad.addColorStop(0, `rgba(${r},${g},${b},0)`);
+      grad.addColorStop(0.15, `rgba(${r},${g},${b},${norm*0.5})`);
+      grad.addColorStop(0.5, `rgba(${r},${g},${b},${norm*0.95})`);
+      grad.addColorStop(0.85, `rgba(${r},${g},${b},${norm*0.5})`);
+      grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, SCR_Y1, cellW + 1, SCR_Y2 - SCR_Y1);
+    }
+    // Add a bright core pass for the strongest fringes
+    for(let i=0;i<cols;i++){
+      const yPhys = ((i/(cols-1)) - 0.5) * 40e-3;
+      const I = Math.max(0, window.QOPT.intensity(yPhys, state));
+      const norm = Math.min(1, I / 1.6);
+      if(norm < 0.55) continue;
+      const x = SCR_X1 + i*cellW;
+      const a = (norm - 0.55) * 2 * 0.6;
+      const grad = ctx.createLinearGradient(0, SCR_Y1, 0, SCR_Y2);
+      grad.addColorStop(0, 'rgba(255,255,255,0)');
+      grad.addColorStop(0.5, `rgba(255,255,255,${a})`);
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, SCR_Y1, cellW + 1, SCR_Y2 - SCR_Y1);
+    }
+    ctx.restore();
+  }
+
+  function drawScreenFrame(){
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    // Frame
+    ctx.strokeStyle = 'rgba(247,188,92,.35)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(SCR_X1-2, SCR_Y1-2, SCR_X2-SCR_X1+4, SCR_Y2-SCR_Y1+4);
+    // Label
+    ctx.fillStyle = 'rgba(148,164,184,.75)';
+    ctx.font = '10px "JetBrains Mono", monospace';
+    ctx.fillText('DETECTOR SCREEN · y ∈ [-20, +20] mm', SCR_X1, SCR_Y1-10);
+    // Axis ticks (bottom)
+    ctx.strokeStyle = 'rgba(148,164,184,.3)';
+    ctx.beginPath();
+    ctx.moveTo(SCR_X1, SCR_Y2+6);
+    ctx.lineTo(SCR_X2, SCR_Y2+6);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(148,164,184,.6)';
+    ctx.font = '10px "JetBrains Mono", monospace';
+    const marks = [-20,-10,0,10,20];
+    for(const m of marks){
+      const x = SCR_X1 + ((m+20)/40) * (SCR_X2-SCR_X1);
+      ctx.beginPath();
+      ctx.moveTo(x, SCR_Y2+4);
+      ctx.lineTo(x, SCR_Y2+10);
+      ctx.stroke();
+      ctx.fillText((m>0?'+':'')+m, x-8, SCR_Y2+22);
+    }
+    ctx.restore();
+  }
+
+  function drawIntensityCurve(){
+    // Draw the intensity I(y) as a curve in the bottom plot area
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    // Axes
+    ctx.strokeStyle = 'rgba(148,164,184,.25)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(CUR_X1, CUR_Y1);
+    ctx.lineTo(CUR_X1, CUR_Y2);
+    ctx.lineTo(CUR_X2, CUR_Y2);
+    ctx.stroke();
+    // y-axis label
+    ctx.fillStyle = 'rgba(148,164,184,.7)';
+    ctx.font = '10px "JetBrains Mono", monospace';
+    ctx.fillText('I(y)', CUR_X1-24, CUR_Y1+10);
+    ctx.fillText('y (mm)', CUR_X2-30, CUR_Y2+16);
+    // Zero baseline
+    ctx.strokeStyle = 'rgba(148,164,184,.1)';
+    ctx.setLineDash([3,3]);
+    ctx.beginPath();
+    ctx.moveTo(CUR_X1, CUR_Y2-2);
+    ctx.lineTo(CUR_X2, CUR_Y2-2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // Envelope (dashed gold)
+    ctx.strokeStyle = 'rgba(247,188,92,.6)';
+    ctx.setLineDash([4,4]);
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    const N = 400;
+    for(let i=0;i<=N;i++){
+      const u = i/N;
+      const yPhys = (u-0.5)*40e-3;
+      const env = Math.pow(window.QOPT.sinc(Math.PI*state.a*yPhys/(state.lambda*state.L)), 2);
+      const x = CUR_X1 + u*(CUR_X2-CUR_X1);
+      const y = CUR_Y2 - env * (CUR_Y2-CUR_Y1)*0.85;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // Interference curve (solid emerald with glow)
+    const [r,g,b] = window.QOPT.wavelengthToRGB(state.lambda*1e9);
+    // Glow pass
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = `rgba(${r},${g},${b},.55)`;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    for(let i=0;i<=N;i++){
+      const u = i/N;
+      const yPhys = (u-0.5)*40e-3;
+      const I = Math.max(0, window.QOPT.intensity(yPhys, state));
+      const norm = Math.min(1, I/2);
+      const x = CUR_X1 + u*(CUR_X2-CUR_X1);
+      const y = CUR_Y2 - norm * (CUR_Y2-CUR_Y1)*0.85;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    // Sharp core
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = `rgba(${r},${g},${b},1)`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for(let i=0;i<=N;i++){
+      const u = i/N;
+      const yPhys = (u-0.5)*40e-3;
+      const I = Math.max(0, window.QOPT.intensity(yPhys, state));
+      const norm = Math.min(1, I/2);
+      const x = CUR_X1 + u*(CUR_X2-CUR_X1);
+      const y = CUR_Y2 - norm * (CUR_Y2-CUR_Y1)*0.85;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+
+    // Mark Δy on the x-axis: distance between adjacent maxima near center
+    const dy_mm = state.lambda * state.L / state.d * 1e3;
+    const dy_px = (dy_mm/40) * (CUR_X2-CUR_X1);
+    const cx = CUR_X1 + (CUR_X2-CUR_X1)/2;
+    ctx.strokeStyle = 'rgba(82,232,216,.9)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(cx - dy_px/2, CUR_Y2-2);
+    ctx.lineTo(cx - dy_px/2, CUR_Y2+8);
+    ctx.lineTo(cx + dy_px/2, CUR_Y2+8);
+    ctx.lineTo(cx + dy_px/2, CUR_Y2-2);
+    ctx.stroke();
+    // Δy label
+    ctx.fillStyle = 'rgba(82,232,216,1)';
+    ctx.font = '11px "JetBrains Mono", monospace';
+    ctx.fillText('Δy = '+dy_mm.toFixed(2)+' mm', cx-38, CUR_Y2+22);
+    ctx.restore();
+  }
+
+  // Animated shimmer overlay on the screen for "live" feel
+  function drawShimmer(now){
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const t = (now % 4000) / 4000;
+    const x = SCR_X1 + t * (SCR_X2 - SCR_X1);
+    const grad = ctx.createLinearGradient(x-40, 0, x+40, 0);
+    grad.addColorStop(0, 'rgba(255,255,255,0)');
+    grad.addColorStop(.5, 'rgba(255,255,255,.06)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(SCR_X1, SCR_Y1, SCR_X2-SCR_X1, SCR_Y2-SCR_Y1);
+    ctx.restore();
+  }
+
+  function tick(now){
+    if(!section.classList.contains('active')){ rafId = null; return; }
+    const dt = Math.max(0, Math.min(50, now-last)); last = now;
+    waveT += dt;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0,0,W,H);
+
+    drawFringeScreen();
+    drawScreenFrame();
+    drawShimmer(now);
+    drawIntensityCurve();
+
+    rafId = requestAnimationFrame(tick);
+  }
+  function start(){
+    if(rafId==null){ last = performance.now(); rafId = requestAnimationFrame(tick); }
+  }
+  function stop(){
+    if(rafId!=null){ cancelAnimationFrame(rafId); rafId=null; }
+  }
+  window.addEventListener('slidechange', (e)=>{
+    if(e.detail.oneBased===2) start(); else stop();
+  });
+  start();
+};
+
+/* =============================================================
+ * SLIDE 3 init — stardust climax: wide phosphor band + histogram
+ * ============================================================= */
+window.slideInits[3] = function(section){
+  if(section.__inited) return; section.__inited = true;
+  const cv = document.getElementById('s3canvas');
+  const ctx = cv.getContext('2d');
+  const W = 1280, H = 720;
+  const DPR = Math.min(1.5, window.devicePixelRatio||1);
+  cv.width = W*DPR; cv.height = H*DPR;
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+
+  // Wide phosphor band: x=34%..95%, y=18%..58%
+  const PH_X1 = 0.34*W, PH_X2 = 0.95*W;
+  const PH_Y1 = 0.18*H, PH_Y2 = 0.58*H;
+  // Histogram: x=34%..95%, y=67%..83%
+  const HG_X1 = 0.34*W, HG_X2 = 0.95*W;
+  const HG_Y1 = 0.67*H, HG_Y2 = 0.83*H;
+
+  const state = { lambda:550e-9, d:0.25e-3, a:0.04e-3, L:1.5, V:1.0 };
+  const cdf = window.QOPT.buildCDF(state);
+
+  const MAX_HITS = 2000;
+  let rng = window.QOPT.mulberry32(9001);
+  const hits = [];
+
+  // Map physical y (m) to phosphor x pixel (across wide band)
+  function yToPx(y_m){
+    const u = (y_m - cdf.yMin) / (cdf.yMax - cdf.yMin);
+    return PH_X1 + u * (PH_X2 - PH_X1);
+  }
+
+  function addHit(seedY){
+    let y;
+    if(seedY != null) y = seedY;
+    else {
+      const u = rng();
+      y = window.QOPT.sampleCDF(cdf.cdf, u, cdf.yMin, cdf.step);
+    }
+    // Vertical scatter within the phosphor band (small gaussian-ish)
+    const cy = (PH_Y1 + PH_Y2)/2;
+    const halfH = (PH_Y2 - PH_Y1)/2;
+    // Random y position within band, denser near center
+    const v = (Math.random() + Math.random() + Math.random() - 1.5) / 1.5; // ~triangular in [-1,1]
+    hits.push({
+      x: yToPx(y) + (Math.random()-.5)*2,
+      y: cy + v * halfH * 0.92,
+      born: performance.now(),
+      flash: 1000 + Math.random()*600,
+      yPhys: y
+    });
+    if(hits.length > MAX_HITS) hits.shift();
+  }
+
+  // Pre-seed 300 hits so Frame 1 sparkles with emerging fringes
+  for(let i=0;i<300;i++) addHit();
+
+  const countEl = document.getElementById('s3-count');
+  const b1 = document.getElementById('s3-b1');
+  const b100 = document.getElementById('s3-b100');
+  const bauto = document.getElementById('s3-bauto');
+  const bclear = document.getElementById('s3-bclear');
+
+  let autoStream = true;
+  function updateCount(){ countEl.textContent = String(hits.length); }
+  updateCount();
+
+  b1.addEventListener('click', ()=>{ addHit(); updateCount(); });
+  b100.addEventListener('click', ()=>{ for(let i=0;i<100;i++) addHit(); updateCount(); });
+  bauto.addEventListener('click', ()=>{
+    autoStream = !autoStream;
+    bauto.classList.toggle('active', autoStream);
+    bauto.textContent = 'Auto Stream · ' + (autoStream?'ON':'OFF');
+  });
+  bclear.addEventListener('click', ()=>{ hits.length = 0; updateCount(); });
+
+  let lastAuto = 0;
+  const AUTO_INTERVAL = 60; // ms between auto hits
+
+  function drawPhosphorFrame(now){
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    // Backplate: very subtle dark panel with soft border
+    const grd = ctx.createLinearGradient(0, PH_Y1, 0, PH_Y2);
+    grd.addColorStop(0, 'rgba(6,10,19,.4)');
+    grd.addColorStop(.5, 'rgba(10,20,35,.55)');
+    grd.addColorStop(1, 'rgba(6,10,19,.4)');
+    ctx.fillStyle = grd;
+    ctx.fillRect(PH_X1, PH_Y1, PH_X2-PH_X1, PH_Y2-PH_Y1);
+    // Border
+    ctx.strokeStyle = 'rgba(247,188,92,.35)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(PH_X1-0.5, PH_Y1-0.5, PH_X2-PH_X1+1, PH_Y2-PH_Y1+1);
+    // Label
+    ctx.fillStyle = 'rgba(148,164,184,.75)';
+    ctx.font = '10px "JetBrains Mono", monospace';
+    ctx.fillText('PHOSPHOR DETECTOR · y ∈ [-20, +20] mm', PH_X1, PH_Y1-10);
+    // X-axis ticks
+    ctx.strokeStyle = 'rgba(148,164,184,.3)';
+    ctx.beginPath();
+    ctx.moveTo(PH_X1, PH_Y2+6);
+    ctx.lineTo(PH_X2, PH_Y2+6);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(148,164,184,.55)';
+    const marks = [-20,-10,0,10,20];
+    for(const m of marks){
+      const x = PH_X1 + ((m+20)/40) * (PH_X2-PH_X1);
+      ctx.beginPath();
+      ctx.moveTo(x, PH_Y2+4);
+      ctx.lineTo(x, PH_Y2+10);
+      ctx.stroke();
+      ctx.fillText((m>0?'+':'')+m, x-8, PH_Y2+22);
+    }
+    ctx.restore();
+  }
+
+  function drawHits(now){
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for(const h of hits){
+      const age = now - h.born;
+      const flash = Math.max(0, 1 - age/h.flash);
+      // Steady stardust
+      const rg = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, 5);
+      rg.addColorStop(0, `rgba(255,255,255,${0.75 + flash*0.25})`);
+      rg.addColorStop(.35, `rgba(124,235,255,${0.55 + flash*0.4})`);
+      rg.addColorStop(1, 'rgba(124,235,255,0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(h.x-5, h.y-5, 10, 10);
+      // Flash burst
+      if(flash > 0.02){
+        const rr = 6 + (1-flash)*16;
+        const rg2 = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, rr);
+        rg2.addColorStop(0, `rgba(255,255,255,${flash*0.9})`);
+        rg2.addColorStop(.4, `rgba(180,240,255,${flash*0.5})`);
+        rg2.addColorStop(1, 'rgba(124,235,255,0)');
+        ctx.fillStyle = rg2;
+        ctx.fillRect(h.x-rr, h.y-rr, rr*2, rr*2);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawHistogram(){
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    // Backplate
+    ctx.fillStyle = 'rgba(10,20,35,.35)';
+    ctx.fillRect(HG_X1, HG_Y1, HG_X2-HG_X1, HG_Y2-HG_Y1);
+    ctx.strokeStyle = 'rgba(148,164,184,.2)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(HG_X1-0.5, HG_Y1-0.5, HG_X2-HG_X1+1, HG_Y2-HG_Y1+1);
+
+    // Bin the hits
+    const N_BINS = 80;
+    const bins = new Float64Array(N_BINS);
+    for(const h of hits){
+      const u = (h.yPhys - cdf.yMin) / (cdf.yMax - cdf.yMin);
+      const b = Math.max(0, Math.min(N_BINS-1, Math.floor(u * N_BINS)));
+      bins[b]++;
+    }
+    let maxBin = 0;
+    for(let i=0;i<N_BINS;i++) if(bins[i]>maxBin) maxBin = bins[i];
+    if(maxBin === 0) maxBin = 1;
+
+    // Draw bars
+    ctx.globalCompositeOperation = 'lighter';
+    const barW = (HG_X2-HG_X1) / N_BINS;
+    for(let i=0;i<N_BINS;i++){
+      const v = bins[i] / maxBin;
+      if(v < 0.01) continue;
+      const x = HG_X1 + i*barW;
+      const h = v * (HG_Y2 - HG_Y1) * 0.85;
+      const grd = ctx.createLinearGradient(0, HG_Y2-h, 0, HG_Y2);
+      grd.addColorStop(0, 'rgba(124,235,255,.85)');
+      grd.addColorStop(.6, 'rgba(82,232,216,.55)');
+      grd.addColorStop(1, 'rgba(82,232,216,.15)');
+      ctx.fillStyle = grd;
+      ctx.fillRect(x, HG_Y2-h, barW-0.5, h);
+    }
+
+    // Theoretical curve overlay (solid emerald)
+    ctx.globalCompositeOperation = 'source-over';
+    // Compute theoretical normalized intensity
+    const N_C = 400;
+    const theo = new Float64Array(N_C);
+    let maxTheo = 0;
+    for(let i=0;i<N_C;i++){
+      const yPhys = ((i/(N_C-1)) - 0.5) * 40e-3;
+      const I = Math.max(0, window.QOPT.intensity(yPhys, state));
+      theo[i] = I;
+      if(I>maxTheo) maxTheo = I;
+    }
+    // Draw with glow
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(82,232,216,.7)';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    for(let i=0;i<N_C;i++){
+      const x = HG_X1 + (i/(N_C-1))*(HG_X2-HG_X1);
+      const y = HG_Y2 - (theo[i]/maxTheo) * (HG_Y2-HG_Y1)*0.85;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = 'rgba(200,255,240,.95)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for(let i=0;i<N_C;i++){
+      const x = HG_X1 + (i/(N_C-1))*(HG_X2-HG_X1);
+      const y = HG_Y2 - (theo[i]/maxTheo) * (HG_Y2-HG_Y1)*0.85;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+
+    // Axis label
+    ctx.fillStyle = 'rgba(148,164,184,.7)';
+    ctx.font = '10px "JetBrains Mono", monospace';
+    ctx.fillText('HISTOGRAM · theoretical I(y) overlay', HG_X1, HG_Y1-8);
+    ctx.restore();
+  }
+
+  let last = performance.now();
+  let rafId = null;
+
+  function tick(now){
+    if(!section.classList.contains('active')){ rafId = null; return; }
+    const dt = Math.max(0, Math.min(50, now-last)); last = now;
+
+    // Auto stream
+    if(autoStream && now - lastAuto > AUTO_INTERVAL && hits.length < MAX_HITS){
+      lastAuto = now;
+      // Add 2 hits per tick for good accumulation
+      addHit(); addHit();
+      updateCount();
+    }
+
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0,0,W,H);
+
+    drawPhosphorFrame(now);
+    drawHits(now);
+    drawHistogram();
+
+    rafId = requestAnimationFrame(tick);
+  }
+  function start(){
+    if(rafId==null){ last = performance.now(); rafId = requestAnimationFrame(tick); }
+  }
+  function stop(){
+    if(rafId!=null){ cancelAnimationFrame(rafId); rafId=null; }
+  }
+  window.addEventListener('slidechange', (e)=>{
+    if(e.detail.oneBased===3) start(); else stop();
+  });
+  start();
+};
+
+/* =============================================================
+ * SLIDE 4 init — Visibility V: which-path info washes out fringes
+ * ============================================================= */
+window.slideInits[4] = function(section){
+  if(section.__inited) return; section.__inited = true;
+  const cv = document.getElementById('s4canvas');
+  const ctx = cv.getContext('2d');
+  const W = 1280, H = 720;
+  const DPR = Math.min(1.5, window.devicePixelRatio||1);
+  cv.width = W*DPR; cv.height = H*DPR;
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+
+  // Right panel: x=33%..95%, y=15%..85%
+  const P_X1 = 0.33*W, P_X2 = 0.95*W;
+  const P_Y1 = 0.15*H, P_Y2 = 0.85*H;
+
+  const base = { lambda:550e-9, d:0.25e-3, a:0.04e-3, L:1.5 };
+  let V = 1.0;
+  const currentState = () => ({ ...base, V });
+
+  const VEl = document.getElementById('s4-V');
+  const VVal = document.getElementById('s4-V-v');
+  const countEl = document.getElementById('s4-count');
+  const archEl = document.getElementById('s4-archived');
+  const newRunBtn = document.getElementById('s4-newrun');
+
+  // Two datasets: current hits + archived hits
+  let hits = [];
+  let archived = null; // { hits: [...], V: number }
+  let rng = window.QOPT.mulberry32(4242);
+
+  // Rebuild CDF whenever V changes
+  let cdf = window.QOPT.buildCDF(currentState());
+
+  function yToPx(y_m){
+    const u = (y_m - cdf.yMin) / (cdf.yMax - cdf.yMin);
+    return P_X1 + u * (P_X2 - P_X1);
+  }
+
+  function addHit(){
+    const u = rng();
+    const y = window.QOPT.sampleCDF(cdf.cdf, u, cdf.yMin, cdf.step);
+    const cy = (P_Y1 + P_Y2)/2;
+    const halfH = (P_Y2 - P_Y1)/2;
+    const v = (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+    hits.push({
+      x: yToPx(y) + (Math.random()-.5)*2,
+      y: cy + v * halfH * 0.9,
+      born: performance.now(),
+      flash: 1000,
+      yPhys: y
+    });
+    if(hits.length > 2000) hits.shift();
+  }
+
+  function updateCount(){ countEl.textContent = String(hits.length); }
+  updateCount();
+  archEl.textContent = '—';
+
+  VEl.addEventListener('input', ()=>{
+    V = parseFloat(VEl.value);
+    VVal.textContent = V.toFixed(2);
+    // Rebuild CDF — but do NOT modify already-recorded hits
+    cdf = window.QOPT.buildCDF(currentState());
+  });
+  ['s4-preset1','s4-preset05','s4-preset0'].forEach(id=>{
+    document.getElementById(id).addEventListener('click', (e)=>{
+      const v = parseFloat(e.currentTarget.dataset.v);
+      VEl.value = v;
+      V = v;
+      VVal.textContent = v.toFixed(2);
+      cdf = window.QOPT.buildCDF(currentState());
+    });
+  });
+  newRunBtn.addEventListener('click', ()=>{
+    if(hits.length > 0){
+      archived = { hits: hits.slice(), V: V };
+      archEl.textContent = archived.hits.length + ' @ V='+archived.V.toFixed(2);
+    }
+    hits = [];
+    rng = window.QOPT.mulberry32(Date.now() & 0xffffffff);
+    updateCount();
+  });
+
+  // Pre-seed: start with a nice archived dataset at V=1, then a fresh run also at V=1
+  // so the user sees both the archived curve and fresh accumulating hits on frame 1.
+  (function preseed(){
+    // Archived: 800 hits at V=1 (pure interference)
+    const cdfFull = window.QOPT.buildCDF({ ...base, V:1.0 });
+    const tmpRng = window.QOPT.mulberry32(777);
+    const tmpHits = [];
+    for(let i=0;i<800;i++){
+      const u = tmpRng();
+      const y = window.QOPT.sampleCDF(cdfFull.cdf, u, cdfFull.yMin, cdfFull.step);
+      const cy = (P_Y1 + P_Y2)/2;
+      const halfH = (P_Y2 - P_Y1)/2;
+      const v = (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+      const px = P_X1 + ((y - cdfFull.yMin)/(cdfFull.yMax - cdfFull.yMin)) * (P_X2 - P_X1);
+      tmpHits.push({ x: px + (Math.random()-.5)*2, y: cy + v*halfH*0.9, born: 0, flash: 0, yPhys: y });
+    }
+    archived = { hits: tmpHits, V: 1.0 };
+    archEl.textContent = archived.hits.length + ' @ V=1.00';
+    // Current: fresh 200 hits at V=1
+    const cdfNow = window.QOPT.buildCDF(currentState());
+    const curRng = window.QOPT.mulberry32(555);
+    for(let i=0;i<200;i++){
+      const u = curRng();
+      const y = window.QOPT.sampleCDF(cdfNow.cdf, u, cdfNow.yMin, cdfNow.step);
+      const cy = (P_Y1 + P_Y2)/2;
+      const halfH = (P_Y2 - P_Y1)/2;
+      const v = (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+      const px = P_X1 + ((y - cdfNow.yMin)/(cdfNow.yMax - cdfNow.yMin)) * (P_X2 - P_X1);
+      hits.push({ x: px + (Math.random()-.5)*2, y: cy + v*halfH*0.9, born: performance.now(), flash: 800, yPhys: y });
+    }
+    updateCount();
+  })();
+
+  let autoTick = 0;
+  function drawFrame(now){
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    // Panel backplate
+    ctx.fillStyle = 'rgba(10,20,35,.4)';
+    ctx.fillRect(P_X1, P_Y1, P_X2-P_X1, P_Y2-P_Y1);
+    ctx.strokeStyle = 'rgba(247,188,92,.35)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(P_X1-0.5, P_Y1-0.5, P_X2-P_X1+1, P_Y2-P_Y1+1);
+    ctx.fillStyle = 'rgba(148,164,184,.75)';
+    ctx.font = '10px "JetBrains Mono", monospace';
+    ctx.fillText('DETECTOR · fresh hits + archived comparison', P_X1, P_Y1-10);
+    // Axis
+    ctx.strokeStyle = 'rgba(148,164,184,.3)';
+    ctx.beginPath();
+    ctx.moveTo(P_X1, P_Y2+6);
+    ctx.lineTo(P_X2, P_Y2+6);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(148,164,184,.55)';
+    const marks = [-20,-10,0,10,20];
+    for(const m of marks){
+      const x = P_X1 + ((m+20)/40) * (P_X2-P_X1);
+      ctx.beginPath();
+      ctx.moveTo(x, P_Y2+4); ctx.lineTo(x, P_Y2+10); ctx.stroke();
+      ctx.fillText((m>0?'+':'')+m, x-8, P_Y2+22);
+    }
+    ctx.restore();
+  }
+
+  function drawHitsList(list, now, colorMode){
+    // colorMode: 'current' | 'archived'
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for(const h of list){
+      const age = (h.born>0) ? (now - h.born) : 9999;
+      const flash = Math.max(0, 1 - age/(h.flash||1000));
+      if(colorMode === 'archived'){
+        // Muted slate
+        const rg = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, 4);
+        rg.addColorStop(0, 'rgba(180,190,210,.55)');
+        rg.addColorStop(.4, 'rgba(120,130,150,.35)');
+        rg.addColorStop(1, 'rgba(120,130,150,0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(h.x-4, h.y-4, 8, 8);
+      } else {
+        const rg = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, 5);
+        rg.addColorStop(0, `rgba(255,255,255,${0.7 + flash*0.3})`);
+        rg.addColorStop(.35, `rgba(124,235,255,${0.55 + flash*0.4})`);
+        rg.addColorStop(1, 'rgba(124,235,255,0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(h.x-5, h.y-5, 10, 10);
+        if(flash > 0.02){
+          const rr = 6 + (1-flash)*14;
+          const rg2 = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, rr);
+          rg2.addColorStop(0, `rgba(255,255,255,${flash*0.9})`);
+          rg2.addColorStop(1, 'rgba(124,235,255,0)');
+          ctx.fillStyle = rg2;
+          ctx.fillRect(h.x-rr, h.y-rr, rr*2, rr*2);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  // Draw theoretical curves at current V and archived V (dashed)
+  function drawTheoretical(){
+    ctx.save();
+    const N = 400;
+    // Archived curve (muted dashed)
+    if(archived){
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = 'rgba(180,190,210,.55)';
+      ctx.setLineDash([4,4]);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      let maxI = 0;
+      const arr = new Float64Array(N);
+      for(let i=0;i<N;i++){
+        const yPhys = ((i/(N-1)) - 0.5) * 40e-3;
+        const I = Math.max(0, window.QOPT.intensity(yPhys, { ...base, V: archived.V }));
+        arr[i] = I; if(I>maxI) maxI = I;
+      }
+      for(let i=0;i<N;i++){
+        const x = P_X1 + (i/(N-1))*(P_X2-P_X1);
+        const y = P_Y2 - (arr[i]/2) * (P_Y2-P_Y1)*0.85;  // divide by 2 because peak of (1+V cos) can be 2
+        if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    // Current theoretical (emerald solid with glow)
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(82,232,216,.65)';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    for(let i=0;i<N;i++){
+      const yPhys = ((i/(N-1)) - 0.5) * 40e-3;
+      const I = Math.max(0, window.QOPT.intensity(yPhys, currentState()));
+      const x = P_X1 + (i/(N-1))*(P_X2-P_X1);
+      const y = P_Y2 - (I/2) * (P_Y2-P_Y1)*0.85;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = 'rgba(200,255,240,.95)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for(let i=0;i<N;i++){
+      const yPhys = ((i/(N-1)) - 0.5) * 40e-3;
+      const I = Math.max(0, window.QOPT.intensity(yPhys, currentState()));
+      const x = P_X1 + (i/(N-1))*(P_X2-P_X1);
+      const y = P_Y2 - (I/2) * (P_Y2-P_Y1)*0.85;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Legend
+  function drawLegend(){
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.font = '11px "JetBrains Mono", monospace';
+    const lx = P_X2 - 240, ly = P_Y1 + 16;
+    // Current
+    ctx.strokeStyle = 'rgba(82,232,216,1)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(lx, ly+6); ctx.lineTo(lx+22, ly+6); ctx.stroke();
+    ctx.fillStyle = 'rgba(240,245,250,.9)';
+    ctx.fillText('Current (V='+V.toFixed(2)+')', lx+30, ly+10);
+    // Archived
+    if(archived){
+      ctx.strokeStyle = 'rgba(180,190,210,.7)';
+      ctx.setLineDash([4,4]);
+      ctx.beginPath(); ctx.moveTo(lx, ly+24); ctx.lineTo(lx+22, ly+24); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(180,190,210,.8)';
+      ctx.fillText('Archived (V='+archived.V.toFixed(2)+')', lx+30, ly+28);
+    }
+    ctx.restore();
+  }
+
+  let last = performance.now();
+  let rafId = null;
+  let lastAuto = 0;
+
+  function tick(now){
+    if(!section.classList.contains('active')){ rafId = null; return; }
+    const dt = Math.max(0, Math.min(50, now-last)); last = now;
+
+    // Auto-accumulate current hits (respect current V)
+    if(now - lastAuto > 90 && hits.length < 2000){
+      lastAuto = now;
+      addHit(); addHit();
+      updateCount();
+    }
+
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0,0,W,H);
+
+    drawFrame(now);
+    if(archived) drawHitsList(archived.hits, now, 'archived');
+    drawHitsList(hits, now, 'current');
+    drawTheoretical();
+    drawLegend();
+
+    rafId = requestAnimationFrame(tick);
+  }
+  function start(){ if(rafId==null){ last = performance.now(); rafId = requestAnimationFrame(tick); } }
+  function stop(){ if(rafId!=null){ cancelAnimationFrame(rafId); rafId=null; } }
+  window.addEventListener('slidechange', (e)=>{
+    if(e.detail.oneBased===4) start(); else stop();
+  });
+  start();
+};
+
+/* =============================================================
+ * SLIDE 5 init — envelope story: dashed gold sinc² + solid emerald
+ * ============================================================= */
+window.slideInits[5] = function(section){
+  if(section.__inited) return; section.__inited = true;
+  const cv = document.getElementById('s5canvas');
+  const ctx = cv.getContext('2d');
+  const W = 1280, H = 720;
+  const DPR = Math.min(1.5, window.devicePixelRatio||1);
+  cv.width = W*DPR; cv.height = H*DPR;
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+
+  // Plot area: x=8%..92%, y=34%..78%
+  const P_X1 = 0.08*W, P_X2 = 0.92*W;
+  const P_Y1 = 0.34*H, P_Y2 = 0.78*H;
+
+  const state = { lambda:550e-9, d:0.25e-3, a:0.04e-3, L:1.5, V:1.0 };
+
+  const y0El = document.getElementById('s5-y0');
+  const dyEl = document.getElementById('s5-dy');
+  const aSeg = document.getElementById('s5-a');
+
+  function updateReadouts(){
+    const y0_mm = state.lambda * state.L / state.a * 1e3;
+    const dy_mm = state.lambda * state.L / state.d * 1e3;
+    y0El.textContent = y0_mm.toFixed(1) + ' mm';
+    dyEl.textContent = dy_mm.toFixed(2) + ' mm';
+  }
+  updateReadouts();
+
+  aSeg.querySelectorAll('button').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      aSeg.querySelectorAll('button').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+      state.a = parseFloat(b.dataset.a)*1e-3;
+      updateReadouts();
+    });
+  });
+
+  function drawAxes(){
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    // Frame
+    ctx.strokeStyle = 'rgba(148,164,184,.25)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(P_X1, P_Y1, P_X2-P_X1, P_Y2-P_Y1);
+    // Baseline
+    ctx.strokeStyle = 'rgba(148,164,184,.15)';
+    ctx.setLineDash([2,3]);
+    ctx.beginPath();
+    ctx.moveTo(P_X1, P_Y2-2);
+    ctx.lineTo(P_X2, P_Y2-2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // X-axis ticks
+    ctx.fillStyle = 'rgba(148,164,184,.7)';
+    ctx.font = '10px "JetBrains Mono", monospace';
+    const marks = [-20,-15,-10,-5,0,5,10,15,20];
+    for(const m of marks){
+      const x = P_X1 + ((m+20)/40) * (P_X2-P_X1);
+      ctx.beginPath();
+      ctx.moveTo(x, P_Y2);
+      ctx.lineTo(x, P_Y2+5);
+      ctx.stroke();
+      if(m%5===0) ctx.fillText((m>0?'+':'')+m, x-8, P_Y2+18);
+    }
+    // Labels
+    ctx.fillStyle = 'rgba(148,164,184,.7)';
+    ctx.fillText('y (mm)', P_X2-40, P_Y2+34);
+    ctx.fillText('I(y)', P_X1+8, P_Y1+14);
+    ctx.restore();
+  }
+
+  function drawEnvelope(){
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    // Dashed gold envelope ±|sinc|
+    const N = 600;
+    ctx.strokeStyle = 'rgba(247,188,92,.85)';
+    ctx.setLineDash([6,4]);
+    ctx.lineWidth = 1.6;
+    // Upper envelope
+    ctx.beginPath();
+    for(let i=0;i<=N;i++){
+      const u = i/N;
+      const yPhys = (u-0.5)*40e-3;
+      const s = window.QOPT.sinc(Math.PI*state.a*yPhys/(state.lambda*state.L));
+      const env = Math.abs(s); // envelope is |sinc|
+      const x = P_X1 + u*(P_X2-P_X1);
+      const y = P_Y2 - env * (P_Y2-P_Y1)*0.85;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    // Lower envelope (mirror, negative)
+    ctx.beginPath();
+    for(let i=0;i<=N;i++){
+      const u = i/N;
+      const yPhys = (u-0.5)*40e-3;
+      const s = window.QOPT.sinc(Math.PI*state.a*yPhys/(state.lambda*state.L));
+      const env = Math.abs(s);
+      const x = P_X1 + u*(P_X2-P_X1);
+      const y = P_Y2 - (1 - env*0) * 0 + env * 0; // not drawing lower
+      // Actually we skip lower mirror; only upper is meaningful since intensity is non-negative
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  function drawInterference(){
+    ctx.save();
+    const N = 800;
+    // Glow pass
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(82,232,216,.55)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    for(let i=0;i<=N;i++){
+      const u = i/N;
+      const yPhys = (u-0.5)*40e-3;
+      const I = Math.max(0, window.QOPT.intensity(yPhys, state));
+      const norm = Math.min(1, I/2);
+      const x = P_X1 + u*(P_X2-P_X1);
+      const y = P_Y2 - norm * (P_Y2-P_Y1)*0.85;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    // Core
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = 'rgba(200,255,240,.98)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for(let i=0;i<=N;i++){
+      const u = i/N;
+      const yPhys = (u-0.5)*40e-3;
+      const I = Math.max(0, window.QOPT.intensity(yPhys, state));
+      const norm = Math.min(1, I/2);
+      const x = P_X1 + u*(P_X2-P_X1);
+      const y = P_Y2 - norm * (P_Y2-P_Y1)*0.85;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawMarkers(){
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    // First minimum of envelope: y0 = λL/a (physical)
+    const y0_m = state.lambda * state.L / state.a;
+    // Only draw if within [-20, +20] mm
+    if(Math.abs(y0_m) < 20e-3){
+      const x = P_X1 + ((y0_m + 20e-3)/40e-3) * (P_X2-P_X1);
+      const y = P_Y2;
+      // Vertical marker line
+      ctx.strokeStyle = 'rgba(247,188,92,.5)';
+      ctx.setLineDash([2,3]);
+      ctx.beginPath();
+      ctx.moveTo(x, P_Y1); ctx.lineTo(x, P_Y2); ctx.stroke();
+      // Marker dot
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(247,188,92,1)';
+      ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI*2); ctx.fill();
+      // Halo
+      ctx.globalCompositeOperation = 'lighter';
+      const rg = ctx.createRadialGradient(x, y, 0, x, y, 14);
+      rg.addColorStop(0, 'rgba(247,188,92,.7)');
+      rg.addColorStop(1, 'rgba(247,188,92,0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(x-14, y-14, 28, 28);
+      ctx.globalCompositeOperation = 'source-over';
+      // Label
+      ctx.fillStyle = 'rgba(247,188,92,1)';
+      ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.fillText('y₀ = λL/a', x+8, y-8);
+      // Symmetric marker on negative side
+      const x2 = P_X1 - (x - P_X1);
+      if(x2 > P_X1 && x2 < P_X2){
+        ctx.strokeStyle = 'rgba(247,188,92,.5)';
+        ctx.setLineDash([2,3]);
+        ctx.beginPath();
+        ctx.moveTo(x2, P_Y1); ctx.lineTo(x2, P_Y2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(247,188,92,1)';
+        ctx.beginPath(); ctx.arc(x2, y, 5, 0, Math.PI*2); ctx.fill();
+      }
+    } else {
+      // y0 outside plot — indicate with an arrow at the edge
+      ctx.fillStyle = 'rgba(247,188,92,.75)';
+      ctx.font = '10px "JetBrains Mono", monospace';
+      const side = y0_m > 0 ? 'right' : 'left';
+      const x = side === 'right' ? P_X2 - 6 : P_X1 + 6;
+      ctx.fillText('y₀ off-scale →', x - (side==='right'?80:0), P_Y1 + 20);
+    }
+
+    // Δy marker near center
+    const dy_mm = state.lambda * state.L / state.d * 1e3;
+    const dy_px = (dy_mm/40) * (P_X2-P_X1);
+    const cx = P_X1 + (P_X2-P_X1)/2;
+    ctx.strokeStyle = 'rgba(82,232,216,.9)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(cx - dy_px/2, P_Y2-2);
+    ctx.lineTo(cx - dy_px/2, P_Y2+8);
+    ctx.lineTo(cx + dy_px/2, P_Y2+8);
+    ctx.lineTo(cx + dy_px/2, P_Y2-2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(82,232,216,1)';
+    ctx.font = '11px "JetBrains Mono", monospace';
+    ctx.fillText('Δy = λL/d (unchanged)', cx-70, P_Y2+24);
+
+    // Legend at top-right of plot
+    const lx = P_X2 - 260, ly = P_Y1 + 20;
+    ctx.strokeStyle = 'rgba(247,188,92,.9)';
+    ctx.setLineDash([6,4]);
+    ctx.beginPath(); ctx.moveTo(lx, ly+6); ctx.lineTo(lx+24, ly+6); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(247,188,92,1)';
+    ctx.fillText('Single-slit envelope |sinc|', lx+32, ly+10);
+
+    ctx.strokeStyle = 'rgba(82,232,216,1)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(lx, ly+24); ctx.lineTo(lx+24, ly+24); ctx.stroke();
+    ctx.fillStyle = 'rgba(200,255,240,1)';
+    ctx.fillText('Two-slit interference I(y)', lx+32, ly+28);
+    ctx.restore();
+  }
+
+  let last = performance.now();
+  let rafId = null;
+
+  function tick(now){
+    if(!section.classList.contains('active')){ rafId = null; return; }
+    const dt = Math.max(0, Math.min(50, now-last)); last = now;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0,0,W,H);
+    drawAxes();
+    drawEnvelope();
+    drawInterference();
+    drawMarkers();
+    rafId = requestAnimationFrame(tick);
+  }
+  function start(){ if(rafId==null){ last = performance.now(); rafId = requestAnimationFrame(tick); } }
+  function stop(){ if(rafId!=null){ cancelAnimationFrame(rafId); rafId=null; } }
+  window.addEventListener('slidechange', (e)=>{
+    if(e.detail.oneBased===5) start(); else stop();
+  });
+  start();
+};
+
+/* =============================================================
+ * SLIDE 6 init — three bands: Continuous Field / Probability / Stardust
+ * ============================================================= */
+window.slideInits[6] = function(section){
+  if(section.__inited) return; section.__inited = true;
+  const cv = document.getElementById('s6canvas');
+  const ctx = cv.getContext('2d');
+  const W = 1280, H = 720;
+  const DPR = Math.min(1.5, window.devicePixelRatio||1);
+  cv.width = W*DPR; cv.height = H*DPR;
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+
+  // Three bands: x=43%..80%, y at three stacked rows
+  const B_X1 = 0.43*W, B_X2 = 0.80*W;
+  const rows = [
+    { y1: 0.16*H, y2: 0.32*H, kind: 'field' },
+    { y1: 0.40*H, y2: 0.56*H, kind: 'curve' },
+    { y1: 0.64*H, y2: 0.80*H, kind: 'stardust' }
+  ];
+
+  const state = { lambda:550e-9, d:0.25e-3, a:0.04e-3, L:1.5, V:1.0 };
+  const cdf = window.QOPT.buildCDF(state);
+  let rng = window.QOPT.mulberry32(606);
+
+  // Stardust hits (shared across the stardust band)
+  const hits = [];
+  function addHit(){
+    const u = rng();
+    const y = window.QOPT.sampleCDF(cdf.cdf, u, cdf.yMin, cdf.step);
+    const row = rows[2];
+    const cy = (row.y1+row.y2)/2;
+    const halfH = (row.y2-row.y1)/2;
+    const v = (Math.random()+Math.random()+Math.random()-1.5)/1.5;
+    hits.push({
+      x: B_X1 + ((y-cdf.yMin)/(cdf.yMax-cdf.yMin))*(B_X2-B_X1),
+      y: cy + v*halfH*0.85,
+      born: performance.now(),
+      flash: 900
+    });
+    if(hits.length > 800) hits.shift();
+  }
+  // Pre-seed
+  for(let i=0;i<300;i++) addHit();
+
+  let focus = null; // null | 'field' | 'curve' | 'stardust'
+  document.getElementById('s6-f1').addEventListener('click', ()=>{ focus = focus==='field'?null:'field'; });
+  document.getElementById('s6-f2').addEventListener('click', ()=>{ focus = focus==='curve'?null:'curve'; });
+  document.getElementById('s6-f3').addEventListener('click', ()=>{ focus = focus==='stardust'?null:'stardust'; });
+  document.getElementById('s6-replay').addEventListener('click', ()=>{
+    hits.length = 0;
+    for(let i=0;i<100;i++) addHit();
+  });
+
+  let waveT = 0;
+  let last = performance.now();
+  let rafId = null;
+  let lastAuto = 0;
+
+  function drawFieldBand(row){
+    // Continuous wavefront arcs, compressed into the band
+    const cx = B_X1 - 20;
+    const cy = (row.y1+row.y2)/2;
+    const bandH = row.y2 - row.y1;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(B_X1, row.y1, B_X2-B_X1, bandH);
+    ctx.clip();
+    ctx.globalCompositeOperation = 'lighter';
+    const N = 12;
+    const life = 300;
+    for(let i=0;i<N;i++){
+      const phase = ((waveT/1000)*55 + i*(life/N));
+      const r = Math.max(0, phase % life);
+      const alpha = Math.max(0, 1 - r/life) * 0.5;
+      if(alpha<0.02) continue;
+      ctx.strokeStyle = `rgba(82,232,216,${alpha})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, -Math.PI/2, Math.PI/2);
+      ctx.stroke();
+    }
+    // Second source at right for "interference" feel
+    const cx2 = B_X2 + 20;
+    for(let i=0;i<N;i++){
+      const phase = ((waveT/1000)*55 + i*(life/N) + life/2);
+      const r = Math.max(0, phase % life);
+      const alpha = Math.max(0, 1 - r/life) * 0.4;
+      if(alpha<0.02) continue;
+      ctx.strokeStyle = `rgba(120,240,220,${alpha})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(cx2, cy, r, Math.PI/2, 3*Math.PI/2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // Band label
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgba(148,164,184,.8)';
+    ctx.font = '10px "JetBrains Mono", monospace';
+    ctx.fillText('01 · CONTINUOUS FIELD', B_X1, row.y1-8);
+    ctx.restore();
+  }
+
+  function drawCurveBand(row){
+    // Probability density curve
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(B_X1, row.y1, B_X2-B_X1, row.y2-row.y1);
+    ctx.clip();
+    // Fill under curve (soft)
+    const N = 300;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(247,188,92,.14)';
+    ctx.beginPath();
+    ctx.moveTo(B_X1, row.y2);
+    for(let i=0;i<=N;i++){
+      const u = i/N;
+      const yPhys = (u-0.5)*40e-3;
+      const I = Math.max(0, window.QOPT.intensity(yPhys, state));
+      const norm = Math.min(1, I/2);
+      const x = B_X1 + u*(B_X2-B_X1);
+      const y = row.y2 - norm*(row.y2-row.y1)*0.85;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(B_X2, row.y2);
+    ctx.closePath();
+    ctx.fill();
+    // Glow line
+    ctx.strokeStyle = 'rgba(247,188,92,.65)';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    for(let i=0;i<=N;i++){
+      const u = i/N;
+      const yPhys = (u-0.5)*40e-3;
+      const I = Math.max(0, window.QOPT.intensity(yPhys, state));
+      const norm = Math.min(1, I/2);
+      const x = B_X1 + u*(B_X2-B_X1);
+      const y = row.y2 - norm*(row.y2-row.y1)*0.85;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    // Core
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = 'rgba(255,220,150,.98)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for(let i=0;i<=N;i++){
+      const u = i/N;
+      const yPhys = (u-0.5)*40e-3;
+      const I = Math.max(0, window.QOPT.intensity(yPhys, state));
+      const norm = Math.min(1, I/2);
+      const x = B_X1 + u*(B_X2-B_X1);
+      const y = row.y2 - norm*(row.y2-row.y1)*0.85;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    ctx.restore();
+    // Label
+    ctx.save();
+    ctx.fillStyle = 'rgba(148,164,184,.8)';
+    ctx.font = '10px "JetBrains Mono", monospace';
+    ctx.fillText('02 · PROBABILITY DENSITY  |ψ|²', B_X1, row.y1-8);
+    ctx.restore();
+  }
+
+  function drawStardustBand(row, now){
+    // Draw hits only
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for(const h of hits){
+      const age = now - h.born;
+      const flash = Math.max(0, 1 - age/h.flash);
+      const rg = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, 5);
+      rg.addColorStop(0, `rgba(255,255,255,${0.7 + flash*0.3})`);
+      rg.addColorStop(.35, `rgba(124,235,255,${0.55 + flash*0.4})`);
+      rg.addColorStop(1, 'rgba(124,235,255,0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(h.x-5, h.y-5, 10, 10);
+      if(flash > 0.02){
+        const rr = 5 + (1-flash)*12;
+        const rg2 = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, rr);
+        rg2.addColorStop(0, `rgba(255,255,255,${flash*0.9})`);
+        rg2.addColorStop(1, 'rgba(124,235,255,0)');
+        ctx.fillStyle = rg2;
+        ctx.fillRect(h.x-rr, h.y-rr, rr*2, rr*2);
+      }
+    }
+    ctx.restore();
+    // Label
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgba(148,164,184,.8)';
+    ctx.font = '10px "JetBrains Mono", monospace';
+    ctx.fillText('03 · STARDUST EVENTS  ('+hits.length+' hits)', B_X1, row.y1-8);
+    ctx.restore();
+  }
+
+  function drawBandFrame(row, kind){
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    // Backplate
+    ctx.fillStyle = 'rgba(10,20,35,.35)';
+    ctx.fillRect(B_X1, row.y1, B_X2-B_X1, row.y2-row.y1);
+    // Border (highlighted when focused)
+    const isFocused = focus === kind;
+    const isDimmed = focus && !isFocused;
+    ctx.strokeStyle = isFocused
+      ? (kind==='curve' ? 'rgba(247,188,92,.9)' : kind==='stardust' ? 'rgba(124,235,255,.9)' : 'rgba(82,232,216,.9)')
+      : 'rgba(148,164,184,.3)';
+    ctx.lineWidth = isFocused ? 1.6 : 1;
+    ctx.strokeRect(B_X1-0.5, row.y1-0.5, B_X2-B_X1+1, row.y2-row.y1+1);
+    ctx.restore();
+    // Return dim state so caller can fade contents
+    return { isFocused, isDimmed };
+  }
+
+  function tick(now){
+    if(!section.classList.contains('active')){ rafId = null; return; }
+    const dt = Math.max(0, Math.min(50, now-last)); last = now;
+    waveT += dt;
+
+    // Auto-add stardust hits
+    if(now - lastAuto > 100 && hits.length < 800){
+      lastAuto = now;
+      addHit();
+    }
+
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0,0,W,H);
+
+    // Draw frames first (all three)
+    const states = rows.map(r => ({ state: drawBandFrame(r, r.kind), row: r }));
+
+    // Draw contents with dim/focus handling
+    for(const s of states){
+      ctx.save();
+      if(s.state.isDimmed) ctx.globalAlpha = 0.3;
+      if(s.row.kind === 'field') drawFieldBand(s.row);
+      else if(s.row.kind === 'curve') drawCurveBand(s.row);
+      else drawStardustBand(s.row, now);
+      ctx.restore();
+    }
+
+    rafId = requestAnimationFrame(tick);
+  }
+  function start(){ if(rafId==null){ last = performance.now(); rafId = requestAnimationFrame(tick); } }
+  function stop(){ if(rafId!=null){ cancelAnimationFrame(rafId); rafId=null; } }
+  window.addEventListener('slidechange', (e)=>{
+    if(e.detail.oneBased===6) start(); else stop();
+  });
+  start();
+};
+</script>
+</body>
+</html>

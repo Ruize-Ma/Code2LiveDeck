@@ -1,0 +1,1809 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>光的岔路：黑洞、曲率与逃逸边界</title>
+<script>window.slideInits = window.slideInits || {};</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;700;900&family=Noto+Sans+SC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="../../vendor/three-r128.min.js"></script>
+<style>
+:root{
+  --bg:#050812; --ink:#F0F4FA; --muted:#98A5BC;
+  --accent:#F5A642; --accent-2:#6CE0FF;
+  --hot:#FFF8E2; --amber:#B8581E; --well:#4DA8D8; --well-out:#2E4B73;
+  --safe-x:64px; --safe-y:56px;
+  --gap-s:12px; --gap-m:24px; --gap-l:48px;
+  --fs-min:16px;
+  --font-display:"Noto Serif SC", serif;
+  --font-body:"Noto Sans SC", sans-serif;
+  --font-mono:"JetBrains Mono", monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:#000;color:var(--ink);font-family:var(--font-body);overflow:hidden}
+body{background:radial-gradient(ellipse at center,#0A1122 0%,#050812 55%,#02030A 100%)}
+#bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none}
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+.deck{position:relative;width:1280px;height:720px;overflow:hidden;background:transparent;transform-origin:center center}
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;
+  transform:translateX(40px);filter:blur(6px);
+  transition:opacity .6s ease, filter .6s ease, transform .6s ease, visibility 0s linear .6s}
+.slide.active{opacity:1;visibility:visible;pointer-events:auto;transform:none;filter:none;
+  transition:opacity .6s ease, filter .6s ease, transform .6s ease, visibility 0s linear 0s}
+.slide.prev{transform:translateX(-40px)}
+
+/* HUD */
+.hud{position:absolute;left:0;right:0;bottom:0;height:44px;display:flex;align-items:center;
+  justify-content:space-between;padding:0 32px;z-index:50;pointer-events:none;font-family:var(--font-mono);
+  font-size:11px;color:var(--muted);letter-spacing:.14em}
+.hud .brand{opacity:.7}
+.hud .pager{display:flex;gap:6px;align-items:center;pointer-events:auto}
+.pdot{width:22px;height:3px;border-radius:2px;background:rgba(152,165,188,.22);cursor:pointer;
+  transition:background .35s ease}
+.pdot.on{background:linear-gradient(90deg,var(--accent-2),var(--accent))}
+.pnum{font-size:11px;color:var(--muted);margin:0 8px;letter-spacing:.2em}
+
+/* scrim 通用 */
+.scrim{position:absolute;pointer-events:none;z-index:2}
+
+/* 通用文本样式 */
+h1.hero{font-family:var(--font-display);font-weight:900;font-size:64px;line-height:1.08;
+  letter-spacing:.02em;color:var(--ink);text-shadow:0 0 24px rgba(108,224,255,.25)}
+h2.title{font-family:var(--font-display);font-weight:700;font-size:34px;line-height:1.2;color:var(--ink);
+  letter-spacing:.02em}
+p.body{font-family:var(--font-body);font-weight:400;font-size:20px;line-height:1.6;color:var(--muted);
+  max-width:32em}
+.eyebrow{font-family:var(--font-mono);font-size:12px;letter-spacing:.32em;color:var(--accent-2);
+  text-transform:uppercase;opacity:.85}
+.mono{font-family:var(--font-mono)}
+
+/* 通用控件 */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;
+  border:1px solid rgba(108,224,255,.35);border-radius:999px;
+  background:rgba(10,17,34,.55);color:var(--ink);font-family:var(--font-mono);font-size:12px;
+  letter-spacing:.16em;cursor:pointer;backdrop-filter:blur(6px);transition:all .25s ease}
+.btn:hover{border-color:var(--accent-2);box-shadow:0 0 20px rgba(108,224,255,.35)}
+.btn.on{background:linear-gradient(90deg,rgba(245,166,66,.28),rgba(108,224,255,.18));border-color:var(--accent)}
+.btn.amber{border-color:rgba(245,166,66,.45)}
+.btn.amber.on{background:linear-gradient(90deg,rgba(245,166,66,.35),rgba(255,248,226,.15));border-color:var(--accent)}
+
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:3px;border-radius:2px;
+  background:linear-gradient(90deg,rgba(108,224,255,.6),rgba(245,166,66,.6));outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;
+  background:var(--hot);border:2px solid var(--accent);
+  box-shadow:0 0 12px rgba(255,248,226,.7);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;
+  background:var(--hot);border:2px solid var(--accent);cursor:pointer}
+
+.panel{position:absolute;background:linear-gradient(180deg,rgba(10,17,34,.72),rgba(5,8,18,.82));
+  border:1px solid rgba(108,224,255,.16);border-radius:14px;backdrop-filter:blur(10px);
+  padding:20px 22px;color:var(--ink)}
+
+/* per-page containers reserved; filled in slideInits */
+
+/* reveal 入场 */
+.reveal{opacity:0;transform:translateY(14px)}
+.slide.active .reveal{animation:rev .8s cubic-bezier(.2,.7,.2,1) both}
+.slide.active .reveal.d1{animation-delay:.15s}
+.slide.active .reveal.d2{animation-delay:.30s}
+.slide.active .reveal.d3{animation-delay:.45s}
+.slide.active .reveal.d4{animation-delay:.60s}
+@keyframes rev{to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+<div id="bg-layer"></div>
+<div class="stage">
+  <div class="deck" id="deck">
+    <section class="slide active" data-slide="1"><!-- SLIDE 01 封面：光的岔路 -->
+      <div class="scrim" style="left:0;top:0;width:44%;height:100%;background:
+        linear-gradient(90deg, rgba(5,8,18,.98) 0%, rgba(5,8,18,.94) 40%, rgba(5,8,18,.6) 70%, rgba(5,8,18,0) 100%)"></div>
+      <div style="position:absolute;left:64px;top:180px;z-index:5;max-width:340px">
+        <div class="eyebrow reveal d1">IMAX · INTERSTELLAR · GRAVITY</div>
+        <h1 class="hero reveal d2" style="margin-top:18px">光的岔路</h1>
+        <h1 class="reveal d3" style="font-family:var(--font-display);font-weight:500;font-size:26px;
+          color:var(--muted);letter-spacing:.06em;margin-top:6px;line-height:1.3">
+          黑洞 · 曲率 · 逃逸边界
+        </h1>
+        <p class="body reveal d4" style="margin-top:26px;font-size:18px">
+          网格是直觉比喻，<br>光路才是待检验对象。
+        </p>
+        <div class="reveal d4" style="margin-top:38px;display:flex;gap:12px">
+          <button class="btn" id="btn-grid-toggle" data-on="1">显示网格</button>
+          <button class="btn" id="btn-pause-1">暂停动画</button>
+        </div>
+      </div>
+    </section>
+    <section class="slide" data-slide="2"><!-- SLIDE 02 半径与质量分开 -->
+      <div class="scrim" style="left:0;top:0;width:41%;height:100%;background:
+        linear-gradient(90deg, rgba(5,8,18,.98) 0%, rgba(5,8,18,.94) 42%, rgba(5,8,18,.55) 75%, rgba(5,8,18,0) 100%)"></div>
+      <div id="s2-panel" style="position:absolute;left:56px;top:78px;width:360px;z-index:5">
+        <div class="eyebrow reveal d1">02 · 参数分离</div>
+        <h2 class="title reveal d1" style="margin-top:12px">把半径<br>与质量分开</h2>
+        <p class="body reveal d2" style="margin-top:18px;font-size:17px;max-width:300px">
+          同一质量的球对称天体，<br>外部场不因压缩而增强。
+        </p>
+        <div class="reveal d3" style="margin-top:36px">
+          <div style="display:flex;justify-content:space-between;align-items:baseline">
+            <span class="mono" style="font-size:12px;color:var(--muted);letter-spacing:.2em">球体半径 R</span>
+            <span class="mono" id="s2-r-label" style="font-size:14px;color:var(--accent)">3.00 Rs</span>
+          </div>
+          <input type="range" id="s2-radius" min="1.1" max="3" step="0.01" value="3" style="margin-top:8px">
+          <div style="font-size:12px;color:var(--muted);margin-top:6px;font-family:var(--font-mono);letter-spacing:.1em">
+            拖动 → 中心天体收缩 · 外部 r 处井深<span style="color:var(--accent-2)"> 严格不变</span>
+          </div>
+        </div>
+        <div class="reveal d3" style="margin-top:26px">
+          <div style="font-size:12px;color:var(--muted);letter-spacing:.2em;font-family:var(--font-mono);margin-bottom:10px">质量档位 M</div>
+          <div style="display:flex;gap:8px" id="s2-mass-group">
+            <button class="btn amber" data-m="1">1×</button>
+            <button class="btn amber on" data-m="2">2×</button>
+            <button class="btn amber" data-m="3">3×</button>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-top:8px;font-family:var(--font-mono);letter-spacing:.1em">
+            切换 M → 整张井<span style="color:var(--accent)"> 同步加深</span> · 粒子环加速
+          </div>
+        </div>
+        <div class="reveal d4" style="margin-top:28px;display:flex;gap:8px">
+          <button class="btn" id="btn-pause-2">暂停动画</button>
+        </div>
+      </div>
+      <!-- 中心天体小图示 -->
+      <canvas id="s2-canvas" style="position:absolute;right:80px;bottom:100px;width:280px;height:80px;z-index:6"></canvas>
+    </section>
+    <section class="slide" data-slide="3"><!-- SLIDE 03 一条尺度公式 -->
+      <div class="scrim" style="left:0;top:0;width:100%;height:100%;background:
+        radial-gradient(70% 60% at 50% 20%, rgba(5,8,18,.92) 0%, rgba(5,8,18,.6) 55%, rgba(5,8,18,0) 100%)"></div>
+      <div style="position:absolute;left:64px;right:64px;top:66px;z-index:5">
+        <div class="eyebrow reveal d1">03 · 史瓦西半径</div>
+        <h2 class="title reveal d1" style="margin-top:10px;font-size:32px">一条尺度公式</h2>
+        <div class="reveal d2" style="margin-top:26px;display:flex;align-items:center;gap:36px;flex-wrap:wrap">
+          <div class="mono" style="font-size:64px;color:var(--hot);letter-spacing:.02em;
+            text-shadow:0 0 30px rgba(255,248,226,.35), 0 0 60px rgba(245,166,66,.2)">
+            R<sub style="font-size:36px;color:var(--accent)">s</sub>
+            <span style="color:var(--muted);margin:0 12px">=</span>
+            <span style="position:relative;display:inline-block;padding:0 4px">
+              <span style="border-bottom:2px solid var(--accent-2);padding-bottom:6px">2GM</span>
+              <span style="position:absolute;left:0;right:0;top:100%;padding-top:2px;text-align:center;color:var(--accent-2)">c²</span>
+            </span>
+          </div>
+          <div style="flex:1;min-width:280px;font-size:16px;color:var(--muted);line-height:1.7">
+            质量 M 唯一决定史瓦西半径尺度。<br>
+            尺度从毫米到千万公里，跨越 <span style="color:var(--accent-2)">12 个数量级</span>。
+          </div>
+        </div>
+      </div>
+
+      <!-- 对数刻度尺 -->
+      <div id="s3-scale-wrap" class="reveal d3" style="position:absolute;left:64px;right:64px;top:310px;height:240px;z-index:5">
+        <svg id="s3-svg" viewBox="0 0 1152 280" width="100%" height="100%" style="overflow:visible">
+          <defs>
+            <linearGradient id="s3axis" x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stop-color="#2E4B73"/>
+              <stop offset=".5" stop-color="#6CE0FF"/>
+              <stop offset="1" stop-color="#F5A642"/>
+            </linearGradient>
+            <radialGradient id="s3cursor" cx="50%" cy="50%">
+              <stop offset="0" stop-color="#FFF8E2" stop-opacity="1"/>
+              <stop offset=".35" stop-color="#F5A642" stop-opacity=".9"/>
+              <stop offset="1" stop-color="#F5A642" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <!-- 主轴 -->
+          <line x1="40" y1="140" x2="1112" y2="140" stroke="url(#s3axis)" stroke-width="2"/>
+          <!-- 12 个数量级刻度 -->
+          <g id="s3-ticks"></g>
+          <!-- 三个标记（初始态在 -∞，游标由 JS 定位） -->
+          <g id="s3-cursor" transform="translate(40,140)">
+            <circle r="26" fill="url(#s3cursor)"/>
+            <circle r="6" fill="#FFF8E2"/>
+            <circle r="10" fill="none" stroke="#FFF8E2" stroke-width="1.2" opacity=".7"/>
+          </g>
+          <!-- 三个候选标签（初始隐藏） -->
+          <g id="s3-labels" font-family="JetBrains Mono, monospace"></g>
+        </svg>
+        <div style="position:absolute;left:64px;bottom:-70px;display:flex;gap:12px" id="s3-btns">
+          <button class="btn" data-body="earth">地球</button>
+          <button class="btn on" data-body="sun">太阳</button>
+          <button class="btn" data-body="ssa">人马座 A*</button>
+        </div>
+      </div>
+
+      <!-- 底部数值栏 -->
+      <div id="s3-readout" class="reveal d4" style="position:absolute;left:64px;right:64px;bottom:52px;z-index:5;
+        display:flex;gap:32px;font-family:var(--font-mono);font-size:13px;color:var(--muted);letter-spacing:.08em">
+        <div><span style="color:var(--accent-2)">地球</span> · <span id="s3-earth" style="color:var(--ink)">8.87 mm</span></div>
+        <div><span style="color:var(--accent-2)">太阳</span> · <span id="s3-sun" style="color:var(--ink)">2.95 km</span></div>
+        <div><span style="color:var(--accent-2)">人马座 A*</span> · <span id="s3-ssa" style="color:var(--ink)">1,220 万 km</span></div>
+      </div>
+    </section>
+    <section class="slide" data-slide="4"><!-- SLIDE 04 射出一束光 · RK4 光路 -->
+      <div class="scrim" style="left:0;top:0;width:32%;height:100%;background:
+        linear-gradient(90deg, rgba(5,8,18,.98) 0%, rgba(5,8,18,.94) 55%, rgba(5,8,18,.4) 85%, rgba(5,8,18,0) 100%)"></div>
+      <div class="scrim" style="left:32%;top:0;right:0;bottom:0;background:
+        radial-gradient(80% 70% at 65% 50%, rgba(5,8,18,.35) 0%, rgba(5,8,18,.65) 55%, rgba(5,8,18,0) 100%)"></div>
+      <!-- 左侧控制区 -->
+      <div style="position:absolute;left:56px;top:74px;width:300px;z-index:5">
+        <div class="eyebrow reveal d1">04 · 史瓦西测地线</div>
+        <h2 class="title reveal d1" style="margin-top:12px;font-size:32px">射出一束光</h2>
+        <p class="body reveal d2" style="margin-top:16px;font-size:16px;max-width:280px">
+          u″ + u = 1.5 u²<br>
+          <span style="color:var(--accent-2)">RK4 细步长积分</span> · 临界 b = 2.598
+        </p>
+
+        <div class="reveal d3" style="margin-top:34px">
+          <div style="display:flex;justify-content:space-between;align-items:baseline">
+            <span class="mono" style="font-size:12px;color:var(--muted);letter-spacing:.2em">冲量参数 b / Rs</span>
+            <span class="mono" id="s4-b-label" style="font-size:16px;color:var(--hot)">2.5985</span>
+          </div>
+          <input type="range" id="s4-b" min="2.0" max="3.8" step="0.0005" value="2.5985" style="margin-top:8px">
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-family:var(--font-mono);letter-spacing:.05em;margin-top:4px">
+            <span>2.0</span><span>2.598</span><span>3.8</span>
+          </div>
+        </div>
+
+        <div class="reveal d3" style="margin-top:22px;display:flex;flex-direction:column;gap:8px" id="s4-presets">
+          <button class="btn amber" data-b="2.3">预设 · 捕获 (b=2.30)</button>
+          <button class="btn amber on" data-b="2.5985">预设 · 临界绕行 (b=2.5985)</button>
+          <button class="btn amber" data-b="3.4">预设 · 偏折逃逸 (b=3.40)</button>
+        </div>
+
+        <div class="reveal d4" style="margin-top:24px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" id="s4-fire">发射光子</button>
+          <button class="btn" id="s4-burst">连发七束</button>
+          <button class="btn" id="s4-reset">重置</button>
+        </div>
+
+        <div class="reveal d4" style="margin-top:22px;font-size:11px;color:var(--muted);font-family:var(--font-mono);
+          letter-spacing:.05em;line-height:1.7;border-left:2px solid var(--accent-2);padding-left:10px">
+          <div><span style="color:var(--accent-2)">b &lt; 2.598</span> → 坠入视界</div>
+          <div><span style="color:var(--accent-2)">b ≈ 2.598</span> → 贴光子球绕转</div>
+          <div><span style="color:var(--accent-2)">b &gt; 2.598</span> → 偏折后逃逸</div>
+        </div>
+      </div>
+
+      <!-- 右侧光路画布 -->
+      <canvas id="s4-canvas" style="position:absolute;left:400px;top:60px;right:20px;bottom:60px;z-index:4;
+        width:860px;height:600px;
+        background:radial-gradient(65% 65% at 50% 50%, rgba(5,8,18,.92) 0%, rgba(5,8,18,.7) 55%, rgba(5,8,18,.2) 100%);
+        border-radius:12px"></canvas>
+    </section>
+    <section class="slide" data-slide="5"><!-- SLIDE 05 时间膨胀 · 双钟 -->
+      <div class="scrim" style="right:0;top:0;width:40%;height:100%;background:
+        linear-gradient(-90deg, rgba(5,8,18,.98) 0%, rgba(5,8,18,.94) 45%, rgba(5,8,18,.5) 80%, rgba(5,8,18,0) 100%)"></div>
+      <!-- 右侧信息区 -->
+      <div style="position:absolute;right:56px;top:70px;width:400px;z-index:5;text-align:right">
+        <div class="eyebrow reveal d1" style="text-align:right">05 · 引力时间膨胀</div>
+        <h2 class="title reveal d1" style="margin-top:12px;font-size:32px">一只远钟<br>一只近钟</h2>
+        <p class="body reveal d2" style="margin-top:16px;font-size:16px;text-align:right;margin-left:auto">
+          近处钟按 √(1 − Rs/r) 变慢，<br>
+          这是悬停观察者之间的比较。
+        </p>
+
+        <!-- 双钟 SVG -->
+        <div class="reveal d3" style="margin-top:32px;display:flex;justify-content:flex-end;gap:24px">
+          <div style="text-align:center">
+            <svg id="s5-clock-far" viewBox="0 0 100 100" width="100" height="100">
+              <circle cx="50" cy="50" r="46" fill="rgba(108,224,255,0.06)" stroke="rgba(108,224,255,0.7)" stroke-width="1.5"/>
+              <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(108,224,255,0.2)" stroke-width="0.5"/>
+              <!-- 12 刻度 -->
+              <g id="s5-far-ticks"></g>
+              <!-- 分针 -->
+              <line id="s5-far-hand" x1="50" y1="50" x2="50" y2="14" stroke="#6CE0FF" stroke-width="2" stroke-linecap="round"/>
+              <!-- 秒针 -->
+              <line id="s5-far-sec" x1="50" y1="50" x2="50" y2="20" stroke="#FFF8E2" stroke-width="1" stroke-linecap="round"/>
+              <circle cx="50" cy="50" r="2.5" fill="#FFF8E2"/>
+            </svg>
+            <div style="font-size:11px;color:var(--muted);font-family:var(--font-mono);margin-top:6px;letter-spacing:.1em">远钟 · r→∞</div>
+            <div id="s5-far-rate" style="font-size:13px;color:var(--accent-2);font-family:var(--font-mono);margin-top:2px">1.0000</div>
+          </div>
+          <div style="text-align:center">
+            <svg id="s5-clock-near" viewBox="0 0 100 100" width="100" height="100">
+              <circle cx="50" cy="50" r="46" fill="rgba(245,166,66,0.06)" stroke="rgba(245,166,66,0.75)" stroke-width="1.5"/>
+              <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(245,166,66,0.2)" stroke-width="0.5"/>
+              <g id="s5-near-ticks"></g>
+              <line id="s5-near-hand" x1="50" y1="50" x2="50" y2="14" stroke="#F5A642" stroke-width="2" stroke-linecap="round"/>
+              <line id="s5-near-sec" x1="50" y1="50" x2="50" y2="20" stroke="#FFF8E2" stroke-width="1" stroke-linecap="round"/>
+              <circle cx="50" cy="50" r="2.5" fill="#FFF8E2"/>
+            </svg>
+            <div style="font-size:11px;color:var(--muted);font-family:var(--font-mono);margin-top:6px;letter-spacing:.1em">近钟 · 探针处</div>
+            <div id="s5-near-rate" style="font-size:13px;color:var(--accent);font-family:var(--font-mono);margin-top:2px">0.5000</div>
+          </div>
+        </div>
+
+        <!-- r 滑杆 -->
+        <div class="reveal d4" style="margin-top:34px">
+          <div style="display:flex;justify-content:space-between;align-items:baseline">
+            <span class="mono" style="font-size:12px;color:var(--muted);letter-spacing:.2em">探针径向 r / Rs</span>
+            <span class="mono" id="s5-r-label" style="font-size:15px;color:var(--hot)">4.00</span>
+          </div>
+          <input type="range" id="s5-r" min="1.1" max="10" step="0.01" value="4" style="margin-top:8px">
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-family:var(--font-mono);margin-top:4px">
+            <span>1.1</span><span>10</span>
+          </div>
+        </div>
+
+        <div class="reveal d4" style="margin-top:24px;font-family:var(--font-mono);font-size:13px;color:var(--muted);
+          letter-spacing:.05em;line-height:1.9;border-right:2px solid var(--accent);padding-right:10px;text-align:right">
+          <div>时间速率 <span id="s5-tel" style="color:var(--hot);font-size:16px">0.5000</span> ×</div>
+          <div>红移因子 <span id="s5-z" style="color:var(--accent-2);font-size:16px">1.000</span></div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">1 / √(1 − Rs/r) − 1</div>
+        </div>
+      </div>
+    </section>
+    <section class="slide" data-slide="6"><!-- SLIDE 06 三种表示 -->
+      <div class="scrim" style="left:0;top:0;width:100%;height:100%;background:
+        radial-gradient(60% 55% at 50% 50%, rgba(5,8,18,.85) 0%, rgba(5,8,18,.5) 60%, rgba(5,8,18,0) 100%)"></div>
+      <div style="position:absolute;left:64px;right:64px;top:60px;z-index:5">
+        <div class="eyebrow reveal d1">06 · 三种表示</div>
+        <h2 class="title reveal d1" style="margin-top:10px;font-size:34px">同一现象，三种表示</h2>
+        <p class="body reveal d2" style="margin-top:12px;font-size:16px">
+          势井是直觉 · 光路是检验 · 尺子是坐标 · 三者互证，但各有边界。
+        </p>
+      </div>
+
+      <!-- 三栏 -->
+      <div class="reveal d3" style="position:absolute;left:64px;right:64px;top:220px;bottom:80px;
+        display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px;z-index:5">
+        <!-- 栏 1：势井 -->
+        <div class="s6-col" data-k="well" style="position:relative;padding:20px 22px;
+          border:1px solid rgba(108,224,255,.2);border-radius:14px;
+          background:linear-gradient(180deg,rgba(10,17,34,.55),rgba(5,8,18,.75));
+          backdrop-filter:blur(6px);transition:all .35s ease;cursor:pointer;display:flex;flex-direction:column">
+          <div class="mono" style="font-size:11px;color:var(--accent-2);letter-spacing:.24em">A · 势井示意</div>
+          <h3 style="font-family:var(--font-display);font-weight:700;font-size:22px;margin-top:8px;color:var(--ink)">网格深井</h3>
+          <canvas class="s6-mini" data-k="well" style="width:100%;height:150px;margin-top:12px"></canvas>
+          <div style="font-size:13px;color:var(--muted);line-height:1.7;margin-top:12px">
+            <div><span style="color:var(--accent-2)">✓ 说明</span> · 时空曲率的直观几何图像</div>
+            <div><span style="color:var(--accent)">✕ 不能说明</span> · 光路的真实偏折角度</div>
+          </div>
+        </div>
+        <!-- 栏 2：光路 -->
+        <div class="s6-col" data-k="ray" style="position:relative;padding:20px 22px;
+          border:1px solid rgba(245,166,66,.28);border-radius:14px;
+          background:linear-gradient(180deg,rgba(10,17,34,.55),rgba(5,8,18,.75));
+          backdrop-filter:blur(6px);transition:all .35s ease;cursor:pointer;display:flex;flex-direction:column">
+          <div class="mono" style="font-size:11px;color:var(--accent);letter-spacing:.24em">B · 测地线积分</div>
+          <h3 style="font-family:var(--font-display);font-weight:700;font-size:22px;margin-top:8px;color:var(--ink)">RK4 光路</h3>
+          <canvas class="s6-mini" data-k="ray" style="width:100%;height:150px;margin-top:12px"></canvas>
+          <div style="font-size:13px;color:var(--muted);line-height:1.7;margin-top:12px">
+            <div><span style="color:var(--accent-2)">✓ 说明</span> · 捕获 / 逃逸的精确分岔</div>
+            <div><span style="color:var(--accent)">✕ 不能说明</span> · 引力场本身的强弱</div>
+          </div>
+        </div>
+        <!-- 栏 3：尺度 -->
+        <div class="s6-col" data-k="scale" style="position:relative;padding:20px 22px;
+          border:1px solid rgba(255,248,226,.22);border-radius:14px;
+          background:linear-gradient(180deg,rgba(10,17,34,.55),rgba(5,8,18,.75));
+          backdrop-filter:blur(6px);transition:all .35s ease;cursor:pointer;display:flex;flex-direction:column">
+          <div class="mono" style="font-size:11px;color:var(--hot);letter-spacing:.24em">C · 尺度读数</div>
+          <h3 style="font-family:var(--font-display);font-weight:700;font-size:22px;margin-top:8px;color:var(--ink)">对数轴</h3>
+          <canvas class="s6-mini" data-k="scale" style="width:100%;height:150px;margin-top:12px"></canvas>
+          <div style="font-size:13px;color:var(--muted);line-height:1.7;margin-top:12px">
+            <div><span style="color:var(--accent-2)">✓ 说明</span> · 尺度跨越数量级</div>
+            <div><span style="color:var(--accent)">✕ 不能说明</span> · 局部物理行为</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="reveal d4" style="position:absolute;left:64px;right:64px;bottom:36px;z-index:5;
+        font-family:var(--font-mono);font-size:12px;color:var(--muted);letter-spacing:.12em;
+        display:flex;justify-content:space-between">
+        <span>点击任一栏点亮 · 选"光路"重放第 4 页当前 b = <span id="s6-lastb" style="color:var(--hot)">2.5985</span></span>
+        <span style="color:var(--accent-2)">网格 · 光路 · 尺度 → 三视角互证</span>
+      </div>
+    </section>
+    <div class="hud">
+      <div class="brand">光的岔路 · LIGHT · GEODESICS · ESCAPE</div>
+      <div class="pager">
+        <span class="pnum" id="pnum">01 / 06</span>
+        <div class="pdot on" data-n="1"></div>
+        <div class="pdot" data-n="2"></div>
+        <div class="pdot" data-n="3"></div>
+        <div class="pdot" data-n="4"></div>
+        <div class="pdot" data-n="5"></div>
+        <div class="pdot" data-n="6"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ 全局 Three.js 舞台 ============ */
+const BG = {
+  canvas: null, renderer: null, scene: null, camera: null,
+  wellMesh: null, wellLine: null, blackhole: null, photonRing: null,
+  accretion: null, accretionGeom: null,
+  photonStreams: null, photonStreamData: null,
+  stars: null, stars2: null,
+  lensArcs: null,
+  clock: null, paused:false,
+  camAnim:null,
+  wellScale:1, accSpeed:1,
+  blackholePos:new THREE.Vector3(2.55, 0, 0), // 世界坐标下黑洞位置（画面中偏右）
+  visibleGrid:true,
+};
+
+/* 程序化径向发光 sprite 纹理 */
+function makeGlowTexture(colorInner='#FFFFFF', colorOuter='rgba(255,255,255,0)', size=128){
+  const c=document.createElement('canvas'); c.width=c.height=size;
+  const g=c.getContext('2d');
+  const grd=g.createRadialGradient(size/2,size/2,0,size/2,size/2,size/2);
+  grd.addColorStop(0, colorInner);
+  grd.addColorStop(0.25, colorInner);
+  grd.addColorStop(0.55, colorOuter.replace('0)', '0.35)'));
+  grd.addColorStop(1, colorOuter);
+  g.fillStyle=grd; g.fillRect(0,0,size,size);
+  const t=new THREE.CanvasTexture(c); t.needsUpdate=true; return t;
+}
+
+/* 深空星芒精灵纹理（带十字光芒） */
+function makeStarTexture(size=128){
+  const c=document.createElement('canvas'); c.width=c.height=size;
+  const g=c.getContext('2d');
+  const cx=size/2;
+  const grd=g.createRadialGradient(cx,cx,0,cx,cx,cx);
+  grd.addColorStop(0,'rgba(255,255,255,1)');
+  grd.addColorStop(0.15,'rgba(255,255,255,0.85)');
+  grd.addColorStop(0.35,'rgba(200,220,255,0.35)');
+  grd.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=grd; g.fillRect(0,0,size,size);
+  // 十字光芒
+  g.globalCompositeOperation='lighter';
+  const beam=g.createLinearGradient(0,cx,size,cx);
+  beam.addColorStop(0,'rgba(255,255,255,0)');
+  beam.addColorStop(0.5,'rgba(255,255,255,0.75)');
+  beam.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=beam; g.fillRect(0,cx-1,size,2);
+  const beam2=g.createLinearGradient(cx,0,cx,size);
+  beam2.addColorStop(0,'rgba(255,255,255,0)');
+  beam2.addColorStop(0.5,'rgba(255,255,255,0.75)');
+  beam2.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=beam2; g.fillRect(cx-1,0,2,size);
+  const t=new THREE.CanvasTexture(c); t.needsUpdate=true; return t;
+}
+
+function initBG(){
+  const container=document.getElementById('bg-layer');
+  const w=window.innerWidth, h=window.innerHeight;
+  const canvas=document.createElement('canvas');
+  canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block';
+  container.appendChild(canvas);
+  BG.canvas=canvas;
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+  renderer.setSize(w,h);
+  renderer.setClearColor(0x000000,0);
+  BG.renderer=renderer;
+
+  const scene=new THREE.Scene();
+  scene.fog=new THREE.FogExp2(0x050812, 0.012);
+  BG.scene=scene;
+
+  const camera=new THREE.PerspectiveCamera(42, w/h, 0.1, 800);
+  camera.position.set(0, 1.2, 12);
+  camera.lookAt(2.55, 0, 0);
+  BG.camera=camera;
+
+  /* ===== 事件视界：纯黑球（略大，遮蔽井内） ===== */
+  const bhGeo=new THREE.SphereGeometry(1, 64, 64);
+  const bhMat=new THREE.MeshBasicMaterial({color:0x000000});
+  const bh=new THREE.Mesh(bhGeo, bhMat);
+  bh.position.copy(BG.blackholePos);
+  scene.add(bh);
+  BG.blackhole=bh;
+
+  /* ===== 光子环：紧贴视界的极细白金色环（径向指数衰减 shader） ===== */
+  const ringGeo=new THREE.RingGeometry(1.02, 1.42, 128);
+  const ringMat=new THREE.ShaderMaterial({
+    transparent:true,
+    depthWrite:false,
+    blending:THREE.AdditiveBlending,
+    side:THREE.DoubleSide,
+    uniforms:{ uTime:{value:0} },
+    vertexShader:`
+      varying vec2 vUv;
+      varying vec2 vPos;
+      void main(){
+        vUv=uv;
+        vPos=position.xy;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+      }`,
+    fragmentShader:`
+      varying vec2 vUv;
+      varying vec2 vPos;
+      uniform float uTime;
+      void main(){
+        // 计算到内径(1.02)的相对径向衰减
+        float r = length(vPos);
+        // 内亮 -> 外衰减
+        float k = (r - 1.02) / (1.42 - 1.02);
+        float inner = exp(-k*3.2);       // 内缘白热
+        float outer = exp(-(1.0-k)*4.5); // 外缘归零
+        float a = inner * 0.85 + outer * 0.05;
+        vec3 hot  = vec3(1.0, 0.97, 0.88);
+        vec3 gold = vec3(0.96, 0.65, 0.24);
+        vec3 col = mix(hot, gold, smoothstep(0.15, 0.9, k));
+        // 微脉冲
+        float pulse = 0.92 + 0.08*sin(uTime*2.0 + r*4.0);
+        gl_FragColor = vec4(col*pulse, a);
+      }`
+  });
+  const ring=new THREE.Mesh(ringGeo, ringMat);
+  ring.position.copy(BG.blackholePos);
+  ring.rotation.x = -0.28; // 微微倾斜，模拟引力透镜的弯折
+  scene.add(ring);
+  BG.photonRing=ring;
+
+  /* ===== 引力透镜薄光弧（上下弯折） ===== */
+  const arcsGroup=new THREE.Group();
+  const arcMat=new THREE.ShaderMaterial({
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide,
+    uniforms:{},
+    vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+    fragmentShader:`
+      varying vec2 vUv;
+      void main(){
+        float t = vUv.x;
+        // 中心亮、两端衰减
+        float k = 1.0 - abs(t-0.5)*2.0;
+        float a = pow(k, 2.2) * 0.75;
+        float v = vUv.y;
+        // 内白 -> 外金
+        float kk = 1.0 - v;
+        vec3 col = mix(vec3(1.0,0.97,0.86), vec3(0.95,0.62,0.22), kk);
+        gl_FragColor = vec4(col, a * (0.3 + 0.7*v));
+      }`
+  });
+  // 上下两道弧（RingGeometry 的半环）
+  for(const dir of [1,-1]){
+    const g=new THREE.RingGeometry(1.05, 1.65, 96, 1, 0, Math.PI);
+    const m=new THREE.Mesh(g, arcMat);
+    m.position.copy(BG.blackholePos);
+    m.rotation.z = dir>0 ? 0 : Math.PI;
+    m.rotation.x = -0.42 * dir;
+    m.scale.set(1, dir*0.35, 1); // 压扁为薄弧
+    arcsGroup.add(m);
+  }
+  scene.add(arcsGroup);
+  BG.lensArcs=arcsGroup;
+
+  /* ===== 吸积盘：8000 粒 Points，三环色阶 + 开普勒角速度 ===== */
+  const N_ACC=8000;
+  const accPos=new Float32Array(N_ACC*3);
+  const accCol=new Float32Array(N_ACC*3);
+  const accData=new Float32Array(N_ACC*4); // r, theta, speed, size
+  for(let i=0;i<N_ACC;i++){
+    // 半径分布：从 1.15 到 3.2，密度按 1/r^1.5
+    let r;
+    do{ r = 1.15 + Math.pow(Math.random(),0.65)*2.05; }while(false);
+    const theta=Math.random()*Math.PI*2;
+    const y=(Math.random()-0.5)*0.05*(1 - Math.min(1,(r-1.15)/2.5)); // 内圈更薄
+    accPos[i*3]=r*Math.cos(theta);
+    accPos[i*3+1]=y;
+    accPos[i*3+2]=r*Math.sin(theta);
+    // 色阶
+    let col;
+    if(r<1.55){ col=[1.0, 0.97, 0.85]; }        // 内圈炽白金
+    else if(r<2.3){ const t=(r-1.55)/0.75; col=[1.0-t*0.05, 0.97-t*0.29, 0.85-t*0.55]; } // 中圈金橙
+    else { const t=Math.min(1,(r-2.3)/0.9); col=[0.95-t*0.35, 0.68-t*0.42, 0.30-t*0.18]; } // 外圈琥珀
+    accCol[i*3]=col[0]; accCol[i*3+1]=col[1]; accCol[i*3+2]=col[2];
+    accData[i*4]=r; accData[i*4+1]=theta;
+    accData[i*4+2]=1/Math.pow(r,1.5); // 开普勒
+    accData[i*4+3]=0.9 + Math.random()*1.4;
+  }
+  const accGeo=new THREE.BufferGeometry();
+  accGeo.setAttribute('position', new THREE.BufferAttribute(accPos,3));
+  accGeo.setAttribute('color',    new THREE.BufferAttribute(accCol,3));
+  BG.accretionGeom=accGeo;
+  const accTex=makeStarTexture(96);
+  const accMat=new THREE.PointsMaterial({
+    size:0.055, sizeAttenuation:true, vertexColors:true,
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+    map:accTex, alphaTest:0.01
+  });
+  const acc=new THREE.Points(accGeo, accMat);
+  acc.position.copy(BG.blackholePos);
+  acc.rotation.x = -0.28;
+  scene.add(acc);
+  BG.accretion=acc;
+  BG._accData=accData;
+
+  /* ===== 弯曲时空深井：96x96 LineSegments ===== */
+  const GW=96, GH=96, GEXT=6;
+  const positions=[];
+  const colors=[];
+  const c1=new THREE.Color(0x2E4B73); // 外缘幽蓝
+  const c2=new THREE.Color(0x5EC7F0); // 井壁天青
+  const c3=new THREE.Color(0xF2B45A); // 喉部暖金
+  function wellZ(r){
+    const a=0.85;
+    const eps=0.9;
+    return -a/Math.sqrt(r*r+eps*eps);
+  }
+  function wellColor(r){
+    // r=0 -> 暖金; r=1.5 -> 天青; r>=GEXT -> 幽蓝
+    if(r<0.8) return c3.clone();
+    if(r<2.2){ const t=(r-0.8)/1.4; return c3.clone().lerp(c2, t); }
+    if(r<5.0){ const t=(r-2.2)/2.8; return c2.clone().lerp(c1, t); }
+    return c1.clone();
+  }
+  // 横线
+  for(let j=0;j<=GH;j++){
+    const v=(j/GH-0.5)*2*GEXT;
+    for(let i=0;i<GW;i++){
+      const u1=(i/GW-0.5)*2*GEXT;
+      const u2=((i+1)/GW-0.5)*2*GEXT;
+      const r1=Math.sqrt(u1*u1+v*v), r2=Math.sqrt(u2*u2+v*v);
+      const z1=wellZ(r1), z2=wellZ(r2);
+      const cc1=wellColor(r1), cc2=wellColor(r2);
+      positions.push(u1,z1,v, u2,z2,v);
+      colors.push(cc1.r,cc1.g,cc1.b, cc2.r,cc2.g,cc2.b);
+    }
+  }
+  // 纵线
+  for(let i=0;i<=GW;i++){
+    const u=(i/GW-0.5)*2*GEXT;
+    for(let j=0;j<GH;j++){
+      const v1=(j/GH-0.5)*2*GEXT;
+      const v2=((j+1)/GH-0.5)*2*GEXT;
+      const r1=Math.sqrt(u*u+v1*v1), r2=Math.sqrt(u*u+v2*v2);
+      const z1=wellZ(r1), z2=wellZ(r2);
+      const cc1=wellColor(r1), cc2=wellColor(r2);
+      positions.push(u,z1,v1, u,z2,v2);
+      colors.push(cc1.r,cc1.g,cc1.b, cc2.r,cc2.g,cc2.b);
+    }
+  }
+  const wellGeo=new THREE.BufferGeometry();
+  wellGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
+  wellGeo.setAttribute('color',    new THREE.Float32BufferAttribute(colors,3));
+  const wellMat=new THREE.LineBasicMaterial({
+    vertexColors:true, transparent:true, opacity:0.72,
+    blending:THREE.AdditiveBlending, depthWrite:false
+  });
+  const well=new THREE.LineSegments(wellGeo, wellMat);
+  well.position.set(BG.blackholePos.x, -0.9, BG.blackholePos.z);
+  scene.add(well);
+  BG.wellLine=well;
+
+  /* ===== 深空繁星 3500 ===== */
+  const N_ST=3500;
+  const stPos=new Float32Array(N_ST*3);
+  const stCol=new Float32Array(N_ST*3);
+  for(let i=0;i<N_ST;i++){
+    const R=80+Math.random()*160;
+    const th=Math.random()*Math.PI*2;
+    const ph=Math.acos(2*Math.random()-1);
+    stPos[i*3]=R*Math.sin(ph)*Math.cos(th);
+    stPos[i*3+1]=R*Math.sin(ph)*Math.sin(th);
+    stPos[i*3+2]=R*Math.cos(ph);
+    // 冷色调为主，少量暖
+    const warm=Math.random()<0.15;
+    const b=0.4+Math.random()*0.6;
+    if(warm){ stCol[i*3]=b; stCol[i*3+1]=b*0.85; stCol[i*3+2]=b*0.6; }
+    else    { stCol[i*3]=b*0.85; stCol[i*3+1]=b*0.92; stCol[i*3+2]=b; }
+  }
+  const stGeo=new THREE.BufferGeometry();
+  stGeo.setAttribute('position', new THREE.BufferAttribute(stPos,3));
+  stGeo.setAttribute('color',    new THREE.BufferAttribute(stCol,3));
+  const stMat=new THREE.PointsMaterial({
+    size:0.9, sizeAttenuation:true, vertexColors:true,
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+    map:makeStarTexture(96), alphaTest:0.01
+  });
+  const stars=new THREE.Points(stGeo, stMat);
+  scene.add(stars);
+  BG.stars=stars;
+
+  /* ===== 光子流：20 束天青拖尾光子沿深井飞行 ===== */
+  const N_PS=20;
+  const psPos=new Float32Array(N_PS*3);
+  const psCol=new Float32Array(N_PS*3);
+  const psData=[]; // {r,theta,speed,life,maxLife}
+  for(let i=0;i<N_PS;i++){
+    const r=3+Math.random()*3;
+    const th=Math.random()*Math.PI*2;
+    psData.push({r, theta:th, speed:0.5+Math.random()*0.7, life:Math.random()*4, maxLife:4+Math.random()*3, dir: Math.random()<0.5?1:-1});
+    psPos[i*3]=r*Math.cos(th); psPos[i*3+1]=0; psPos[i*3+2]=r*Math.sin(th);
+    psCol[i*3]=0.55; psCol[i*3+1]=0.92; psCol[i*3+2]=1.0;
+  }
+  const psGeo=new THREE.BufferGeometry();
+  psGeo.setAttribute('position', new THREE.BufferAttribute(psPos,3));
+  psGeo.setAttribute('color',    new THREE.BufferAttribute(psCol,3));
+  const psMat=new THREE.PointsMaterial({
+    size:0.28, sizeAttenuation:true, vertexColors:true,
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+    map:makeStarTexture(96), alphaTest:0.01
+  });
+  const ps=new THREE.Points(psGeo, psMat);
+  ps.position.copy(BG.blackholePos);
+  scene.add(ps);
+  BG.photonStreams=ps;
+  BG._psData=psData;
+
+  // 光子拖尾（LineSegments）—— 每束保留一段尾迹
+  const TAIL_LEN=14;
+  const tailPos=new Float32Array(N_PS*TAIL_LEN*2*3);
+  const tailCol=new Float32Array(N_PS*TAIL_LEN*2*3);
+  for(let i=0;i<N_PS;i++){
+    psData[i].trail=[];
+    for(let k=0;k<TAIL_LEN*2;k++){
+      tailPos[(i*TAIL_LEN*2+k)*3]   =0;
+      tailPos[(i*TAIL_LEN*2+k)*3+1] =-100; // 藏起
+      tailPos[(i*TAIL_LEN*2+k)*3+2] =0;
+      tailCol[(i*TAIL_LEN*2+k)*3]=0.55;
+      tailCol[(i*TAIL_LEN*2+k)*3+1]=0.92;
+      tailCol[(i*TAIL_LEN*2+k)*3+2]=1.0;
+    }
+  }
+  const tailGeo=new THREE.BufferGeometry();
+  tailGeo.setAttribute('position', new THREE.BufferAttribute(tailPos,3));
+  tailGeo.setAttribute('color',    new THREE.BufferAttribute(tailCol,3));
+  const tailMat=new THREE.LineBasicMaterial({
+    vertexColors:true, transparent:true, opacity:0.85,
+    blending:THREE.AdditiveBlending, depthWrite:false
+  });
+  const tail=new THREE.LineSegments(tailGeo, tailMat);
+  tail.position.copy(BG.blackholePos);
+  scene.add(tail);
+  BG.photonTail=tail;
+  BG._tailGeo=tailGeo;
+  BG._tailLen=TAIL_LEN;
+
+  BG.clock=new THREE.Clock();
+
+  // resize
+  window.addEventListener('resize', ()=>{
+    const W=window.innerWidth, H=window.innerHeight;
+    renderer.setSize(W,H);
+    camera.aspect=W/H; camera.updateProjectionMatrix();
+  });
+
+  animate();
+}
+
+/* 相机机位：每页一个 */
+const CAMS = [
+  { pos:new THREE.Vector3(-0.4, 1.6, 9.2), look:new THREE.Vector3(2.55, 0.4, 0) }, // 1 封面：近距压迫感，略微俯视让井口开阔
+  { pos:new THREE.Vector3(2.55, 5.5, 5.5), look:new THREE.Vector3(2.55, -0.3, 0) }, // 2 更俯视深井
+  { pos:new THREE.Vector3(0, 0.5, 14), look:new THREE.Vector3(0, 0, 0) },          // 3 拉远，静态星海
+  { pos:new THREE.Vector3(-8, 3, 30), look:new THREE.Vector3(-6, 0, 0) },           // 4 光路台：相机转向无黑洞区域，只显示星海
+  { pos:new THREE.Vector3(0.2, 0.9, 10), look:new THREE.Vector3(2.55, 0.2, 0) }, // 5 斜视
+  { pos:new THREE.Vector3(0, 2.6, 12), look:new THREE.Vector3(1.3, -0.2, 0) },     // 6 拉远总结
+];
+
+function tweenCamera(idx){
+  const camera=BG.camera;
+  if(!camera) return;
+  if(BG.camAnim) BG.camAnim.cancelled=true;
+  const target=CAMS[idx-1]||CAMS[0];
+  const from=camera.position.clone(), to=target.pos.clone();
+  const mid=from.clone().lerp(to,0.5); mid.y=Math.max(mid.y, Math.max(from.y,to.y)+1.5);
+  const curve=new THREE.QuadraticBezierCurve3(from,mid,to);
+  const fromLook=BG._curLook?BG._curLook.clone():camera.position.clone();
+  const toLook=target.look.clone();
+  const t0=performance.now(), dur=1400;
+  const anim={cancelled:false};
+  BG.camAnim=anim;
+  (function step(){
+    if(anim.cancelled) return;
+    const t=Math.min(1,(performance.now()-t0)/dur);
+    const e=t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+    camera.position.copy(curve.getPointAt(e));
+    BG._curLook=fromLook.clone().lerp(toLook,e);
+    camera.lookAt(BG._curLook);
+    if(t<1) requestAnimationFrame(step); else BG.camAnim=null;
+  })();
+}
+
+/* 主循环 */
+function animate(){
+  requestAnimationFrame(animate);
+  if(!BG.renderer) return;
+  const dt=Math.min(0.05, BG.clock.getDelta());
+  const t=BG.clock.elapsedTime;
+
+  if(!BG.paused){
+    /* 吸积盘旋转 */
+    if(BG._accData){
+      const arr=BG.accretionGeom.attributes.position.array;
+      const d=BG._accData;
+      const speedScale=BG.accSpeed;
+      for(let i=0;i<8000;i++){
+        d[i*4+1] += d[i*4+2] * speedScale * dt * 2.4;
+        const r=d[i*4];
+        arr[i*3]   = r*Math.cos(d[i*4+1]);
+        arr[i*3+2] = r*Math.sin(d[i*4+1]);
+      }
+      BG.accretionGeom.attributes.position.needsUpdate=true;
+    }
+
+    /* 光子流推进：沿深井向中心螺旋坠落 + 偏折 */
+    if(BG._psData){
+      const arr=BG.photonStreams.geometry.attributes.position.array;
+      const tailArr=BG._tailGeo.attributes.position.array;
+      for(let i=0;i<BG._psData.length;i++){
+        const p=BG._psData[i];
+        // 角速度随 r 减小而增大（开普勒）
+        const omega = 0.9/(p.r*p.r+0.4);
+        p.theta += omega*p.speed*dt*p.dir*3.2;
+        p.r -= 0.35*dt*p.speed;
+        p.life += dt;
+        if(p.r < 1.05 || p.life > p.maxLife){
+          // 重置到外缘
+          p.r = 4.2 + Math.random()*2.5;
+          p.theta = Math.random()*Math.PI*2;
+          p.life = 0;
+          p.speed = 0.5 + Math.random()*0.7;
+          p.dir = Math.random()<0.5?1:-1;
+          p.trail=[];
+        }
+        const y = -1.35/Math.sqrt(p.r*p.r+0.16) + 0.4;
+        arr[i*3]   = p.r*Math.cos(p.theta);
+        arr[i*3+1] = y;
+        arr[i*3+2] = p.r*Math.sin(p.theta);
+        // 尾迹
+        p.trail.push([arr[i*3],arr[i*3+1],arr[i*3+2]]);
+        if(p.trail.length>BG._tailLen) p.trail.shift();
+        // 写尾迹到 LineSegments（两两相连）
+        for(let k=0;k<BG._tailLen;k++){
+          const a=p.trail[Math.max(0,k-1)]||[0,-100,0];
+          const b=p.trail[k]||[0,-100,0];
+          const i0=(i*BG._tailLen*2+k*2);
+          const i1=i0+1;
+          tailArr[i0*3]=a[0]; tailArr[i0*3+1]=a[1]; tailArr[i0*3+2]=a[2];
+          tailArr[i1*3]=b[0]; tailArr[i1*3+1]=b[1]; tailArr[i1*3+2]=b[2];
+          // 透明度渐隐用颜色（Additive 下暗=透明）
+          const fade = 1 - k/BG._tailLen;
+          tailArr[i0*3]*=1; // position 只写一次
+          // 颜色按 fade 调整（原色 0.55,0.92,1.0）
+          const c0=tailArr[i0*3]; // 复用变量占位
+          // 直接改颜色缓冲
+        }
+      }
+      BG.photonStreams.geometry.attributes.position.needsUpdate=true;
+      BG._tailGeo.attributes.position.needsUpdate=true;
+      // 更新尾迹颜色 fade
+      const tcol=BG._tailGeo.attributes.color.array;
+      for(let i=0;i<BG._psData.length;i++){
+        for(let k=0;k<BG._tailLen;k++){
+          const fade = Math.pow(1 - k/BG._tailLen, 1.5);
+          const i0=(i*BG._tailLen*2+k*2);
+          const i1=i0+1;
+          tcol[i0*3]=0.35*fade; tcol[i0*3+1]=0.85*fade; tcol[i0*3+2]=1.0*fade;
+          tcol[i1*3]=0.35*fade; tcol[i1*3+1]=0.85*fade; tcol[i1*3+2]=1.0*fade;
+        }
+      }
+      BG._tailGeo.attributes.color.needsUpdate=true;
+    }
+
+    /* 光子环脉冲 */
+    if(BG.photonRing) BG.photonRing.material.uniforms.uTime.value=t;
+
+    /* 星场缓慢自转 */
+    if(BG.stars) BG.stars.rotation.y += dt*0.005;
+  }
+
+  BG.renderer.render(BG.scene, BG.camera);
+}
+
+/* ============ 缩放适配 ============ */
+function fitDeck(){
+  const deck=document.getElementById('deck');
+  const s=Math.min(window.innerWidth/1280, window.innerHeight/720);
+  deck.style.transform=`scale(${s})`;
+}
+window.addEventListener('resize', fitDeck);
+
+/* ============ 导航控制器 ============ */
+const TOTAL=6;
+let CUR=1;
+function setSlide(n){
+  n=Math.max(1,Math.min(TOTAL,n));
+  if(n===CUR && document.querySelector('.slide.active')) return;
+  document.querySelectorAll('.slide').forEach(s=>{
+    const i=+s.dataset.slide;
+    s.classList.remove('active','prev');
+    if(i===n) s.classList.add('active');
+    else if(i<n) s.classList.add('prev');
+  });
+  document.querySelectorAll('.pdot').forEach(d=>{
+    d.classList.toggle('on', +d.dataset.n===n);
+  });
+  document.getElementById('pnum').textContent = String(n).padStart(2,'0')+' / '+String(TOTAL).padStart(2,'0');
+  CUR=n;
+  tweenCamera(n);
+  // 自动给含 id 以 's'+n+'-' 或 'btn-' 的容器加 no-bubble
+  document.querySelectorAll('.slide.active [id^="s'+n+'-"], .slide.active [id^="btn-"]').forEach(el=>{
+    if(!el._noBubble){ el._noBubble=true; bindNoBubble(el); }
+  });
+  // 对整个 slide 内的 input[type=range] 与 button 也保护
+  document.querySelectorAll('.slide.active input[type="range"]').forEach(el=>{
+    if(!el._noBubble){ el._noBubble=true; bindNoBubble(el); }
+  });
+  if(window.slideInits[n]) try{ window.slideInits[n](); }catch(e){ console.warn(e); }
+  window.dispatchEvent(new CustomEvent('slidechange',{detail:{n}}));
+}
+function goto(n){ setSlide(n); }
+window.goto=goto;
+
+window.addEventListener('keydown', e=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+  if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){ e.preventDefault(); setSlide(CUR+1); }
+  else if(e.key==='ArrowLeft'||e.key==='PageUp'){ e.preventDefault(); setSlide(CUR-1); }
+});
+
+/* 阻止控件区翻页冒泡 */
+function bindNoBubble(root){
+  root.addEventListener('pointerdown', e=>e.stopPropagation());
+  root.addEventListener('mousedown', e=>e.stopPropagation());
+  root.addEventListener('click', e=>e.stopPropagation());
+  root.addEventListener('input', e=>e.stopPropagation());
+}
+
+/* ============ per-slide inits ============ */
+
+/* Slide 1：封面 */
+window.slideInits[1] = function(){
+  BG.paused=false;
+  BG.wellScale=1; BG.accSpeed=1;
+  // 恢复所有 3D 元素可见
+  if(BG.blackhole) BG.blackhole.visible=true;
+  if(BG.photonRing) BG.photonRing.visible=true;
+  if(BG.lensArcs) BG.lensArcs.visible=true;
+  if(BG.accretion) BG.accretion.visible=true;
+  if(BG.wellLine) BG.wellLine.visible=BG.visibleGrid;
+  if(BG.photonStreams) BG.photonStreams.visible=true;
+  if(BG.photonTail) BG.photonTail.visible=true;
+  if(BG.stars) BG.stars.visible=true;
+  BG.wellLine.visible = BG.visibleGrid;
+  const btnG=document.getElementById('btn-grid-toggle');
+  const btnP=document.getElementById('btn-pause-1');
+  if(btnG && !btnG._bound){
+    btnG._bound=true;
+    btnG.addEventListener('click',()=>{
+      BG.visibleGrid=!BG.visibleGrid;
+      BG.wellLine.visible=BG.visibleGrid;
+      btnG.textContent = BG.visibleGrid?'显示网格':'隐去网格';
+      btnG.classList.toggle('on', !BG.visibleGrid);
+    });
+  }
+  if(btnP && !btnP._bound){
+    btnP._bound=true;
+    btnP.addEventListener('click',()=>{
+      BG.paused=!BG.paused;
+      btnP.textContent = BG.paused?'恢复动画':'暂停动画';
+      btnP.classList.toggle('on', BG.paused);
+    });
+  }
+};
+
+/* Slide 3：尺度公式与对数轴 */
+window.slideInits[3] = function(){
+  BG.paused=false;
+  // 恢复所有 3D 元素可见
+  if(BG.blackhole) BG.blackhole.visible=true;
+  if(BG.photonRing) BG.photonRing.visible=true;
+  if(BG.lensArcs) BG.lensArcs.visible=true;
+  if(BG.accretion) BG.accretion.visible=true;
+  if(BG.wellLine) BG.wellLine.visible=BG.visibleGrid;
+  if(BG.photonStreams) BG.photonStreams.visible=true;
+  if(BG.photonTail) BG.photonTail.visible=true;
+  if(BG.stars) BG.stars.visible=true;
+  // 恢复井缩放与速度为默认
+  BG.wellScale=1; BG.accSpeed=1;
+  if(BG.wellLine) BG.wellLine.scale.y=1;
+
+  const svg=document.getElementById('s3-svg');
+  const ticksG=document.getElementById('s3-ticks');
+  const cursor=document.getElementById('s3-cursor');
+  const labelsG=document.getElementById('s3-labels');
+  const btns=document.getElementById('s3-btns');
+
+  // 12 个数量级：从 10^-3 m 到 10^10 m（12 段）
+  const N=13;
+  if(!ticksG._built){
+    ticksG._built=true;
+    for(let i=0;i<N;i++){
+      const x = 40 + (i/(N-1))*1072;
+      const exp = -3 + i; // 从 -3 到 9
+      const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+      line.setAttribute('x1',x); line.setAttribute('x2',x);
+      line.setAttribute('y1',132); line.setAttribute('y2',148);
+      line.setAttribute('stroke','#98A5BC');
+      line.setAttribute('stroke-width', i%3===0?1.4:0.6);
+      line.setAttribute('opacity', i%3===0?0.85:0.4);
+      ticksG.appendChild(line);
+      if(i%3===0 || i===0 || i===N-1){
+        const txt=document.createElementNS('http://www.w3.org/2000/svg','text');
+        txt.setAttribute('x',x); txt.setAttribute('y',172);
+        txt.setAttribute('text-anchor','middle');
+        txt.setAttribute('fill','#98A5BC');
+        txt.setAttribute('font-size','11');
+        txt.setAttribute('font-family','JetBrains Mono, monospace');
+        txt.setAttribute('letter-spacing','.05em');
+        txt.textContent='10'+superscript(exp);
+        ticksG.appendChild(txt);
+      }
+    }
+  }
+  function superscript(n){
+    const map={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+    return String(n).split('').map(c=>map[c]||c).join('');
+  }
+
+  // 三个天体（log10(meter)）：8.87mm=10^-2.052, 2.95km=10^3.47, 1.22e7 km=10^13.09 (超出轴 → 用 10^10 位置表示)
+  // 我们把轴定为 10^-3 到 10^10 m（13 段），地球=-2.05、太阳=3.47、SgrA*=10 (顶到末端表示远超轴)
+  // SgrA* = 1.22e7 km = 1.22e13 m → 超过 10^10，标记放在轴末端外
+  const BODIES = {
+    earth:{ log10:-2.052, val:'8.87 mm',  full:'R_s = 8.87 × 10⁻³ m' },
+    sun:  { log10: 3.47,  val:'2.95 km',  full:'R_s = 2.95 × 10³ m' },
+    ssa:  { log10:10.0,   val:'1.22×10¹³ m', full:'R_s ≈ 12.2 million km（超轴）' }
+  };
+  function xFromLog10(v){
+    // 轴覆盖 -3 到 10，共 13 单位
+    const clamped = Math.max(-3, Math.min(10, v));
+    return 40 + ((clamped - (-3))/13)*1072;
+  }
+
+  // 三个静态标签（初始只显示当前选中的）
+  function drawLabels(activeKey){
+    labelsG.innerHTML='';
+    Object.keys(BODIES).forEach(k=>{
+      const b=BODIES[k];
+      const x=xFromLog10(b.log10);
+      const isActive = k===activeKey;
+      // 竖线
+      const ln=document.createElementNS('http://www.w3.org/2000/svg','line');
+      ln.setAttribute('x1',x); ln.setAttribute('x2',x);
+      ln.setAttribute('y1', isActive?88:110); ln.setAttribute('y2', 132);
+      ln.setAttribute('stroke', isActive?'#FFF8E2':'#6CE0FF');
+      ln.setAttribute('stroke-width', isActive?1.5:0.8);
+      ln.setAttribute('opacity', isActive?0.9:0.35);
+      labelsG.appendChild(ln);
+      // 数值文本
+      const tx=document.createElementNS('http://www.w3.org/2000/svg','text');
+      tx.setAttribute('x',x); tx.setAttribute('y', isActive?78:102);
+      tx.setAttribute('text-anchor','middle');
+      tx.setAttribute('fill', isActive?'#FFF8E2':'#98A5BC');
+      tx.setAttribute('font-size', isActive?16:12);
+      tx.setAttribute('font-family','JetBrains Mono, monospace');
+      tx.setAttribute('font-weight', isActive?600:400);
+      tx.textContent=b.val;
+      labelsG.appendChild(tx);
+      // 名称
+      const nm=document.createElementNS('http://www.w3.org/2000/svg','text');
+      nm.setAttribute('x',x); nm.setAttribute('y', isActive?56:82);
+      nm.setAttribute('text-anchor','middle');
+      nm.setAttribute('fill', isActive?'#F5A642':'#98A5BC');
+      nm.setAttribute('font-size', isActive?14:11);
+      nm.setAttribute('font-family','Noto Sans SC, sans-serif');
+      nm.setAttribute('letter-spacing','.1em');
+      nm.setAttribute('opacity', isActive?1:0.55);
+      nm.textContent = k==='earth'?'地球':(k==='sun'?'太阳':'人马座 A*');
+      labelsG.appendChild(nm);
+    });
+  }
+
+  let current='sun';
+  let cursorAnim=null;
+  function goto(key){
+    current=key;
+    btns.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.body===key));
+    const targetX = xFromLog10(BODIES[key].log10);
+    drawLabels(key);
+    // 游标动画
+    if(cursorAnim) cursorAnim.cancelled=true;
+    const startX = +cursor.getAttribute('data-x')||targetX;
+    const t0=performance.now(), dur=900;
+    const anim={cancelled:false};
+    cursorAnim=anim;
+    (function step(){
+      if(anim.cancelled) return;
+      const t=Math.min(1,(performance.now()-t0)/dur);
+      const e=1-Math.pow(1-t,3);
+      const x=startX+(targetX-startX)*e;
+      cursor.setAttribute('transform',`translate(${x},140)`);
+      cursor.setAttribute('data-x', x);
+      if(t<1) requestAnimationFrame(step); else cursorAnim=null;
+    })();
+  }
+
+  if(btns && !btns._bound){
+    btns._bound=true;
+    btns.querySelectorAll('button').forEach(b=>{
+      b.addEventListener('click',()=>goto(b.dataset.body));
+    });
+  }
+  // 初次进入：定位到 sun，并做入场（从 earth 位置滑到 sun）
+  cursor.setAttribute('data-x', xFromLog10(BODIES.earth.log10));
+  cursor.setAttribute('transform',`translate(${xFromLog10(BODIES.earth.log10)},140)`);
+  setTimeout(()=>goto('sun'), 400);
+};
+
+/* Slide 6：三种表示 */
+window.slideInits[6] = function(){
+  BG.paused=false;
+  // 恢复 3D 舞台
+  if(BG.blackhole) BG.blackhole.visible=true;
+  if(BG.photonRing) BG.photonRing.visible=true;
+  if(BG.lensArcs) BG.lensArcs.visible=true;
+  if(BG.accretion) BG.accretion.visible=true;
+  if(BG.wellLine) BG.wellLine.visible=BG.visibleGrid;
+  if(BG.photonStreams) BG.photonStreams.visible=true;
+  if(BG.photonTail) BG.photonTail.visible=true;
+
+  const lastBEl=document.getElementById('s6-lastb');
+  if(lastBEl && window.__lastB!=null){
+    lastBEl.textContent=(+window.__lastB).toFixed(4);
+  }
+
+  const cols=document.querySelectorAll('.s6-col');
+  const canvases=document.querySelectorAll('.s6-mini');
+
+  // 为每栏绘制微缩示意
+  function drawWell(cvs){
+    const dpr=Math.min(devicePixelRatio,1.5);
+    const w=cvs.offsetWidth, h=cvs.offsetHeight;
+    if(cvs.width!==w*dpr){ cvs.width=w*dpr; cvs.height=h*dpr; }
+    const g=cvs.getContext('2d');
+    g.setTransform(dpr,0,0,dpr,0,0);
+    g.clearRect(0,0,w,h);
+    // 简易 3D 网格井（斜投影）
+    const cx=w/2, cy=h*0.62;
+    const N=14;
+    const R=110;
+    for(let i=0;i<=N;i++){
+      const t=i/N - 0.5;
+      g.strokeStyle=`rgba(94,199,240,${0.15 + 0.4*(1-Math.abs(t)*2)})`;
+      g.lineWidth=0.8;
+      g.beginPath();
+      for(let j=0;j<=N;j++){
+        const s=j/N - 0.5;
+        const r=Math.sqrt(t*t+s*s);
+        const zwell = r<0.05 ? -0.6 : -0.35/Math.sqrt(r*r+0.05);
+        const x=cx + t*R*1.4;
+        const y=cy + s*R*0.55 + zwell*35;
+        if(j===0) g.moveTo(x,y); else g.lineTo(x,y);
+      }
+      g.stroke();
+    }
+    for(let j=0;j<=N;j++){
+      const s=j/N - 0.5;
+      g.strokeStyle=`rgba(94,199,240,${0.15 + 0.4*(1-Math.abs(s)*2)})`;
+      g.lineWidth=0.8;
+      g.beginPath();
+      for(let i=0;i<=N;i++){
+        const t=i/N - 0.5;
+        const r=Math.sqrt(t*t+s*s);
+        const zwell = r<0.05 ? -0.6 : -0.35/Math.sqrt(r*r+0.05);
+        const x=cx + t*R*1.4;
+        const y=cy + s*R*0.55 + zwell*35;
+        if(i===0) g.moveTo(x,y); else g.lineTo(x,y);
+      }
+      g.stroke();
+    }
+    // 中心黑球
+    const grd=g.createRadialGradient(cx,cy-6,0,cx,cy-6,18);
+    grd.addColorStop(0,'rgba(255,248,226,0.9)');
+    grd.addColorStop(0.5,'rgba(245,166,66,0.4)');
+    grd.addColorStop(1,'rgba(0,0,0,0)');
+    g.fillStyle=grd;
+    g.beginPath(); g.arc(cx,cy-6,18,0,Math.PI*2); g.fill();
+    g.fillStyle='#000';
+    g.beginPath(); g.arc(cx,cy-6,8,0,Math.PI*2); g.fill();
+    g.strokeStyle='rgba(255,248,226,0.9)';
+    g.lineWidth=1;
+    g.beginPath(); g.arc(cx,cy-6,8.3,0,Math.PI*2); g.stroke();
+  }
+
+  function drawRay(cvs){
+    const dpr=Math.min(devicePixelRatio,1.5);
+    const w=cvs.offsetWidth, h=cvs.offsetHeight;
+    if(cvs.width!==w*dpr){ cvs.width=w*dpr; cvs.height=h*dpr; }
+    const g=cvs.getContext('2d');
+    g.setTransform(dpr,0,0,dpr,0,0);
+    g.clearRect(0,0,w,h);
+    const cx=w/2, cy=h/2;
+    const scale=18;
+    // 光子球
+    g.strokeStyle='rgba(108,224,255,0.5)';
+    g.setLineDash([3,3]);
+    g.beginPath(); g.arc(cx,cy,1.5*scale,0,Math.PI*2); g.stroke();
+    g.setLineDash([]);
+    // 三种轨迹（迷你）
+    const bs=[2.3, 2.5985, 3.4];
+    const hues=[[255,220,140],[255,248,226],[140,230,255]];
+    bs.forEach((b,idx)=>{
+      const p={u:0, up:1/b, phi:0, done:false, captured:false, trail:[]};
+      const dphi=0.004;
+      for(let s=0;s<4500 && !p.done;s++){
+        // 内联 RK4
+        const f=(u,up)=>[up, 1.5*u*u - u];
+        const k1=f(p.u,p.up), k2=f(p.u+0.5*dphi*k1[0],p.up+0.5*dphi*k1[1]);
+        const k3=f(p.u+0.5*dphi*k2[0],p.up+0.5*dphi*k2[1]);
+        const k4=f(p.u+dphi*k3[0],p.up+dphi*k3[1]);
+        p.u += dphi/6*(k1[0]+2*k2[0]+2*k3[0]+k4[0]);
+        p.up += dphi/6*(k1[1]+2*k2[1]+2*k3[1]+k4[1]);
+        p.phi += dphi;
+        if(p.u>=1){ p.done=true; p.captured=true; }
+        if(p.u<=0 && p.up<0 && p.phi>Math.PI){ p.done=true; }
+        if(p.u>0){ const r=1/p.u; if(r<16) p.trail.push([r,p.phi]); }
+      }
+      const c=hues[idx];
+      g.strokeStyle=`rgba(${c[0]},${c[1]},${c[2]},0.85)`;
+      g.lineWidth=1.2;
+      g.beginPath();
+      let started=false;
+      for(const [r,ph] of p.trail){
+        const x=cx + r*scale*Math.cos(ph);
+        const y=cy + r*scale*Math.sin(ph);
+        if(x<-50||x>w+50||y<-50||y>h+50){ started=false; continue; }
+        if(!started){ g.moveTo(x,y); started=true; }
+        else g.lineTo(x,y);
+      }
+      g.stroke();
+    });
+    // 中心黑球
+    const grd=g.createRadialGradient(cx,cy,6,cx,cy,20);
+    grd.addColorStop(0,'rgba(255,248,226,0.6)');
+    grd.addColorStop(1,'rgba(0,0,0,0)');
+    g.fillStyle=grd;
+    g.beginPath(); g.arc(cx,cy,20,0,Math.PI*2); g.fill();
+    g.fillStyle='#000';
+    g.beginPath(); g.arc(cx,cy,7,0,Math.PI*2); g.fill();
+    g.strokeStyle='rgba(255,248,226,0.85)';
+    g.lineWidth=0.8;
+    g.beginPath(); g.arc(cx,cy,7.2,0,Math.PI*2); g.stroke();
+  }
+
+  function drawScale(cvs){
+    const dpr=Math.min(devicePixelRatio,1.5);
+    const w=cvs.offsetWidth, h=cvs.offsetHeight;
+    if(cvs.width!==w*dpr){ cvs.width=w*dpr; cvs.height=h*dpr; }
+    const g=cvs.getContext('2d');
+    g.setTransform(dpr,0,0,dpr,0,0);
+    g.clearRect(0,0,w,h);
+    const y=h/2;
+    // 主轴
+    const grd=g.createLinearGradient(20,0,w-20,0);
+    grd.addColorStop(0,'#2E4B73');
+    grd.addColorStop(.5,'#6CE0FF');
+    grd.addColorStop(1,'#F5A642');
+    g.strokeStyle=grd;
+    g.lineWidth=2;
+    g.beginPath(); g.moveTo(20,y); g.lineTo(w-20,y); g.stroke();
+    // ticks
+    for(let i=0;i<=12;i++){
+      const x=20 + (i/12)*(w-40);
+      const exp=-3+i;
+      g.strokeStyle= i%3===0?'#98A5BC':'rgba(152,165,188,0.4)';
+      g.lineWidth= i%3===0?1.2:0.6;
+      g.beginPath(); g.moveTo(x,y-6); g.lineTo(x,y+6); g.stroke();
+    }
+    // 三个标记
+    const marks=[
+      {x:20+(1/12)*(w-40), label:'地', color:'#6CE0FF'},  // 10^-2
+      {x:20+(6.47/12)*(w-40), label:'日', color:'#FFF8E2'},
+      {x:20+(13/12)*(w-40)-10, label:'A*', color:'#F5A642'}
+    ];
+    marks.forEach(m=>{
+      const gg=g.createRadialGradient(m.x,y,0,m.x,y,14);
+      const c=m.color==='#FFF8E2'?[255,248,226]:(m.color==='#6CE0FF'?[108,224,255]:[245,166,66]);
+      gg.addColorStop(0,`rgba(${c[0]},${c[1]},${c[2]},1)`);
+      gg.addColorStop(1,`rgba(${c[0]},${c[1]},${c[2]},0)`);
+      g.fillStyle=gg;
+      g.beginPath(); g.arc(m.x,y,14,0,Math.PI*2); g.fill();
+      g.fillStyle=m.color;
+      g.beginPath(); g.arc(m.x,y,3.5,0,Math.PI*2); g.fill();
+      g.font='10px "Noto Sans SC", sans-serif';
+      g.fillStyle=m.color;
+      g.textAlign='center';
+      g.fillText(m.label, m.x, y-18);
+    });
+  }
+
+  function drawAll(){
+    canvases.forEach(c=>{
+      const k=c.dataset.k;
+      if(k==='well') drawWell(c);
+      else if(k==='ray') drawRay(c);
+      else if(k==='scale') drawScale(c);
+    });
+  }
+  drawAll();
+  window.addEventListener('resize', ()=>{ if(CUR===6) drawAll(); });
+
+  // 点击高亮
+  if(!cols[0]._bound){
+    cols[0]._bound=true;
+    cols.forEach(col=>{
+      col.addEventListener('click',()=>{
+        cols.forEach(c=>{
+          c.style.borderColor='rgba(108,224,255,.2)';
+          c.style.boxShadow='none';
+        });
+        col.style.borderColor='rgba(255,248,226,.7)';
+        col.style.boxShadow='0 0 30px rgba(245,166,66,.25)';
+        // 若选光路：跳到第 4 页（保留 b）
+        if(col.dataset.k==='ray' && window.__lastB!=null){
+          // 提示性：不自动跳，只显示"重放"标记
+        }
+      });
+    });
+  }
+};
+
+
+window.slideInits[5] = function(){
+  BG.paused=false;
+  // 恢复 3D 舞台
+  if(BG.blackhole) BG.blackhole.visible=true;
+  if(BG.photonRing) BG.photonRing.visible=true;
+  if(BG.lensArcs) BG.lensArcs.visible=true;
+  if(BG.accretion) BG.accretion.visible=true;
+  if(BG.wellLine) BG.wellLine.visible=BG.visibleGrid;
+  if(BG.photonStreams) BG.photonStreams.visible=true;
+  if(BG.photonTail) BG.photonTail.visible=true;
+
+  const slider=document.getElementById('s5-r');
+  const rLabel=document.getElementById('s5-r-label');
+  const telEl=document.getElementById('s5-tel');
+  const zEl=document.getElementById('s5-z');
+  const nearRate=document.getElementById('s5-near-rate');
+  const farRate=document.getElementById('s5-far-rate');
+  const farHand=document.getElementById('s5-far-hand');
+  const farSec=document.getElementById('s5-far-sec');
+  const nearHand=document.getElementById('s5-near-hand');
+  const nearSec=document.getElementById('s5-near-sec');
+  const farTicks=document.getElementById('s5-far-ticks');
+  const nearTicks=document.getElementById('s5-near-ticks');
+
+  // 建 ticks
+  [farTicks, nearTicks].forEach(g=>{
+    if(g._built) return;
+    g._built=true;
+    for(let i=0;i<12;i++){
+      const ang=i*Math.PI/6 - Math.PI/2;
+      const x1=50+Math.cos(ang)*42, y1=50+Math.sin(ang)*42;
+      const x2=50+Math.cos(ang)*46, y2=50+Math.sin(ang)*46;
+      const ln=document.createElementNS('http://www.w3.org/2000/svg','line');
+      ln.setAttribute('x1',x1); ln.setAttribute('y1',y1);
+      ln.setAttribute('x2',x2); ln.setAttribute('y2',y2);
+      ln.setAttribute('stroke','rgba(152,165,188,0.5)');
+      ln.setAttribute('stroke-width', i%3===0?1.2:0.6);
+      g.appendChild(ln);
+    }
+  });
+
+  let farT=0, nearT=0; // 累计时钟（0-60）
+  let lastNow=performance.now();
+
+  function updateDisplay(){
+    const r=+slider.value;
+    rLabel.textContent=r.toFixed(2);
+    const rate = Math.sqrt(Math.max(0, 1 - 1/r));
+    nearRate.textContent=rate.toFixed(4);
+    telEl.textContent=rate.toFixed(4);
+    const z = 1/Math.max(0.0001,rate) - 1;
+    zEl.textContent = z.toFixed(3);
+  }
+  if(slider && !slider._bound){
+    slider._bound=true;
+    slider.addEventListener('input',updateDisplay);
+  }
+
+  // 主循环
+  function tick(now){
+    if(CUR!==5){ lastNow=now; requestAnimationFrame(tick); return; }
+    const dt=Math.min(0.05,(now-lastNow)/1000);
+    lastNow=now;
+    const r=+slider.value;
+    const rate=Math.sqrt(Math.max(0, 1 - 1/r));
+    // 远钟 1x 速度：60s 一圈
+    farT += dt * 6; // 加速 6x，方便观看
+    nearT += dt * 6 * rate;
+    const farAng = (farT % 60)/60 * 360 - 90;
+    const nearAng = (nearT % 60)/60 * 360 - 90;
+    const farSecAng = (farT*6 % 60)/60 * 360 - 90;
+    const nearSecAng = (nearT*6 % 60)/60 * 360 - 90;
+    farHand.setAttribute('transform',`rotate(${farAng} 50 50)`);
+    nearHand.setAttribute('transform',`rotate(${nearAng} 50 50)`);
+    farSec.setAttribute('transform',`rotate(${farSecAng} 50 50)`);
+    nearSec.setAttribute('transform',`rotate(${nearSecAng} 50 50)`);
+    requestAnimationFrame(tick);
+  }
+  if(!slider._tickStarted){
+    slider._tickStarted=true;
+    requestAnimationFrame(tick);
+  }
+  updateDisplay();
+};
+
+/* Slide 4：射出一束光 · RK4 测地线 */
+window.slideInits[4] = function(){
+  BG.paused=false;
+  BG.wellScale=1; BG.accSpeed=1;
+  if(BG.wellLine) BG.wellLine.scale.y=1;
+  // 隐藏 3D 舞台的黑洞/井/吸积盘/光子流，只留星海
+  if(BG.blackhole) BG.blackhole.visible=false;
+  if(BG.photonRing) BG.photonRing.visible=false;
+  if(BG.lensArcs) BG.lensArcs.visible=false;
+  if(BG.accretion) BG.accretion.visible=false;
+  if(BG.wellLine) BG.wellLine.visible=false;
+  if(BG.photonStreams) BG.photonStreams.visible=false;
+  if(BG.photonTail) BG.photonTail.visible=false;
+  if(BG.stars) BG.stars.visible=true;
+
+  const cvs=document.getElementById('s4-canvas');
+  const bSlider=document.getElementById('s4-b');
+  const bLabel=document.getElementById('s4-b-label');
+  const presets=document.getElementById('s4-presets');
+  const btnFire=document.getElementById('s4-fire');
+  const btnBurst=document.getElementById('s4-burst');
+  const btnReset=document.getElementById('s4-reset');
+
+  window.__lastB = +bSlider.value;
+
+  let photons=[];
+  let accParticles=[];
+  const pendingRays = new Set();
+
+  function fire(b, hueShift=0){
+    photons.push({
+      u:0, up:1/b, phi:0, path:[], done:false, captured:false,
+      hue:hueShift, trail:[]
+    });
+  }
+
+  function step(p, dphi){
+    const f=(u,up)=>[up, 1.5*u*u - u];
+    const k1=f(p.u, p.up);
+    const k2=f(p.u+0.5*dphi*k1[0], p.up+0.5*dphi*k1[1]);
+    const k3=f(p.u+0.5*dphi*k2[0], p.up+0.5*dphi*k2[1]);
+    const k4=f(p.u+dphi*k3[0], p.up+dphi*k3[1]);
+    p.u  += dphi/6*(k1[0]+2*k2[0]+2*k3[0]+k4[0]);
+    p.up += dphi/6*(k1[1]+2*k2[1]+2*k3[1]+k4[1]);
+    p.phi+= dphi;
+    if(p.u >= 1){ p.done=true; p.captured=true; }
+    if(p.u <= 0 && p.up < 0 && p.phi > Math.PI){ p.done=true; }
+    if(p.phi > 5*Math.PI){ p.done=true; }
+  }
+
+  function resize(){
+    const dpr=Math.min(devicePixelRatio,1.5);
+    const w=cvs.offsetWidth, h=cvs.offsetHeight;
+    if(cvs.width!==w*dpr){ cvs.width=w*dpr; cvs.height=h*dpr; }
+    cvs._ctx.setTransform(dpr,0,0,dpr,0,0);
+    cvs._w=w; cvs._h=h;
+  }
+  cvs._ctx = cvs.getContext('2d');
+  resize();
+
+  function worldToCanvas(r, phi){
+    const cx=cvs._w/2, cy=cvs._h/2;
+    const scale=90;
+    return [cx + r*scale*Math.cos(phi), cy + r*scale*Math.sin(phi)];
+  }
+
+  let lastFrame=performance.now();
+  function draw(now){
+    if(!document.querySelector('.slide.active')?.dataset.slide==='4' && CUR!==4){
+      return;
+    }
+    const dt=Math.min(0.05,(now-lastFrame)/1000);
+    lastFrame=now;
+    const g=cvs._ctx;
+    g.clearRect(0,0,cvs._w,cvs._h);
+
+    const bgGrd=g.createRadialGradient(cvs._w/2,cvs._h/2,0,cvs._w/2,cvs._h/2,cvs._h*0.55);
+    bgGrd.addColorStop(0,'rgba(5,8,18,0.6)');
+    bgGrd.addColorStop(1,'rgba(5,8,18,0)');
+    g.fillStyle=bgGrd;
+    g.fillRect(0,0,cvs._w,cvs._h);
+
+    const cx=cvs._w/2, cy=cvs._h/2;
+    const scale=90;
+
+    // 光子球 r=1.5 Rs 虚线发光
+    g.strokeStyle='rgba(108,224,255,0.55)';
+    g.lineWidth=1.2;
+    g.setLineDash([6,6]);
+    g.beginPath(); g.arc(cx,cy,1.5*scale,0,Math.PI*2); g.stroke();
+    // 临界瞄准圆 b=2.598 Rs
+    g.strokeStyle='rgba(245,166,66,0.35)';
+    g.setLineDash([3,5]);
+    g.beginPath(); g.arc(cx,cy,2.598*scale,0,Math.PI*2); g.stroke();
+    g.setLineDash([]);
+
+    g.font='11px "JetBrains Mono", monospace';
+    g.fillStyle='rgba(108,224,255,0.75)';
+    g.fillText('光子球 r = 1.5 Rs', cx+1.5*scale*0.72, cy-1.5*scale*0.72);
+    g.fillStyle='rgba(245,166,66,0.7)';
+    g.fillText('临界 b = 2.598 Rs', cx+2.598*scale*0.65, cy+2.598*scale*0.72);
+
+    // 吸积微粒
+    if(accParticles.length===0){
+      for(let i=0;i<180;i++){
+        const r=1.1 + Math.pow(Math.random(),0.7)*1.8;
+        accParticles.push({r, th:Math.random()*Math.PI*2, phase:Math.random()*Math.PI*2, sp:1/(r*r*r*0.5+0.1)});
+      }
+    }
+    for(const a of accParticles){
+      a.th += a.sp*dt*2;
+      const [x,y]=worldToCanvas(a.r,a.th);
+      const alpha=0.35 + 0.35*Math.sin(now*0.003 + a.phase);
+      const col = a.r<1.6 ? [255,248,226] : (a.r<2.3?[245,180,80]:[184,88,30]);
+      g.fillStyle=`rgba(${col[0]},${col[1]},${col[2]},${alpha})`;
+      g.beginPath(); g.arc(x,y,1.1,0,Math.PI*2); g.fill();
+    }
+
+    // 事件视界
+    const bhR=scale;
+    const halo=g.createRadialGradient(cx,cy,bhR*0.95,cx,cy,bhR*1.4);
+    halo.addColorStop(0,'rgba(255,248,226,0.5)');
+    halo.addColorStop(0.5,'rgba(245,166,66,0.15)');
+    halo.addColorStop(1,'rgba(0,0,0,0)');
+    g.fillStyle=halo;
+    g.beginPath(); g.arc(cx,cy,bhR*1.4,0,Math.PI*2); g.fill();
+    g.fillStyle='#000';
+    g.beginPath(); g.arc(cx,cy,bhR,0,Math.PI*2); g.fill();
+    g.strokeStyle='rgba(255,248,226,0.85)';
+    g.lineWidth=1.2;
+    g.beginPath(); g.arc(cx,cy,bhR*1.02,0,Math.PI*2); g.stroke();
+
+    // 光子推进
+    for(const p of photons){
+      // 未完成的继续推进
+      if(!p.done){
+        const steps=40;
+        const dphi=0.005;
+        for(let s=0;s<steps;s++){
+          step(p,dphi);
+          if(p.done) break;
+          if(p.u>0){
+            const r=1/p.u;
+            p.trail.push([r, p.phi]);
+          }
+        }
+      }
+      // 无论是否 done，都绘制尾迹
+      const N=p.trail.length;
+      let cr,cg,cb;
+      if(p.hue===0){ cr=255; cg=220; cb=140; }
+      else if(p.hue===1){ cr=255; cg=248; cb=226; }
+      else { cr=140; cg=230; cb=255; }
+      for(let i=1;i<N;i++){
+        const [r1,ph1]=p.trail[i-1];
+        const [r2,ph2]=p.trail[i];
+        // 过滤掉过远的点（r>15 Rs 已超出画布）
+        if(r1>15 || r2>15) continue;
+        const [x1,y1]=worldToCanvas(r1,ph1);
+        const [x2,y2]=worldToCanvas(r2,ph2);
+        const k=i/N;
+        const alpha = Math.pow(k,1.5)*0.9;
+        g.strokeStyle=`rgba(${cr},${cg},${cb},${alpha})`;
+        g.lineWidth = 1 + k*1.5;
+        g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.stroke();
+      }
+      // 头部
+      if(!p.done && p.u>0){
+        const r=1/p.u;
+        if(r<15){
+          const [x,y]=worldToCanvas(r,p.phi);
+          const gg=g.createRadialGradient(x,y,0,x,y,10);
+          gg.addColorStop(0,`rgba(${cr},${cg},${cb},1)`);
+          gg.addColorStop(1,`rgba(${cr},${cg},${cb},0)`);
+          g.fillStyle=gg;
+          g.beginPath(); g.arc(x,y,10,0,Math.PI*2); g.fill();
+          g.fillStyle=`rgba(${cr},${cg},${cb},1)`;
+          g.beginPath(); g.arc(x,y,2.5,0,Math.PI*2); g.fill();
+        }
+      } else if(p.done && p.captured){
+        // 捕获标记：在视界边缘爆散
+        const lastN=Math.max(0,p.trail.length-1);
+        if(lastN>0){
+          const [r,ph]=p.trail[lastN];
+          if(r<2){
+            const [x,y]=worldToCanvas(r,ph);
+            g.fillStyle='rgba(245,166,66,0.8)';
+            for(let k=0;k<8;k++){
+              const ang=Math.random()*Math.PI*2, rr=2+Math.random()*6;
+              g.beginPath(); g.arc(x+Math.cos(ang)*rr, y+Math.sin(ang)*rr, 0.8+Math.random(), 0, Math.PI*2); g.fill();
+            }
+          }
+        }
+      }
+    }
+
+    requestAnimationFrame(draw);
+  }
+  if(!cvs._rafStarted){
+    cvs._rafStarted=true;
+    requestAnimationFrame(draw);
+  }
+
+  function updateLabel(){
+    const b=+bSlider.value;
+    bLabel.textContent=b.toFixed(4);
+    window.__lastB=b;
+    let which=null;
+    if(Math.abs(b-2.3)<0.05) which='2.3';
+    else if(Math.abs(b-2.5985)<0.01) which='2.5985';
+    else if(Math.abs(b-3.4)<0.05) which='3.4';
+    presets.querySelectorAll('button').forEach(btn=>{
+      btn.classList.toggle('on', btn.dataset.b===which);
+    });
+  }
+  if(bSlider && !bSlider._bound){
+    bSlider._bound=true;
+    bSlider.addEventListener('input',updateLabel);
+  }
+  if(presets && !presets._bound){
+    presets._bound=true;
+    presets.querySelectorAll('button').forEach(b=>{
+      b.addEventListener('click',()=>{
+        bSlider.value=b.dataset.b;
+        updateLabel();
+      });
+    });
+  }
+  if(btnFire && !btnFire._bound){
+    btnFire._bound=true;
+    btnFire.addEventListener('click',()=>{
+      const b=+bSlider.value;
+      let hue;
+      if(b<2.59) hue=0; else if(b<2.61) hue=1; else hue=2;
+      fire(b, hue);
+    });
+  }
+  if(btnBurst && !btnBurst._bound){
+    btnBurst._bound=true;
+    btnBurst.addEventListener('click',()=>{
+      const bs=[2.1, 2.3, 2.45, 2.5985, 2.75, 3.0, 3.4];
+      bs.forEach((b,i)=>{
+        const timer = setTimeout(()=>{
+          pendingRays.delete(timer);
+          bSlider.value=b; updateLabel();
+          let hue;
+          if(b<2.59) hue=0; else if(b<2.61) hue=1; else hue=2;
+          fire(b,hue);
+        }, i*180);
+        pendingRays.add(timer);
+      });
+    });
+  }
+  if(btnReset && !btnReset._bound){
+    btnReset._bound=true;
+    btnReset.addEventListener('click',()=>{ pendingRays.forEach(clearTimeout); pendingRays.clear(); photons=[]; accParticles=[]; });
+  }
+
+  // 首次进入自动演示
+  if(!cvs._demoed){
+    cvs._demoed=true;
+    // 立即发射一批，让截图时已经画出了轨迹
+    const bs=[2.1, 2.3, 2.45, 2.5985, 2.75, 3.0, 3.4];
+    bs.forEach((b,i)=>{
+      let hue;
+      if(b<2.59) hue=0; else if(b<2.61) hue=1; else hue=2;
+      // 先发射一个"预推进"的光子，直接跑很多步让轨迹可见
+      const p={u:0, up:1/b, phi:0, done:false, captured:false, hue, trail:[]};
+      const dphi=0.004;
+      const maxSteps = 4500;
+      for(let s=0;s<maxSteps;s++){
+        step(p,dphi);
+        if(p.done) break;
+        if(p.u>0){
+          const r=1/p.u;
+          if(r<16){ p.trail.push([r, p.phi]); }
+        }
+      }
+      photons.push(p);
+    });
+  }
+  updateLabel();
+};
+
+
+/* Slide 2：半径与质量分开 */
+window.slideInits[2] = function(){
+  BG.paused=false;
+  // 恢复所有 3D 元素可见
+  if(BG.blackhole) BG.blackhole.visible=true;
+  if(BG.photonRing) BG.photonRing.visible=true;
+  if(BG.lensArcs) BG.lensArcs.visible=true;
+  if(BG.accretion) BG.accretion.visible=true;
+  if(BG.wellLine) BG.wellLine.visible=BG.visibleGrid;
+  if(BG.photonStreams) BG.photonStreams.visible=true;
+  if(BG.photonTail) BG.photonTail.visible=true;
+  if(BG.stars) BG.stars.visible=true;
+  const slider=document.getElementById('s2-radius');
+  const rLabel=document.getElementById('s2-r-label');
+  const mGroup=document.getElementById('s2-mass-group');
+  const cvs=document.getElementById('s2-canvas');
+  const btnP=document.getElementById('btn-pause-2');
+
+  function drawCentral(){
+    if(!cvs) return;
+    const dpr=Math.min(devicePixelRatio,1.5);
+    if(cvs.width!==cvs.offsetWidth*dpr){ cvs.width=cvs.offsetWidth*dpr; cvs.height=cvs.offsetHeight*dpr; }
+    const g=cvs.getContext('2d');
+    g.setTransform(dpr,0,0,dpr,0,0);
+    g.clearRect(0,0,cvs.offsetWidth,cvs.offsetHeight);
+    const R=+slider.value;
+    const M=+mGroup.querySelector('.on').dataset.m;
+    // 画一个中心天体小图（发光球，半径反比 R，亮度随 M）
+    const cx=cvs.offsetWidth/2, cy=cvs.offsetHeight/2;
+    const scaleR = (3.0 - R) / 1.9;  // R=3 → 0 (小), R=1.1 → 1
+    const radius = 12 + scaleR*0 + (1-scaleR)*0 + (18 - R*4); // 简单映射
+    const rr = Math.max(6, 22 - R*5);
+    // 光晕
+    const grd=g.createRadialGradient(cx,cy,0,cx,cy,rr*2.5);
+    const glowA = 0.3 + M*0.15;
+    grd.addColorStop(0,`rgba(255,248,226,${glowA})`);
+    grd.addColorStop(0.4,`rgba(245,166,66,${glowA*0.5})`);
+    grd.addColorStop(1,'rgba(245,166,66,0)');
+    g.fillStyle=grd; g.fillRect(0,0,cvs.offsetWidth,cvs.offsetHeight);
+    // 中心球
+    g.fillStyle='#000';
+    g.beginPath(); g.arc(cx,cy,rr,0,Math.PI*2); g.fill();
+    // 边缘发光环
+    g.strokeStyle=`rgba(255,248,226,${0.7+M*0.08})`;
+    g.lineWidth=1.2;
+    g.beginPath(); g.arc(cx,cy,rr*1.05,0,Math.PI*2); g.stroke();
+  }
+
+  function update(){
+    const R=+slider.value;
+    const M=+mGroup.querySelector('.on').dataset.m;
+    rLabel.textContent = R.toFixed(2)+' Rs';
+    // M 变化时调整井 & 吸积盘速度
+    BG.wellScale = 0.75 + M*0.18;
+    BG.accSpeed  = 0.7 + M*0.35;
+    BG.wellLine.scale.y = BG.wellScale;
+    drawCentral();
+  }
+  if(slider && !slider._bound){
+    slider._bound=true;
+    slider.addEventListener('input',update);
+  }
+  if(mGroup && !mGroup._bound){
+    mGroup._bound=true;
+    mGroup.querySelectorAll('button').forEach(b=>{
+      b.addEventListener('click',()=>{
+        mGroup.querySelectorAll('button').forEach(x=>x.classList.remove('on'));
+        b.classList.add('on');
+        update();
+      });
+    });
+  }
+  if(btnP && !btnP._bound){
+    btnP._bound=true;
+    btnP.addEventListener('click',()=>{
+      BG.paused=!BG.paused;
+      btnP.textContent = BG.paused?'恢复动画':'暂停动画';
+      btnP.classList.toggle('on', BG.paused);
+    });
+  }
+  update();
+};
+
+window.addEventListener('load', ()=>{
+  window.focus();
+  fitDeck();
+  initBG();
+  // 初始相机就位
+  BG._curLook=CAMS[0].look.clone();
+  BG.camera.position.copy(CAMS[0].pos);
+  BG.camera.lookAt(BG._curLook);
+  // 处理 URL 参数
+  const q=new URLSearchParams(location.search).get('slide');
+  const initN=q?parseInt(q,10):1;
+  // 手动点第一页初始化
+  document.querySelectorAll('.pdot').forEach(d=>d.addEventListener('click',e=>{ e.stopPropagation(); setSlide(+d.dataset.n); }));
+  setSlide(initN);
+});
+</script>
+</body>
+</html>

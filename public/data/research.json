@@ -1,0 +1,820 @@
+{
+  "schemaVersion": 1,
+  "title": "Code2LiveDeck: Agentic Generation of Dynamic Presentations",
+  "publication": {
+    "status": "arxiv-preprint",
+    "arxivSubmitted": true,
+    "arxivId": "2612.11425",
+    "paperUrl": "https://arxiv.org/abs/2612.11425",
+    "venue": null,
+    "accepted": null
+  },
+  "authors": [
+    {
+      "name": "Ruize Ma",
+      "affiliationIds": [
+        1,
+        2
+      ],
+      "affiliation": "Nanjing University; SenseTime",
+      "equalContribution": true,
+      "corresponding": false
+    },
+    {
+      "name": "Haosheng Zuo",
+      "affiliationIds": [
+        1,
+        2
+      ],
+      "affiliation": "Nanjing University; SenseTime",
+      "equalContribution": true,
+      "corresponding": false
+    },
+    {
+      "name": "Mingyu Pei",
+      "affiliationIds": [
+        1,
+        2
+      ],
+      "affiliation": "Nanjing University; SenseTime",
+      "equalContribution": true,
+      "corresponding": false
+    },
+    {
+      "name": "Yilei Jiang",
+      "affiliationIds": [
+        3
+      ],
+      "affiliation": "The Chinese University of Hong Kong",
+      "equalContribution": false,
+      "corresponding": false
+    },
+    {
+      "name": "Zheng Ma",
+      "affiliationIds": [
+        2
+      ],
+      "affiliation": "SenseTime",
+      "equalContribution": false,
+      "corresponding": false,
+      "projectLeader": true
+    },
+    {
+      "name": "Jiatong He",
+      "affiliationIds": [
+        1,
+        2
+      ],
+      "affiliation": "Nanjing University; SenseTime",
+      "equalContribution": false,
+      "corresponding": false
+    },
+    {
+      "name": "Hao Zheng",
+      "affiliationIds": [
+        2
+      ],
+      "affiliation": "SenseTime",
+      "equalContribution": false,
+      "corresponding": false
+    },
+    {
+      "name": "Zongpu Zhang",
+      "affiliationIds": [
+        5
+      ],
+      "affiliation": "Independent Researcher",
+      "equalContribution": false,
+      "corresponding": false
+    },
+    {
+      "name": "Bo Wang",
+      "affiliationIds": [
+        2
+      ],
+      "affiliation": "SenseTime",
+      "equalContribution": false,
+      "corresponding": false
+    },
+    {
+      "name": "Yi Feng",
+      "affiliationIds": [
+        1
+      ],
+      "affiliation": "Nanjing University",
+      "equalContribution": false,
+      "corresponding": true
+    },
+    {
+      "name": "Chuanyi Li",
+      "affiliationIds": [
+        1
+      ],
+      "affiliation": "Nanjing University",
+      "equalContribution": false,
+      "corresponding": false
+    },
+    {
+      "name": "Vincent Ng",
+      "affiliationIds": [
+        4
+      ],
+      "affiliation": "University of Texas at Dallas",
+      "equalContribution": false,
+      "corresponding": false
+    },
+    {
+      "name": "Xin Wang",
+      "affiliationIds": [
+        2
+      ],
+      "affiliation": "SenseTime",
+      "equalContribution": false,
+      "corresponding": false
+    },
+    {
+      "name": "Wenxiu Sun",
+      "affiliationIds": [
+        2
+      ],
+      "affiliation": "SenseTime",
+      "equalContribution": false,
+      "corresponding": false
+    },
+    {
+      "name": "Xiangyu Yue",
+      "affiliationIds": [
+        3
+      ],
+      "affiliation": "The Chinese University of Hong Kong",
+      "equalContribution": false,
+      "corresponding": false
+    },
+    {
+      "name": "Zhen Wu",
+      "affiliationIds": [
+        1
+      ],
+      "affiliation": "Nanjing University",
+      "equalContribution": false,
+      "corresponding": true
+    },
+    {
+      "name": "Jianbing Zhang",
+      "affiliationIds": [
+        1
+      ],
+      "affiliation": "Nanjing University",
+      "equalContribution": false,
+      "corresponding": false
+    },
+    {
+      "name": "Xinyu Dai",
+      "affiliationIds": [
+        1
+      ],
+      "affiliation": "Nanjing University",
+      "equalContribution": false,
+      "corresponding": false
+    },
+    {
+      "name": "Lewei Lu",
+      "affiliationIds": [
+        2
+      ],
+      "affiliation": "SenseTime",
+      "equalContribution": false,
+      "corresponding": false
+    }
+  ],
+  "affiliations": [
+    {
+      "id": 1,
+      "name": "Nanjing University"
+    },
+    {
+      "id": 2,
+      "name": "SenseTime"
+    },
+    {
+      "id": 3,
+      "name": "The Chinese University of Hong Kong"
+    },
+    {
+      "id": 4,
+      "name": "University of Texas at Dallas"
+    },
+    {
+      "id": 5,
+      "name": "Independent Researcher"
+    }
+  ],
+  "authorNotes": {
+    "en": "* Equal contribution. † Corresponding authors. ‡ Project leader.",
+    "zh": "* 共同第一作者。† 通讯作者。‡ 项目负责人。"
+  },
+  "abstract": {
+    "en": "Existing presentation generation systems focus on static slide appearance, overlooking the animations and interactions of live presentations. While recent code-to-video agents use executable programs to create dynamic visuals, they produce non-interactive videos rather than decks that speakers and audiences can control live. We introduce Code2LiveDeck for live HTML presentation generation, transforming natural language requests into self-contained, browser-executable decks satisfying both visual and runtime behavioral requirements. However, frontier models often omit requested runtime behaviors in their initial outputs, while authoring trajectories that capture inspection and revision with browser feedback remain scarce. We propose LiveDeck, an agentic framework that collects complete authoring trajectories with browser feedback to build LiveDeck-SFT-8k. These trajectories enable supervised fine-tuning of a compact 9B open-weight model to learn generation, revision, and progression. To reduce repeated inspection and revision in code-driven visual authoring, we further employ on-policy self-distillation (OPSD) to distill stage-end revision knowledge into earlier authoring decisions. We also introduce LiveDeckBench, which evaluates runtime animations and user-triggered interactions through live browser execution and multiplicatively combines static and dynamic quality. Experiments reveal a substantial gap between static appearance and runtime behavior across leading LLMs. With OPSD, our 9B model uses 16.1% fewer authoring turns than SFT and also improves its Total score from 50.3 to 54.5.",
+    "zh": "现有演示文稿生成系统着重于静态幻灯片的外观，忽视了现场演示中的动画与交互。尽管近期的 code-to-video 智能体使用可执行程序创建动态视觉内容，其输出仍是非交互式视频，而非演讲者和观众能够实时控制的演示文稿。我们提出 Code2LiveDeck，用于实时 HTML 演示生成，将自然语言请求转化为自包含、可在浏览器中执行的演示文稿，同时满足视觉与运行时行为要求。然而，前沿模型在初始输出中常常遗漏所要求的运行时行为，而记录基于浏览器反馈进行检查与修订的创作轨迹仍然稀缺。我们提出 LiveDeck 智能体框架，收集带有浏览器反馈的完整创作轨迹，构建 LiveDeck-SFT-8k。这些轨迹使一个紧凑的 9B 开放权重模型能够通过监督微调学习生成、修订与推进能力。为减少代码驱动视觉创作中反复进行的检查与修订，我们进一步采用同策略自蒸馏（OPSD），将阶段结束时的修订知识蒸馏到更早的创作决策中。我们还提出 LiveDeckBench，通过实际浏览器执行评估运行时动画与用户触发的交互，并以乘法结合静态与动态质量。实验揭示了领先大语言模型在静态外观与运行时行为之间的显著差距。采用 OPSD 后，我们的 9B 模型相比 SFT 减少了 16.1% 的创作轮次，同时将 Total 分数从 50.3 提高到 54.5。"
+  },
+  "summary": {
+    "en": "LiveDeck treats a presentation as an executable program. It learns generation, revision, and progression from complete browser-feedback trajectories, then uses stage-local OPSD to improve earlier authoring decisions. LiveDeckBench evaluates whether a deck both looks right and responds correctly during execution.",
+    "zh": "LiveDeck 将演示视为可执行程序：从带有浏览器反馈的完整轨迹中学习生成、修订与推进，再通过阶段局部 OPSD 改进更早的创作决策。LiveDeckBench 在执行过程中同时评估演示的视觉外观与交互响应。"
+  },
+  "contributions": [
+    {
+      "titleEn": "A code-to-live task and trajectory dataset",
+      "titleZh": "Code-to-live 任务与创作轨迹数据",
+      "bodyEn": "We formulate the code-to-live task of live HTML presentation generation and construct LiveDeck-SFT-8k from complete browser-feedback authoring trajectories.",
+      "bodyZh": "我们提出实时 HTML 演示生成这一 code-to-live 任务，并从带有浏览器反馈的完整创作轨迹中构建 LiveDeck-SFT-8k。"
+    },
+    {
+      "titleEn": "A compact agent trained with hindsight",
+      "titleZh": "利用修订知识训练紧凑智能体",
+      "bodyEn": "We train a compact open-weight 9B agent via trajectory SFT to learn generation, revision, and progression, and apply stage-local OPSD with revised HTML to reduce authoring turns while improving deck quality.",
+      "bodyZh": "我们通过轨迹 SFT 训练一个紧凑的 9B 开放权重智能体，使其学习生成、修订与推进，并使用修订后的 HTML 进行阶段局部 OPSD，在提高演示质量的同时减少创作轮次。"
+    },
+    {
+      "titleEn": "Evaluation grounded in live execution",
+      "titleZh": "以实际执行为依据的评测",
+      "bodyEn": "We introduce LiveDeckBench, a requirement-grounded benchmark for evaluating visual and behavioral correctness through browser execution, revealing the appearance–behavior gap and demonstrating the effectiveness of our approach.",
+      "bodyZh": "我们提出 LiveDeckBench，根据明确要求，通过浏览器执行评估视觉与行为正确性，揭示外观—行为差距并验证方法的有效性。"
+    }
+  ],
+  "methodSteps": [
+    {
+      "id": "intent",
+      "titleEn": "Ground the request in communication intent",
+      "titleZh": "从沟通意图构造任务",
+      "bodyEn": "Sample a scenario, speaker, audience, topic, and behavior types; plan an intent card; write the request; then review it. Each requested behavior must help communicate specific content.",
+      "bodyZh": "采样场景、讲述者、受众、主题与行为类型，规划意图卡，编写请求并审核。每项行为要求都应服务于具体内容的表达。"
+    },
+    {
+      "id": "trajectory",
+      "titleEn": "Write, execute, inspect, and revise",
+      "titleZh": "编写、执行、检查与修订",
+      "bodyEn": "A frontier agent builds decks page by page, renders them, inspects screenshots and runtime errors, and tests requested interactions. Naturally completed trajectories with renderable, layout-checked final decks form LiveDeck-SFT-8k.",
+      "bodyZh": "前沿智能体逐页构建演示，进行渲染，检查截图与运行错误，并测试所要求的交互。自然完成、最终演示可渲染且通过布局检查的轨迹组成 LiveDeck-SFT-8k。"
+    },
+    {
+      "id": "sft",
+      "titleEn": "Learn the complete authoring process",
+      "titleZh": "学习完整创作过程",
+      "bodyEn": "Trajectory SFT trains Qwen3.5-9B on assistant-generated tokens while retaining browser feedback in context, teaching generation, revision, and decisions about when to inspect or advance.",
+      "bodyZh": "轨迹 SFT 在上下文中保留浏览器反馈，仅对助手生成的 token 进行训练，使 Qwen3.5-9B 学习生成、修订，以及何时检查或推进的决策。"
+    },
+    {
+      "id": "opsd",
+      "titleEn": "Distill stage-end revision knowledge",
+      "titleZh": "蒸馏阶段结束时的修订知识",
+      "bodyEn": "From fresh on-policy rollouts, reconstruct the HTML at each stage’s end. The same policy snapshot uses this hindsight as teacher context to supervise initial HTML and later authoring decisions; inference still uses only ordinary history and tools.",
+      "bodyZh": "从当前策略的新轨迹中重建各阶段结束时的 HTML。同一策略快照将这些事后信息作为教师上下文，监督初始 HTML 和后续创作决策；推理时仍只使用常规历史与工具。"
+    }
+  ],
+  "dataset": {
+    "name": "LiveDeck-SFT-8k",
+    "sizeLabel": "8k",
+    "exactTrajectoryCount": null,
+    "modelParametersBillions": 9,
+    "baseModel": "Qwen3.5-9B",
+    "opsdTrainingRequests": 828,
+    "opsdUpdates": 30,
+    "opsdBatchSize": 32,
+    "opsdLearningRate": 1e-06,
+    "notesEn": "The manuscript names the trajectory dataset LiveDeck-SFT-8k but does not state an exact retained trajectory count in the inspected text. Do not present 8,000 as an audited exact count. Each record contains the request, final deck, and complete model actions and observations.",
+    "notesZh": "稿件将轨迹数据集命名为 LiveDeck-SFT-8k，但本次检查的正文未给出保留轨迹的精确总数；不将 8,000 表述为已核验的精确计数。每条记录包含请求、最终演示及完整模型动作与观察。"
+  },
+  "benchmark": {
+    "name": "LiveDeckBench",
+    "requests": 80,
+    "scenarios": 20,
+    "intentCount": 6,
+    "intents": [
+      "explain",
+      "report",
+      "persuade",
+      "guide",
+      "narrate",
+      "convene"
+    ],
+    "intentsZh": [
+      "解释",
+      "汇报",
+      "说服",
+      "引导",
+      "叙述",
+      "召集"
+    ],
+    "languages": [
+      {
+        "code": "en",
+        "nameEn": "English",
+        "nameZh": "英语",
+        "requests": 40
+      },
+      {
+        "code": "zh",
+        "nameEn": "Chinese",
+        "nameZh": "中文",
+        "requests": 40
+      }
+    ],
+    "requestsPerScenario": 4,
+    "requestedSlides": 716,
+    "typicalSlideRange": [
+      8,
+      10
+    ],
+    "contentRequirements": 1604,
+    "behaviorRequirements": 546,
+    "behaviorTriggers": [
+      {
+        "name": "Click",
+        "nameZh": "点击",
+        "count": 119
+      },
+      {
+        "name": "Hover",
+        "nameZh": "悬停",
+        "count": 81
+      },
+      {
+        "name": "Slider",
+        "nameZh": "滑块",
+        "count": 71
+      },
+      {
+        "name": "Auto-staged",
+        "nameZh": "自动分阶段",
+        "count": 70
+      },
+      {
+        "name": "While active",
+        "nameZh": "激活期间",
+        "count": 67
+      },
+      {
+        "name": "Manual step",
+        "nameZh": "手动推进",
+        "count": 66
+      },
+      {
+        "name": "Drag",
+        "nameZh": "拖动",
+        "count": 61
+      },
+      {
+        "name": "Mouse move",
+        "nameZh": "鼠标移动",
+        "count": 11
+      }
+    ],
+    "dimensions": [
+      {
+        "key": "c",
+        "nameEn": "Content",
+        "nameZh": "内容",
+        "group": "static",
+        "descriptionEn": "Requested facts, values, and relationships are correct.",
+        "descriptionZh": "所要求的事实、数值与关系正确。",
+        "evidenceEn": "Settled page screenshots",
+        "evidenceZh": "页面稳定后的截图"
+      },
+      {
+        "key": "v",
+        "nameEn": "Visual",
+        "nameZh": "视觉",
+        "group": "static",
+        "descriptionEn": "Layout, readability, finish, audience fit, and deck coherence.",
+        "descriptionZh": "布局、可读性、完成度、受众适配与整份演示的一致性。",
+        "evidenceEn": "Settled page screenshots",
+        "evidenceZh": "页面稳定后的截图"
+      },
+      {
+        "key": "e",
+        "nameEn": "Entry",
+        "nameZh": "入场",
+        "group": "dynamic",
+        "descriptionEn": "Content appears progressively and ends in a readable state.",
+        "descriptionZh": "内容逐步出现，最终状态清晰可读。",
+        "evidenceEn": "Entry recordings and terminal screenshots",
+        "evidenceZh": "入场录像与结束状态截图"
+      },
+      {
+        "key": "b",
+        "nameEn": "Behavior",
+        "nameZh": "行为",
+        "group": "dynamic",
+        "descriptionEn": "Requested animations and interactions produce the expected synchronized changes.",
+        "descriptionZh": "所要求的动画与交互产生预期且同步的变化。",
+        "evidenceEn": "Active interaction traces and continuous-motion recordings",
+        "evidenceZh": "实际交互记录与持续运动录像"
+      }
+    ],
+    "scoring": {
+      "criterionRange": [
+        0,
+        1
+      ],
+      "displayRange": [
+        0,
+        100
+      ],
+      "static": "(C + V) / 2",
+      "dynamic": "(B + E) / 2",
+      "perDeckTotal": "100 × ((C + V) / 2) × ((B + E) / 2)",
+      "aggregation": "Mean of per-deck Total over all 80 requests",
+      "noteEn": "C, V, E, and B are normalized to [0,1] inside this formula. Table dimensions are displayed on a 0–100 scale. Total is computed per request before averaging; do not multiply the aggregate table means.",
+      "noteZh": "公式中的 C、V、E、B 归一化至 [0,1]；表格按 0–100 展示各维度。Total 先逐请求计算再取平均，不能用表格中的平均分直接相乘。"
+    },
+    "judge": "Gemini 3.5 Flash",
+    "requirementsFixedBeforeGeneration": true,
+    "notesEn": "All 80 final requests were human-reviewed. Requirements are fixed before deck generation. Unrequested behavior does not contribute to the score.",
+    "notesZh": "全部 80 个最终请求经过人工审核。评分要求在生成演示之前固定；未被要求的行为不计入得分。"
+  },
+  "results": {
+    "columns": [
+      {
+        "key": "model",
+        "labelEn": "Model",
+        "labelZh": "模型",
+        "group": null,
+        "direction": null
+      },
+      {
+        "key": "c",
+        "labelEn": "Content",
+        "labelZh": "内容",
+        "group": "static",
+        "direction": "higher"
+      },
+      {
+        "key": "v",
+        "labelEn": "Visual",
+        "labelZh": "视觉",
+        "group": "static",
+        "direction": "higher"
+      },
+      {
+        "key": "e",
+        "labelEn": "Entry",
+        "labelZh": "入场",
+        "group": "dynamic",
+        "direction": "higher"
+      },
+      {
+        "key": "b",
+        "labelEn": "Behavior",
+        "labelZh": "行为",
+        "group": "dynamic",
+        "direction": "higher"
+      },
+      {
+        "key": "turns",
+        "labelEn": "Turns",
+        "labelZh": "轮次",
+        "group": null,
+        "direction": null
+      },
+      {
+        "key": "total",
+        "labelEn": "Total",
+        "labelZh": "总分",
+        "group": null,
+        "direction": "higher"
+      }
+    ],
+    "groups": [
+      {
+        "id": "proprietary",
+        "labelEn": "Proprietary models",
+        "labelZh": "专有模型"
+      },
+      {
+        "id": "open-weight",
+        "labelEn": "Open weight models",
+        "labelZh": "开放权重模型"
+      },
+      {
+        "id": "ours",
+        "labelEn": "Ours (Qwen3.5-9B)",
+        "labelZh": "我们的方法（Qwen3.5-9B）"
+      }
+    ],
+    "rows": [
+      {
+        "model": "Claude Opus 4.8",
+        "baseModel": null,
+        "c": 97.4,
+        "v": 93.8,
+        "e": 84.7,
+        "b": 66.5,
+        "turns": 87.6,
+        "total": 72.7,
+        "group": "proprietary",
+        "ours": false
+      },
+      {
+        "model": "Claude Sonnet 5",
+        "baseModel": null,
+        "c": 97.5,
+        "v": 96.5,
+        "e": 81.6,
+        "b": 64.7,
+        "turns": 111.3,
+        "total": 70.9,
+        "group": "proprietary",
+        "ours": false
+      },
+      {
+        "model": "GPT-5.6 Sol",
+        "baseModel": null,
+        "c": 98.8,
+        "v": 94.5,
+        "e": 75.8,
+        "b": 67.3,
+        "turns": 57.6,
+        "total": 69.2,
+        "group": "proprietary",
+        "ours": false
+      },
+      {
+        "model": "Gemini 3.5 Flash",
+        "baseModel": null,
+        "c": 93.7,
+        "v": 83.3,
+        "e": 79.9,
+        "b": 56.6,
+        "turns": 62.9,
+        "total": 61,
+        "group": "proprietary",
+        "ours": false
+      },
+      {
+        "model": "Qwen3.7 Plus",
+        "baseModel": null,
+        "c": 86.8,
+        "v": 79.4,
+        "e": 77.9,
+        "b": 44.8,
+        "turns": 63.8,
+        "total": 53.2,
+        "group": "proprietary",
+        "ours": false
+      },
+      {
+        "model": "DeepSeek V4.1 Flash",
+        "baseModel": null,
+        "c": 99.2,
+        "v": 84.2,
+        "e": 84.4,
+        "b": 66.2,
+        "turns": 175.8,
+        "total": 69.2,
+        "group": "open-weight",
+        "ours": false
+      },
+      {
+        "model": "Qwen3.6 27B",
+        "baseModel": null,
+        "c": 91.9,
+        "v": 82,
+        "e": 82.4,
+        "b": 54.8,
+        "turns": 81.6,
+        "total": 60.9,
+        "group": "open-weight",
+        "ours": false
+      },
+      {
+        "model": "Qwen3.5 397B-A17B",
+        "baseModel": null,
+        "c": 84.4,
+        "v": 70.5,
+        "e": 87.7,
+        "b": 45.5,
+        "turns": 63.8,
+        "total": 51.9,
+        "group": "open-weight",
+        "ours": false
+      },
+      {
+        "model": "Qwen3.5 122B-A10B",
+        "baseModel": null,
+        "c": 85.9,
+        "v": 65.6,
+        "e": 85.6,
+        "b": 38.3,
+        "turns": 70.2,
+        "total": 48.3,
+        "group": "open-weight",
+        "ours": false
+      },
+      {
+        "model": "Qwen3.5 27B",
+        "baseModel": null,
+        "c": 79.6,
+        "v": 56.1,
+        "e": 84,
+        "b": 35.7,
+        "turns": 71.5,
+        "total": 42.8,
+        "group": "open-weight",
+        "ours": false
+      },
+      {
+        "model": "Qwen3.5 35B-A3B",
+        "baseModel": null,
+        "c": 70.2,
+        "v": 51.8,
+        "e": 71.8,
+        "b": 27.8,
+        "turns": 51.5,
+        "total": 33.1,
+        "group": "open-weight",
+        "ours": false
+      },
+      {
+        "model": "Qwen3.5 9B",
+        "baseModel": null,
+        "c": 48.6,
+        "v": 28.5,
+        "e": 35.8,
+        "b": 11.2,
+        "turns": 43.2,
+        "total": 13.4,
+        "group": "open-weight",
+        "ours": false
+      },
+      {
+        "model": "+ SFT",
+        "baseModel": "Qwen3.5-9B",
+        "c": 91.1,
+        "v": 80.9,
+        "e": 89.2,
+        "b": 25,
+        "turns": 116.5,
+        "total": 50.3,
+        "group": "ours",
+        "ours": true
+      },
+      {
+        "model": "+ SFT + OPSD",
+        "baseModel": "Qwen3.5-9B",
+        "c": 95.2,
+        "v": 82,
+        "e": 95.2,
+        "b": 27.6,
+        "turns": 97.8,
+        "total": 54.5,
+        "group": "ours",
+        "ours": true
+      }
+    ],
+    "scoreRange": [
+      0,
+      100
+    ],
+    "scoreDecimals": 1,
+    "turnsDecimals": 1,
+    "captionEn": "LiveDeckBench results on 80 requests. Higher quality scores are better. Turns is the mean number of model responses in the authoring trajectory used to produce each evaluated deck. Bold marks the highest quality score within each model group.",
+    "captionZh": "80 个请求上的 LiveDeckBench 结果。质量分数越高越好。Turns 表示用于生成被评估演示的创作轨迹中，模型响应次数的平均值。原表的粗体标记各模型组内最高的质量得分。",
+    "notesEn": [
+      "All models receive the same 80 requests and use a write–render–inspect–revise workflow. Thinking is enabled, with high reasoning effort where configurable.",
+      "All quality dimensions and Total are displayed on a 0–100 scale. Turns counts model responses, not elapsed time or tool calls.",
+      "For SFT/OPSD, each request uses one completed deck selected without benchmark scores. Reported Turns is conditional on completion.",
+      "The Director16 gallery is a separate qualitative showcase collection and is not the set of benchmark outputs in this table."
+    ],
+    "notesZh": [
+      "所有模型接收相同的 80 个请求，并采用编写、渲染、检查和修订的流程；启用思考，在可配置时使用高推理强度。",
+      "各质量维度与 Total 均按 0–100 展示。Turns 统计模型响应次数，不是运行耗时或工具调用次数。",
+      "SFT/OPSD 对每个请求评估一份未依据基准分数选择的已完成演示；轮次统计以完成的轨迹为条件。",
+      "Director16 展厅属于独立定性案例集，不是此表中的基准评测输出。"
+    ]
+  },
+  "ablations": {
+    "opsd": {
+      "columns": [
+        "supervision",
+        "b",
+        "turns",
+        "total"
+      ],
+      "rows": [
+        {
+          "supervision": "Initial generation only",
+          "b": 26.41,
+          "turns": 100.08,
+          "total": 54.14,
+          "ours": false,
+          "supervisionZh": "仅初始生成"
+        },
+        {
+          "supervision": "Process only",
+          "b": 26.17,
+          "turns": 98.85,
+          "total": 53.38,
+          "ours": false,
+          "supervisionZh": "仅过程监督"
+        },
+        {
+          "supervision": "Initial HTML and edits only",
+          "b": 26.13,
+          "turns": 106.43,
+          "total": 53.95,
+          "ours": false,
+          "supervisionZh": "仅初始 HTML 与编辑"
+        },
+        {
+          "supervision": "Full OPSD",
+          "b": 27.6,
+          "turns": 97.79,
+          "total": 54.5,
+          "ours": true,
+          "supervisionZh": "完整 OPSD"
+        }
+      ],
+      "scoreDecimals": 2,
+      "turnsDecimals": 2,
+      "updates": 30,
+      "requests": 80,
+      "captionEn": "Supervision targets under the same training budget on all 80 requests. Higher quality and fewer turns are better. All variants retain the complete authoring workflow.",
+      "captionZh": "在相同训练预算下，比较不同监督目标在全部 80 个请求上的结果。质量越高、轮次越少越好。所有变体均保留完整创作流程。"
+    },
+    "finalHtml": {
+      "model": "Qwen3.5-9B",
+      "settingEn": "One-response generation trained on final HTML extracted from the same trajectories",
+      "settingZh": "使用同一批轨迹的最终 HTML，训练模型在一次响应中生成完整演示",
+      "c": 5.2,
+      "v": 4.7,
+      "e": 3.1,
+      "b": 2.5,
+      "total": null,
+      "turns": null,
+      "noteEn": "The manuscript reports these four dimensions only; Total and mean Turns are not supplied for this ablation.",
+      "noteZh": "稿件只报告该消融的四个质量维度，没有给出 Total 或平均轮次。"
+    }
+  },
+  "figures": [
+    {
+      "id": "fig:motivation",
+      "captionEn": "The appearance–behavior gap in dynamic HTML presentation generation. (a) Generating presentations with content-grounded runtime behaviors. (b) Static evaluation captures content and layout but cannot verify dynamic correctness. (c) Browser execution reveals staged entry, continuous rotation, and click-triggered updates to color and text that remain unobserved in static screenshots.",
+      "captionZh": "动态 HTML 演示生成中的外观—行为差距。(a) 生成具有内容相关运行时行为的演示。(b) 静态评估能观察内容与布局，却无法验证动态正确性。(c) 浏览器执行揭示分阶段入场、持续旋转，以及点击触发的颜色和文字更新；这些都无法从静态截图中观察。"
+    },
+    {
+      "id": "fig:main-figure",
+      "captionEn": "Overview of LiveDeck. (a) LiveDeck collects authoring trajectories with browser feedback to form LiveDeck-SFT-8k. (b) Trajectory SFT transfers authoring capabilities, while OPSD uses revised HTML as teacher context to supervise initial generation and subsequent inspection, revision, and progression decisions. (c) LiveDeckBench evaluates browser execution against predefined requirements, combining static and dynamic quality multiplicatively.",
+      "captionZh": "LiveDeck 总览。(a) LiveDeck 收集带有浏览器反馈的创作轨迹，构建 LiveDeck-SFT-8k。(b) 轨迹 SFT 传递创作能力；OPSD 则将修订后的 HTML 作为教师上下文，监督初始生成，以及后续检查、修订与推进决策。(c) LiveDeckBench 根据预先定义的要求评估浏览器执行，并以乘法结合静态与动态质量。"
+    },
+    {
+      "id": "fig:authoring-process",
+      "captionEn": "Revision in 80 full OPSD trajectories. (a) Locations of 898 complete cycles. (b) Cycles across 716 page instances. A complete cycle is a successful edit followed by matching rendering and image inspection; zero denotes no complete cycle recorded.",
+      "captionZh": "80 条完整 OPSD 轨迹中的修订情况。(a) 898 个完整循环出现的位置。(b) 716 个页面实例中的循环分布。完整循环指一次成功编辑，随后进行对应的渲染与图像检查；零表示未记录到完整循环。"
+    },
+    {
+      "id": "fig:aurora-journal",
+      "captionEn": "Opening, decision, and final safety slides from the two 9B models for the same Holy Island crossing brief.",
+      "captionZh": "针对相同的 Holy Island 通行简报任务，两个 9B 模型生成的开场页、决策页与最终安全提示页。"
+    },
+    {
+      "id": "fig:pinhole",
+      "captionEn": "Static pinhole workshop slides and three states of the same interactive LiveDeck diagram.",
+      "captionZh": "静态针孔成像工作坊页面，以及同一 LiveDeck 交互图示的三个状态。"
+    }
+  ],
+  "keyResults": [
+    {
+      "id": "sft-quality",
+      "labelEn": "Trajectory SFT raises deck quality",
+      "labelZh": "轨迹 SFT 提升演示质量",
+      "metric": "Total",
+      "before": 13.4,
+      "after": 50.3,
+      "comparisonEn": "Qwen3.5-9B base → trajectory SFT",
+      "comparisonZh": "Qwen3.5-9B 基座 → 轨迹 SFT"
+    },
+    {
+      "id": "opsd-quality",
+      "labelEn": "OPSD further improves quality",
+      "labelZh": "OPSD 进一步提高质量",
+      "metric": "Total",
+      "before": 50.3,
+      "after": 54.5,
+      "comparisonEn": "Trajectory SFT → SFT + OPSD",
+      "comparisonZh": "轨迹 SFT → SFT + OPSD"
+    },
+    {
+      "id": "opsd-turns",
+      "labelEn": "16.1% fewer authoring turns",
+      "labelZh": "创作轮次减少 16.1%",
+      "metric": "Turns",
+      "before": 116.5,
+      "after": 97.8,
+      "reportedReductionPercent": 16.1,
+      "comparisonEn": "Trajectory SFT → SFT + OPSD",
+      "comparisonZh": "轨迹 SFT → SFT + OPSD",
+      "noteEn": "Reduction in mean model-response count; not a wall-clock speed claim.",
+      "noteZh": "平均模型响应次数的减少，不代表运行耗时减少。"
+    }
+  ]
+}

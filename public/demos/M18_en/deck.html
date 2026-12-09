@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>Snow Crystals & Candlelight</title>
+<script>window.slideInits = window.slideInits || {};</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Manrope:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="../../vendor/three-r128.min.js"></script>
+<style>
+:root{
+  --bg:#060B10;
+  --bg-2:#0A131C;
+  --ink:#F4F1EA;
+  --ink-dim:rgba(244,241,234,0.72);
+  --mute:#98A6B5;
+  --gold:#FFD682;
+  --gold-2:#FFE59E;
+  --amber:#F4A340;
+  --ice:#7DE4FF;
+  --fir:#2F8A68;
+  --fir-bright:#44E09E;
+  --ruby:#D9534F;
+  --font-display:"Cormorant Garamond","EB Garamond",serif;
+  --font-body:"Manrope",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,monospace;
+  --safe-x:64px;
+  --safe-y:56px;
+  --gap-s:12px;
+  --gap-m:24px;
+  --gap-l:48px;
+  --fs-min:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--ink);font-family:var(--font-body);overflow:hidden}
+body{position:fixed;inset:0}
+
+#bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(120% 90% at 70% 45%, #0B1725 0%, #060B10 55%, #03060A 100%)}
+#bg-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+.deck{position:relative;width:1280px;height:720px;overflow:hidden;background:transparent;transform-origin:center center}
+
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .55s ease}
+.slide.active{opacity:1;visibility:visible;pointer-events:auto}
+
+/* Reading column scrim (directional gradient — soft, never opaque) */
+.scrim-left{position:absolute;top:0;bottom:0;left:0;width:56%;pointer-events:none;
+  background:linear-gradient(90deg,rgba(6,11,16,0.94) 0%,rgba(6,11,16,0.88) 32%,rgba(6,11,16,0.55) 62%,rgba(6,11,16,0) 100%);
+  z-index:2}
+
+.readcol{position:absolute;top:0;bottom:0;padding:var(--safe-y) 0 var(--safe-y) var(--safe-x);z-index:5;display:flex;flex-direction:column}
+
+.eyebrow{font-family:var(--font-mono);font-size:12px;letter-spacing:.28em;color:var(--gold);text-transform:uppercase;margin-bottom:16px}
+.title{font-family:var(--font-display);font-weight:500;line-height:1.05;letter-spacing:-.005em;color:var(--ink)}
+.title.h1{font-size:56px}
+.title.h2{font-size:34px}
+.subtitle{font-family:var(--font-body);font-weight:400;color:var(--ink-dim);line-height:1.5;font-size:20px;margin-top:20px;max-width:420px}
+.lede{font-family:var(--font-body);font-weight:400;color:var(--ink-dim);line-height:1.55;font-size:20px;max-width:440px}
+
+.hair{width:56px;height:1px;background:linear-gradient(90deg,var(--gold),transparent);margin:22px 0}
+
+/* HUD */
+.hud{position:absolute;left:var(--safe-x);right:var(--safe-x);bottom:22px;z-index:50;display:flex;align-items:center;justify-content:space-between;pointer-events:none;font-family:var(--font-mono);font-size:11px;letter-spacing:.22em;color:rgba(152,166,181,.7);text-transform:uppercase}
+.hud .pgnum{font-variant-numeric:tabular-nums}
+.hud .progress{flex:1;height:1px;margin:0 24px;background:rgba(152,166,181,.15);position:relative;overflow:hidden}
+.hud .progress::after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--pw,16.6%);background:linear-gradient(90deg,var(--gold),var(--amber));transition:width .5s ease}
+
+/* Nav dots */
+.navdots{position:absolute;right:24px;top:50%;transform:translateY(-50%);z-index:60;display:flex;flex-direction:column;gap:14px}
+.navdots button{width:10px;height:10px;border-radius:50%;border:1px solid rgba(152,166,181,.4);background:transparent;cursor:pointer;padding:0;transition:all .3s}
+.navdots button.active{background:var(--gold);border-color:var(--gold);box-shadow:0 0 12px rgba(255,214,130,.6)}
+.navdots button:hover{border-color:var(--gold)}
+
+/* Controls generic */
+.btn{font-family:var(--font-mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;padding:10px 16px;background:transparent;border:1px solid rgba(255,214,130,.35);color:var(--gold);border-radius:2px;cursor:pointer;transition:all .25s;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{background:rgba(255,214,130,.1);border-color:var(--gold)}
+.btn.primary{background:linear-gradient(180deg,rgba(255,214,130,.16),rgba(255,214,130,.06));border-color:var(--gold);color:var(--ink)}
+.btn.primary:hover{background:linear-gradient(180deg,rgba(255,214,130,.28),rgba(255,214,130,.12));box-shadow:0 0 24px rgba(255,214,130,.25)}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+
+/* Sliders */
+.slider-block{margin-top:18px}
+.slider-label{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--font-mono);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--mute);margin-bottom:8px}
+.slider-label .val{color:var(--gold);font-size:13px;letter-spacing:.05em;text-transform:none}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:linear-gradient(90deg,rgba(125,228,255,.4),rgba(255,214,130,.6));border-radius:2px}
+input[type=range]::-moz-range-track{height:2px;background:linear-gradient(90deg,rgba(125,228,255,.4),rgba(255,214,130,.6));border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:14px;height:14px;border-radius:50%;background:var(--gold);margin-top:-6px;box-shadow:0 0 10px rgba(255,214,130,.7);border:2px solid rgba(6,11,16,.9)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px rgba(255,214,130,.7);border:2px solid rgba(6,11,16,.9)}
+
+/* Preset chips */
+.chip{font-family:var(--font-mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;padding:7px 12px;border:1px solid rgba(152,166,181,.28);color:var(--mute);border-radius:2px;cursor:pointer;background:transparent;transition:all .2s}
+.chip.active,.chip:hover{color:var(--ink);border-color:var(--gold);background:rgba(255,214,130,.08)}
+
+/* Palette swatches */
+.swatches{display:flex;gap:10px;margin-top:14px}
+.swatch{width:22px;height:22px;border-radius:50%;cursor:pointer;border:1px solid rgba(255,255,255,.15);transition:all .25s}
+.swatch.active{border-color:var(--ink);box-shadow:0 0 0 3px rgba(255,255,255,.1)}
+
+/* Small caption */
+.caption{font-family:var(--font-mono);font-size:11px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase}
+
+/* Reveal (entrance) */
+.slide .reveal{opacity:0;transform:translateY(14px)}
+.slide.active .reveal{animation:rev .8s cubic-bezier(.2,.7,.2,1) both}
+.slide.active .reveal.d1{animation-delay:.1s}
+.slide.active .reveal.d2{animation-delay:.22s}
+.slide.active .reveal.d3{animation-delay:.36s}
+.slide.active .reveal.d4{animation-delay:.5s}
+.slide.active .reveal.d5{animation-delay:.62s}
+@keyframes rev{to{opacity:1;transform:translateY(0)}}
+
+/* ============ Per-slide styles ============ */
+
+/* SLIDE 1 — cover */
+#s1 .readcol{width:44%}
+#s1 .title{font-size:60px;font-style:italic;font-weight:500}
+#s1 .title .amp{color:var(--gold);font-style:italic}
+#s1 .subtitle{font-size:22px;max-width:460px;font-family:var(--font-display);font-style:italic;color:rgba(244,241,234,.85)}
+#s1 .palette-box{margin-top:34px}
+#s1 .palette-title{font-family:var(--font-mono);font-size:10px;letter-spacing:.24em;color:var(--mute);text-transform:uppercase;margin-bottom:12px}
+#s1 .sw-row{display:flex;gap:14px;align-items:center}
+#s1 .sw-lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.2em;color:var(--ink-dim);text-transform:uppercase}
+
+/* SLIDE 2 — snowflake */
+#s2 .readcol{width:34%}
+#s2 canvas.snow-cv{position:absolute;right:60px;top:80px;width:640px;height:560px;z-index:4}
+#s2 .nakaya{position:absolute;right:60px;bottom:80px;width:280px;height:170px;z-index:5}
+#s2 .readout{margin-top:22px;padding:14px 18px;border:1px solid rgba(125,228,255,.25);border-left:2px solid var(--ice);background:rgba(125,228,255,.04)}
+#s2 .readout .r-label{font-family:var(--font-mono);font-size:10px;letter-spacing:.22em;color:var(--ice);text-transform:uppercase;margin-bottom:6px}
+#s2 .readout .r-name{font-family:var(--font-display);font-size:22px;color:var(--ink);font-style:italic}
+#s2 .readout .r-desc{font-size:13px;color:var(--mute);margin-top:6px;line-height:1.5}
+
+/* SLIDE 3 — window */
+#s3 .window-frame{position:absolute;right:0;top:0;width:62%;height:100%;z-index:3;overflow:hidden}
+#s3 .window-frame img{width:100%;height:100%;object-fit:cover;object-position:center;filter:saturate(.9) contrast(1.05) brightness(.95)}
+#s3 .window-frame::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,11,16,.85) 0%,rgba(6,11,16,.4) 15%,transparent 40%);z-index:2;pointer-events:none}
+#s3 .window-frame::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,11,16,.5) 0%,transparent 20%,transparent 75%,rgba(6,11,16,.6) 100%);z-index:2;pointer-events:none}
+#s3 .bokeh-cv{position:absolute;right:0;top:0;width:62%;height:100%;z-index:4;pointer-events:none}
+#s3 .flame-cv{position:absolute;right:24%;top:52%;width:120px;height:180px;z-index:5;pointer-events:none}
+#s3 .readcol{width:38%}
+#s3 .scrim-left{width:56%}
+
+/* SLIDE 4 — music box */
+#s4 .readcol{width:34%}
+#s4 canvas.box-cv{position:absolute;right:40px;top:80px;width:760px;height:520px;z-index:4}
+#s4 .carol-list{margin-top:22px;display:flex;flex-direction:column;gap:8px}
+#s4 .carol-item{padding:12px 16px;border:1px solid rgba(152,166,181,.22);background:rgba(255,214,130,.03);cursor:pointer;transition:all .25s}
+#s4 .carol-item.active{border-color:var(--gold);background:rgba(255,214,130,.1)}
+#s4 .carol-item .c-name{font-family:var(--font-display);font-size:20px;color:var(--ink);font-style:italic}
+#s4 .carol-item .c-meta{font-family:var(--font-mono);font-size:10px;letter-spacing:.2em;color:var(--mute);text-transform:uppercase;margin-top:4px}
+
+/* SLIDE 5 — golden angle */
+#s5 .readcol{width:34%}
+#s5 .angle-vis{position:absolute;left:8%;bottom:8%;width:180px;height:100px;z-index:6;pointer-events:none}
+#s5 .stat-row{display:flex;gap:24px;margin-top:18px}
+#s5 .stat{flex:1}
+#s5 .stat .k{font-family:var(--font-mono);font-size:10px;letter-spacing:.22em;color:var(--mute);text-transform:uppercase}
+#s5 .stat .v{font-family:var(--font-display);font-size:32px;color:var(--gold);margin-top:4px;font-style:italic}
+
+/* SLIDE 6 — finale */
+#s6 .readcol{width:42%}
+#s6 .title{font-size:48px;font-style:italic}
+#s6 .wish-line{font-family:var(--font-display);font-style:italic;font-size:26px;color:var(--ink);line-height:1.4;margin-top:26px;max-width:480px}
+#s6 .wish-count{font-family:var(--font-mono);font-size:11px;letter-spacing:.22em;color:var(--gold);text-transform:uppercase;margin-top:36px}
+#s6 .wish-count .n{font-family:var(--font-display);font-size:38px;color:var(--gold);font-style:italic;margin-right:10px;vertical-align:baseline}
+
+</style>
+</head>
+<body>
+<div id="bg-layer"><canvas id="bg-canvas"></canvas></div>
+
+<div class="stage">
+  <div class="deck" id="deck">
+
+    <!-- SLIDE 1: Cover -->
+    <section class="slide active" id="s1" data-slide="1">
+      <div class="scrim-left"></div>
+      <div class="readcol">
+        <div class="eyebrow reveal d1">Winter Night · Live Study 01</div>
+        <h1 class="title reveal d2">Snow Crystals<br/><span class="amp">&amp;</span> Candlelight</h1>
+        <div class="hair reveal d3"></div>
+        <p class="subtitle reveal d3">Geometry, warm optics, and wonder in the longest winter night.</p>
+        <div class="palette-box reveal d4">
+          <div class="palette-title">Palette</div>
+          <div class="sw-row">
+            <div class="swatch active" data-p="champagne" style="background:linear-gradient(135deg,#FFD682,#F4A340)" title="Champagne"></div>
+            <span class="sw-lbl">Champagne</span>
+            <div class="swatch" data-p="ice" style="background:linear-gradient(135deg,#7DE4FF,#B0F0FF)" title="Aurora Ice"></div>
+            <span class="sw-lbl">Aurora Ice</span>
+            <div class="swatch" data-p="fir" style="background:linear-gradient(135deg,#2F8A68,#44E09E)" title="Classic Fir"></div>
+            <span class="sw-lbl">Fir</span>
+          </div>
+        </div>
+        <div class="btn-row reveal d5">
+          <button class="btn" id="s1-pause">Pause Motion</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: Snowflake lab -->
+    <section class="slide" id="s2" data-slide="2">
+      <div class="scrim-left"></div>
+      <div class="readcol">
+        <div class="eyebrow reveal d1">Chapter 02 · Morphology</div>
+        <h2 class="title h2 reveal d2">The Secret of<br/>Sixfold Symmetry</h2>
+        <div class="hair reveal d3"></div>
+        <p class="lede reveal d3">Every snowflake inherits six arms from the hexagonal lattice of ice. Two dials — temperature and supersaturation — decide which of Nakaya's crystal habits appears.</p>
+        <div class="slider-block reveal d4">
+          <div class="slider-label"><span>Temperature</span><span class="val" id="s2-t-val">-15 °C</span></div>
+          <input type="range" id="s2-t" min="-22" max="-2" step="0.5" value="-15"/>
+        </div>
+        <div class="slider-block reveal d4">
+          <div class="slider-label"><span>Supersaturation</span><span class="val" id="s2-s-val">0.6 %</span></div>
+          <input type="range" id="s2-s" min="0" max="2" step="0.05" value="0.6"/>
+        </div>
+        <div class="readout reveal d5">
+          <div class="r-label">Active Habit</div>
+          <div class="r-name" id="s2-habit">Stellar Dendrite</div>
+          <div class="r-desc" id="s2-habit-desc">Feathery side-branched stars form near -15 °C at moderate vapor.</div>
+        </div>
+      </div>
+      <canvas class="snow-cv" id="s2-snow" width="1280" height="1120"></canvas>
+      <canvas class="nakaya" id="s2-nakaya" width="560" height="340"></canvas>
+    </section>
+
+    <!-- SLIDE 3: Candlelight & bokeh -->
+    <section class="slide" id="s3" data-slide="3">
+      <div class="window-frame"><img src="assets/christmas_window.webp" alt=""/></div>
+      <canvas class="bokeh-cv" id="s3-bokeh" width="1280" height="1440"></canvas>
+      <canvas class="flame-cv" id="s3-flame" width="240" height="360"></canvas>
+      <div class="scrim-left"></div>
+      <div class="readcol">
+        <div class="eyebrow reveal d1">Chapter 03 · Optics</div>
+        <h2 class="title h2 reveal d2">Candlelight &amp;<br/>Winter Bokeh</h2>
+        <div class="hair reveal d3"></div>
+        <p class="lede reveal d3">A lens gathers light through an aperture. Widen it, and each out-of-focus point of light swells into a glowing disc; close it down, and pinpoints sharpen to a star.</p>
+        <div class="slider-block reveal d4">
+          <div class="slider-label"><span>Aperture</span><span class="val" id="s3-ap-val">f/2.8</span></div>
+          <input type="range" id="s3-ap" min="1.4" max="16" step="0.1" value="2.8"/>
+        </div>
+        <p class="caption reveal d5" style="margin-top:22px;max-width:400px">Bokeh disc diameter ∝ 1/N. The candle flame burns at a steady 1,650 K — the same warmth every winter window remembers.</p>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: Music box -->
+    <section class="slide" id="s4" data-slide="4">
+      <div class="scrim-left"></div>
+      <div class="readcol">
+        <div class="eyebrow reveal d1">Chapter 04 · Harmonics</div>
+        <h2 class="title h2 reveal d2">Carols in<br/>Brass &amp; Steel</h2>
+        <div class="hair reveal d3"></div>
+        <p class="lede reveal d3">A rotating pin cylinder plucks a tuned steel comb. Each tine rings at its own frequency — together, a whisper of a melody.</p>
+        <div class="carol-list reveal d4">
+          <div class="carol-item active" data-carol="0"><div class="c-name">Silent Night</div><div class="c-meta">1818 · Gruber &amp; Mohr</div></div>
+          <div class="carol-item" data-carol="1"><div class="c-name">Jingle Bells</div><div class="c-meta">1857 · J. Pierpont</div></div>
+          <div class="carol-item" data-carol="2"><div class="c-name">O Holy Night</div><div class="c-meta">1847 · Adam · Rzewuski</div></div>
+        </div>
+        <div class="btn-row reveal d5">
+          <button class="btn primary" id="s4-sound">Enable Sound</button>
+          <button class="btn" id="s4-reset">Reset</button>
+        </div>
+      </div>
+      <canvas class="box-cv" id="s4-box" width="1520" height="1040"></canvas>
+    </section>
+
+    <!-- SLIDE 5: Golden angle -->
+    <section class="slide" id="s5" data-slide="5">
+      <div class="scrim-left" style="width:44%"></div>
+      <div class="readcol">
+        <div class="eyebrow reveal d1">Chapter 05 · Packing</div>
+        <h2 class="title h2 reveal d2">Why Ornaments<br/>Never Crowd</h2>
+        <div class="hair reveal d3"></div>
+        <p class="lede reveal d3">Phyllotaxis — the same spiral that seeds a sunflower — distributes ornaments evenly around a cone. At the golden angle, no two ever crowd.</p>
+        <div class="slider-block reveal d4">
+          <div class="slider-label"><span>Divergence Angle</span><span class="val" id="s5-a-val">137.5 °</span></div>
+          <input type="range" id="s5-a" min="90" max="160" step="0.5" value="137.5"/>
+        </div>
+        <div class="btn-row reveal d4">
+          <button class="chip" data-a="120">120°</button>
+          <button class="chip active" data-a="137.5">137.5° Golden</button>
+          <button class="chip" data-a="142">142°</button>
+        </div>
+        <div class="stat-row reveal d5">
+          <div class="stat"><div class="k">Ornaments</div><div class="v" id="s5-n">64</div></div>
+          <div class="stat"><div class="k">Coverage</div><div class="v" id="s5-cov">—</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: Wishing star -->
+    <section class="slide" id="s6" data-slide="6">
+      <div class="scrim-left" style="width:44%"></div>
+      <div class="readcol">
+        <div class="eyebrow reveal d1">Finale · Solstice</div>
+        <h2 class="title reveal d2">Light Up the<br/>Winter Night</h2>
+        <div class="hair reveal d3"></div>
+        <p class="wish-line reveal d3">May every turning orbit and spark of light brighten the year ahead.</p>
+        <div class="btn-row reveal d4" style="margin-top:36px">
+          <button class="btn primary" id="s6-launch">Launch Wishing Star</button>
+        </div>
+        <div class="wish-count reveal d5"><span class="n" id="s6-n">0</span>stars sent into the sky</div>
+      </div>
+    </section>
+
+    <!-- HUD -->
+    <div class="hud">
+      <div class="pgnum" id="pgnum">01 / 06</div>
+      <div class="progress" id="prog"></div>
+      <div>Snow Crystals &amp; Candlelight</div>
+    </div>
+    <div class="navdots" id="navdots"></div>
+  </div>
+</div>
+
+<script>
+/* =============================================================
+   Fit the deck to viewport (proportional scaling)
+   ============================================================= */
+function fitDeck(){
+  const deck=document.getElementById('deck');
+  const s=Math.min(window.innerWidth/1280,window.innerHeight/720);
+  deck.style.transform='scale('+s+')';
+}
+window.addEventListener('resize',fitDeck);
+
+/* =============================================================
+   Navigation controller
+   ============================================================= */
+const TOTAL=6;
+let currentSlide=1;
+function buildNavDots(){
+  const c=document.getElementById('navdots');
+  for(let i=1;i<=TOTAL;i++){
+    const b=document.createElement('button');
+    b.dataset.n=i;
+    b.addEventListener('click',e=>{e.stopPropagation();gotoSlide(i);});
+    c.appendChild(b);
+  }
+}
+function updateHUD(){
+  document.getElementById('pgnum').textContent=String(currentSlide).padStart(2,'0')+' / '+String(TOTAL).padStart(2,'0');
+  document.getElementById('prog').style.setProperty('--pw',(currentSlide/TOTAL*100)+'%');
+  document.querySelectorAll('#navdots button').forEach((b,i)=>b.classList.toggle('active',(i+1)===currentSlide));
+}
+function gotoSlide(n){
+  n=Math.max(1,Math.min(TOTAL,n));
+  if(n===currentSlide)return;
+  document.querySelectorAll('.slide').forEach(s=>s.classList.remove('active'));
+  const tgt=document.querySelector('.slide[data-slide="'+n+'"]');
+  if(tgt) tgt.classList.add('active');
+  currentSlide=n;
+  updateHUD();
+  if(typeof window.slideInits[n]==='function') try{window.slideInits[n]();}catch(e){console.warn(e);}
+  if(window.deck3D) window.deck3D.onSlideChange(n);
+  window.dispatchEvent(new CustomEvent('slidechange',{detail:{slide:n}}));
+}
+window.addEventListener('keydown',e=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+  if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){e.preventDefault();gotoSlide(currentSlide+1);}
+  else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();gotoSlide(currentSlide-1);}
+});
+/* Prevent click-anywhere nav (only keyboard/dots) — but ignore clicks inside controls */
+document.getElementById('deck').addEventListener('click',e=>{
+  if(e.target.closest('input,button,.chip,.carol-item,.swatch,#s3-bokeh,#s4-box,#s2-snow')) return;
+  // no click-to-advance — spec says never auto-advance
+});
+
+/* =============================================================
+   Deck 3D: persistent Three.js scene — tiered luminous tree
+   ============================================================= */
+(function(){
+  const canvas=document.getElementById('bg-canvas');
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+  function resizeR(){renderer.setSize(window.innerWidth,window.innerHeight,false);}
+  resizeR();
+  window.addEventListener('resize',()=>{resizeR();camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();});
+  const scene=new THREE.Scene();
+  scene.fog=new THREE.FogExp2(0x060B10,0.0028);
+
+  /* Camera positioned so tree sits at right stage (screen x=71%, y=51%) */
+  const camera=new THREE.PerspectiveCamera(38,window.innerWidth/window.innerHeight,0.1,600);
+  camera.position.set(0,2,60);
+  camera.lookAt(0,2,0);
+
+  /* --- Procedural soft circular glow sprite (radial gradient) --- */
+  function makeGlowTex(size){
+    size=size||128;
+    const c=document.createElement('canvas');c.width=c.height=size;
+    const g=c.getContext('2d');
+    const grd=g.createRadialGradient(size/2,size/2,0,size/2,size/2,size/2);
+    grd.addColorStop(0,'rgba(255,255,255,1)');
+    grd.addColorStop(0.22,'rgba(255,255,255,0.85)');
+    grd.addColorStop(0.5,'rgba(255,255,255,0.28)');
+    grd.addColorStop(1,'rgba(255,255,255,0)');
+    g.fillStyle=grd;g.fillRect(0,0,size,size);
+    return new THREE.CanvasTexture(c);
+  }
+  const glowTex=makeGlowTex(128);
+
+  /* --- Tree geometry: tiered bough envelope --- */
+  const TREE_H=34;        // world units
+  const TREE_BASE_R=11.5; // base radius
+  const treeGroup=new THREE.Group();
+  treeGroup.position.set(0,0,0);
+  scene.add(treeGroup);
+
+  // Envelope: r(h) with sawtooth bough scallops + branch fluting + droop
+  function envR(h,angle){
+    // h in [0,1]
+    const base=(1 - 0.88*h);
+    const saw=(0.76 + 0.34*Math.pow(1-Math.abs((h*6.5)%1 - 0.5)*2,0.7));
+    const flute=(1 + 0.14*Math.cos(angle*7));
+    return TREE_BASE_R * base * saw * flute;
+  }
+
+  function rand(a,b){return a+Math.random()*(b-a);}
+
+  /* --- Layer A: fir emerald needle particles --- */
+  (function firLayer(){
+    const N=7500;
+    const pos=new Float32Array(N*3);
+    const col=new Float32Array(N*3);
+    const siz=new Float32Array(N);
+    const palette=[
+      [0.12,0.49,0.36],  // #1E7E5B
+      [0.20,0.71,0.52],  // #34B584
+      [0.50,0.91,0.78],  // #7FE8C6
+      [0.27,0.80,0.62],  // bright mid
+      [0.15,0.55,0.42],  // deeper
+    ];
+    for(let i=0;i<N;i++){
+      // Bias toward base heavily so top stays sparse/detailed
+      const h=Math.pow(Math.random(),1.6);
+      const angle=Math.random()*Math.PI*2;
+      const r=envR(h,angle);
+      // Density proportional to r — very few near the tip
+      const rr=r*Math.sqrt(Math.random())*Math.sqrt(Math.max(0.05,1-h*0.85));
+      const droop=-0.4*Math.sin(h*Math.PI)*Math.random();
+      pos[i*3]  =Math.cos(angle)*rr;
+      pos[i*3+1]=h*TREE_H + droop;
+      pos[i*3+2]=Math.sin(angle)*rr;
+      const c=palette[(Math.random()*palette.length)|0];
+      col[i*3]=c[0];col[i*3+1]=c[1];col[i*3+2]=c[2];
+      // Smaller points near top to avoid blowout
+      const szBase = 2.0 + Math.random()*2.2 * (1-h*0.5);
+      siz[i]=szBase;
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    g.setAttribute('color',new THREE.BufferAttribute(col,3));
+    g.setAttribute('size',new THREE.BufferAttribute(siz,1));
+    const m=new THREE.ShaderMaterial({
+      uniforms:{tex:{value:glowTex},time:{value:0}},
+      transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,vertexColors:true,
+      vertexShader:`attribute float size;varying vec3 vC;varying float vTw;varying float vH;
+        uniform float time;
+        void main(){vC=color;
+          vec4 mv=modelViewMatrix*vec4(position,1.0);
+          float tw=0.7+0.3*sin(time*1.8+position.y*3.0+position.x*2.0);
+          vTw=tw;
+          vH=position.y/34.0;
+          // fade opacity toward top to prevent blowout
+          gl_PointSize=size*(300.0/-mv.z)*tw*(1.0 - vH*0.45);
+          gl_Position=projectionMatrix*mv;
+        }`,
+      fragmentShader:`uniform sampler2D tex;varying vec3 vC;varying float vTw;varying float vH;
+        void main(){vec4 t=texture2D(tex,gl_PointCoord);
+          float alpha = t.a * (0.42 - vH*0.18) * vTw;
+          gl_FragColor=vec4(vC*1.05, alpha);
+        }`
+    });
+    const pts=new THREE.Points(g,m);
+    pts.userData.type='fir';
+    treeGroup.add(pts);
+    window.__firMat=m;
+  })();
+
+  /* --- Layer B: twin champagne-gold spiral ribbons (particles) --- */
+  (function goldRibbons(){
+    const N=2200;
+    const pos=new Float32Array(N*3);
+    const col=new Float32Array(N*3);
+    const siz=new Float32Array(N);
+    for(let i=0;i<N;i++){
+      const ribbon=i%2;
+      const t=(i/N); // 0..1 along tree
+      const h=Math.pow(t,0.85);
+      const turns=5.5;
+      const phase=ribbon*Math.PI;
+      const angle=h*turns*Math.PI*2 + phase;
+      const r=envR(h,angle)*1.02;
+      pos[i*3]  =Math.cos(angle)*r;
+      pos[i*3+1]=h*TREE_H;
+      pos[i*3+2]=Math.sin(angle)*r;
+      // gold gradient top→bottom
+      const mix=Math.random()*0.4;
+      const c1=[1.0,0.90,0.62]; // #FFE59E
+      const c2=[0.96,0.64,0.23]; // #F4A33A
+      col[i*3]=c1[0]*(1-mix)+c2[0]*mix;
+      col[i*3+1]=c1[1]*(1-mix)+c2[1]*mix;
+      col[i*3+2]=c1[2]*(1-mix)+c2[2]*mix;
+      siz[i]=rand(2.5,5.5);
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    g.setAttribute('color',new THREE.BufferAttribute(col,3));
+    g.setAttribute('size',new THREE.BufferAttribute(siz,1));
+    const m=new THREE.ShaderMaterial({
+      uniforms:{tex:{value:glowTex},time:{value:0}},
+      transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,vertexColors:true,
+      vertexShader:`attribute float size;varying vec3 vC;
+        uniform float time;
+        void main(){vC=color;
+          vec4 mv=modelViewMatrix*vec4(position,1.0);
+          float pulse=0.85+0.15*sin(time*2.5+position.y*1.5);
+          gl_PointSize=size*(300.0/-mv.z)*pulse;
+          gl_Position=projectionMatrix*mv;
+        }`,
+      fragmentShader:`uniform sampler2D tex;varying vec3 vC;
+        void main(){vec4 t=texture2D(tex,gl_PointCoord);
+          gl_FragColor=vec4(vC*1.15, t.a*0.72);
+        }`
+    });
+    const pts=new THREE.Points(g,m);
+    treeGroup.add(pts);
+    window.__goldMat=m;
+  })();
+
+  /* --- Layer C: ornament baubles (60) as glowing spheres --- */
+  const ornamentGroup=new THREE.Group();
+  treeGroup.add(ornamentGroup);
+  function buildOrnaments(divergenceDeg){
+    // Clear
+    while(ornamentGroup.children.length) ornamentGroup.remove(ornamentGroup.children[0]);
+    const N=64;
+    const div=divergenceDeg*Math.PI/180;
+    const colors=[0xFFF5DC,0xFFCA64,0xD94848,0xFFD682,0xFF6B5A,0xFFF5DC];
+    for(let i=0;i<N;i++){
+      const h=Math.pow((i+0.5)/N,0.9);
+      const angle=i*div;
+      const r=envR(h,angle)*0.98;
+      const droop=-0.3*Math.sin(h*Math.PI);
+      const c=colors[(Math.random()*colors.length)|0];
+      const g=new THREE.SphereGeometry(0.28+Math.random()*0.14,12,10);
+      const m=new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:0.95});
+      const s=new THREE.Mesh(g,m);
+      s.position.set(Math.cos(angle)*r, h*TREE_H+droop, Math.sin(angle)*r);
+      ornamentGroup.add(s);
+      // small glow sprite behind
+      const gm=new THREE.SpriteMaterial({map:glowTex,color:c,transparent:true,opacity:0.7,blending:THREE.AdditiveBlending,depthWrite:false});
+      const spr=new THREE.Sprite(gm);
+      spr.scale.set(1.4,1.4,1);
+      spr.position.copy(s.position);
+      ornamentGroup.add(spr);
+    }
+  }
+  buildOrnaments(137.5);
+
+  /* --- Layer D: 8-pointed crystal star crown --- */
+  const crown=new THREE.Group();
+  crown.position.set(0,TREE_H+1.2,0);
+  treeGroup.add(crown);
+  (function buildStar(){
+    // Sharp 8-point star via thin elongated planes
+    for(let k=0;k<8;k++){
+      const a=k*Math.PI/4;
+      const geo=new THREE.PlaneGeometry(0.15, 3.2);
+      const mat=new THREE.MeshBasicMaterial({color:0xFFE59E,transparent:true,opacity:0.9,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false});
+      const p=new THREE.Mesh(geo,mat);
+      p.rotation.z=a;
+      p.position.y=1.6;
+      crown.add(p);
+    }
+    // Core glow sprite (radial, fades to 0 at r=0.8)
+    const coreMat=new THREE.SpriteMaterial({map:glowTex,color:0xFFF0C0,transparent:true,opacity:1.0,blending:THREE.AdditiveBlending,depthWrite:false});
+    const core=new THREE.Sprite(coreMat);
+    core.scale.set(3.5,3.5,1);
+    core.position.y=1.6;
+    crown.add(core);
+    // Outer soft halo
+    const haloMat=new THREE.SpriteMaterial({map:glowTex,color:0xFFD682,transparent:true,opacity:0.28,blending:THREE.AdditiveBlending,depthWrite:false});
+    const halo=new THREE.Sprite(haloMat);
+    halo.scale.set(8,8,1);
+    halo.position.y=1.6;
+    crown.add(halo);
+  })();
+
+  /* --- Floor reflection halo --- */
+  (function floorHalo(){
+    const mat=new THREE.SpriteMaterial({map:glowTex,color:0xFFD682,transparent:true,opacity:0.35,blending:THREE.AdditiveBlending,depthWrite:false});
+    const s=new THREE.Sprite(mat);
+    s.scale.set(28,7,1);
+    s.position.set(0,-0.5,0);
+    treeGroup.add(s);
+  })();
+
+  /* --- Snowfall particles (winter sky) --- */
+  const snowGroup=new THREE.Group();
+  scene.add(snowGroup);
+  let snowPoints=null,snowMat=null;
+  (function snow(){
+    const N=2500;
+    const pos=new Float32Array(N*3);
+    const vel=new Float32Array(N*3);
+    const col=new Float32Array(N*3);
+    const siz=new Float32Array(N);
+    for(let i=0;i<N;i++){
+      pos[i*3]  =(Math.random()-0.5)*120;
+      pos[i*3+1]=Math.random()*80-10;
+      pos[i*3+2]=(Math.random()-0.5)*60-10;
+      vel[i*3]  =(Math.random()-0.5)*0.02;
+      vel[i*3+1]=-0.03-Math.random()*0.05;
+      vel[i*3+2]=(Math.random()-0.5)*0.01;
+      const ice=Math.random()<0.7;
+      if(ice){col[i*3]=0.49;col[i*3+1]=0.89;col[i*3+2]=1.0;}
+      else{col[i*3]=1.0;col[i*3+1]=0.86;col[i*3+2]=0.55;}
+      siz[i]=1.4+Math.random()*2.2;
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    g.setAttribute('color',new THREE.BufferAttribute(col,3));
+    g.setAttribute('size',new THREE.BufferAttribute(siz,1));
+    g.userData.vel=vel;
+    snowMat=new THREE.ShaderMaterial({
+      uniforms:{tex:{value:glowTex},time:{value:0}},
+      transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,vertexColors:true,
+      vertexShader:`attribute float size;varying vec3 vC;
+        void main(){vC=color;
+          vec4 mv=modelViewMatrix*vec4(position,1.0);
+          gl_PointSize=size*(300.0/-mv.z);
+          gl_Position=projectionMatrix*mv;
+        }`,
+      fragmentShader:`uniform sampler2D tex;varying vec3 vC;
+        void main(){vec4 t=texture2D(tex,gl_PointCoord);
+          gl_FragColor=vec4(vC, t.a*0.85);
+        }`
+    });
+    snowPoints=new THREE.Points(g,snowMat);
+    snowPoints.userData.geo=g;
+    snowGroup.add(snowPoints);
+  })();
+
+  /* --- Firefly golden sparks around tree --- */
+  const fireflyGroup=new THREE.Group();
+  scene.add(fireflyGroup);
+  let fireflies=null;
+  (function ff(){
+    const N=180;
+    const pos=new Float32Array(N*3);
+    for(let i=0;i<N;i++){
+      const a=Math.random()*Math.PI*2;
+      const r=12+Math.random()*20;
+      pos[i*3]=Math.cos(a)*r;
+      pos[i*3+1]=Math.random()*36-2;
+      pos[i*3+2]=Math.sin(a)*r;
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    const m=new THREE.ShaderMaterial({
+      uniforms:{tex:{value:glowTex},time:{value:0}},
+      transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+      vertexShader:`varying float vA;uniform float time;
+        void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);
+          float tw=0.5+0.5*sin(time*3.0+position.x*0.7+position.y*0.5);
+          vA=tw;
+          gl_PointSize=(6.0+3.0*tw)*(300.0/-mv.z);
+          gl_Position=projectionMatrix*mv;
+        }`,
+      fragmentShader:`uniform sampler2D tex;varying float vA;
+        void main(){vec4 t=texture2D(tex,gl_PointCoord);
+          gl_FragColor=vec4(1.0,0.85,0.5, t.a*vA*0.9);
+        }`
+    });
+    fireflies=new THREE.Points(g,m);
+    fireflyGroup.add(fireflies);
+  })();
+
+  /* --- Wishing star projectiles (slide 6) --- */
+  const wishesGroup=new THREE.Group();
+  scene.add(wishesGroup);
+  const activeWishes=[];
+  function launchWish(){
+    const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xFFF5DC,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false}));
+    spr.scale.set(2.4,2.4,1);
+    // start at base
+    const startA=Math.random()*Math.PI*2;
+    spr.position.set(Math.cos(startA)*4, -1, Math.sin(startA)*4);
+    wishesGroup.add(spr);
+    activeWishes.push({spr, t:0, dur:2.4, startA, phase:Math.random()*Math.PI*2, burst:false, burstT:0});
+  }
+  window.__launchWish=launchWish;
+
+  /* --- Public API --- */
+  window.deck3D={
+    renderer, scene, camera, treeGroup, snowGroup, fireflyGroup, crown, ornamentGroup,
+    paused:false,
+    paletteMode:'champagne',
+    onSlideChange:function(n){
+      // Tree visibility: only slides 1, 5, 6
+      treeGroup.visible=(n===1||n===5||n===6);
+      // Fireflies follow the tree
+      fireflyGroup.visible=(n===1||n===5||n===6);
+      // Snow always visible except slide 3
+      snowGroup.visible=(n!==3);
+      // Slide 3: hide entire webgl canvas
+      canvas.style.display=(n===3)?'none':'block';
+      // Camera framing per slide
+      if(n===1||n===6){
+        // Cover/finale: tree at right — offset camera left so tree appears right
+        camera.position.set(-8,3,58);
+        camera.lookAt(-3,15,0);
+      } else if(n===5){
+        // Lab: tree slightly further
+        camera.position.set(-6,4,62);
+        camera.lookAt(-2,15,0);
+      }
+    },
+    setPalette:function(mode){
+      this.paletteMode=mode;
+      // Tint the gold ribbons and star slightly by mode
+      if(mode==='ice'){
+        crown.children.forEach(c=>{if(c.material&&c.material.color){c.material.color.setHex(0xB0F0FF);}});
+      } else if(mode==='fir'){
+        crown.children.forEach(c=>{if(c.material&&c.material.color){c.material.color.setHex(0x7FE8C6);}});
+      } else {
+        crown.children.forEach(c=>{if(c.material&&c.material.color){
+          // restore default (core/halo differ)
+          if(c.scale.x>5) c.material.color.setHex(0xFFD682);
+          else if(c.scale.x>3) c.material.color.setHex(0xFFF0C0);
+          else c.material.color.setHex(0xFFE59E);
+        }});
+      }
+    },
+    rebuildOrnaments:function(divDeg){buildOrnaments(divDeg);}
+  };
+
+  /* --- Animation loop --- */
+  let t0=performance.now();
+  function loop(now){
+    requestAnimationFrame(loop);
+    const dt=Math.min(0.05,(now-t0)/1000);
+    t0=now;
+    if(window.deck3D.paused){renderer.render(scene,camera);return;}
+    const t=now/1000;
+    // Update shader time uniforms
+    if(window.__firMat)window.__firMat.uniforms.time.value=t;
+    if(window.__goldMat)window.__goldMat.uniforms.time.value=t;
+    if(snowMat)snowMat.uniforms.time.value=t;
+    if(fireflies)fireflies.material.uniforms.time.value=t;
+    // Rotate tree slowly
+    treeGroup.rotation.y+=dt*0.08;
+    crown.rotation.y-=dt*0.2;
+    // Snow drift
+    if(snowPoints&&snowGroup.visible){
+      const g=snowPoints.geometry;
+      const pos=g.attributes.position.array;
+      const vel=g.userData.vel;
+      for(let i=0;i<pos.length;i+=3){
+        pos[i]+=vel[i]+Math.sin(t*0.3+i)*0.005;
+        pos[i+1]+=vel[i+1];
+        pos[i+2]+=vel[i+2];
+        if(pos[i+1]<-12){pos[i+1]=68;pos[i]=(Math.random()-0.5)*120;pos[i+2]=(Math.random()-0.5)*60-10;}
+      }
+      g.attributes.position.needsUpdate=true;
+    }
+    // Update wishes
+    for(let i=activeWishes.length-1;i>=0;i--){
+      const w=activeWishes[i];
+      if(!w.burst){
+        w.t+=dt;
+        const k=Math.min(1,w.t/w.dur);
+        const ease=1-Math.pow(1-k,2.4);
+        const h=ease*TREE_H;
+        const r=(1-ease)*6 + 1.5;
+        const a=w.startA + ease*Math.PI*4 + w.phase;
+        w.spr.position.set(Math.cos(a)*r, h, Math.sin(a)*r);
+        w.spr.material.opacity=0.7+0.3*Math.sin(t*8);
+        w.spr.scale.set(2.2+k*1.5,2.2+k*1.5,1);
+        if(k>=1){w.burst=true;w.burstT=0;spawnBurst(w.spr.position);}
+      } else {
+        w.burstT+=dt;
+        w.spr.material.opacity-=dt*2;
+        if(w.burstT>1.2){wishesGroup.remove(w.spr);activeWishes.splice(i,1);}
+      }
+    }
+    renderer.render(scene,camera);
+  }
+  function spawnBurst(pos){
+    for(let i=0;i<20;i++){
+      const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:Math.random()<0.5?0xFFD682:0xFFF5DC,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false}));
+      const a=Math.random()*Math.PI*2;
+      const r=Math.random()*0.5;
+      s.position.set(pos.x+Math.cos(a)*r, pos.y+Math.random()*0.5, pos.z+Math.sin(a)*r);
+      s.scale.set(1.5,1.5,1);
+      wishesGroup.add(s);
+      activeWishes.push({spr:s,t:0,dur:1.4+Math.random()*0.6,startA:a,phase:0,burst:true,burstT:-Math.random()*0.4, vy:0.5+Math.random()*0.6, vx:Math.cos(a)*0.3, vz:Math.sin(a)*0.3});
+    }
+  }
+  requestAnimationFrame(loop);
+})();
+
+/* =============================================================
+   Per-slide inits
+   ============================================================= */
+
+/* ---- Slide 1: cover ---- */
+window.slideInits[1]=function(){
+  const s=document.getElementById('s1');
+  if(s.__inited)return;s.__inited=true;
+  s.querySelectorAll('.swatch').forEach(sw=>{
+    sw.addEventListener('click',e=>{e.stopPropagation();
+      s.querySelectorAll('.swatch').forEach(x=>x.classList.remove('active'));
+      sw.classList.add('active');
+      if(window.deck3D)window.deck3D.setPalette(sw.dataset.p);
+    });
+  });
+  document.getElementById('s1-pause').addEventListener('click',e=>{
+    e.stopPropagation();
+    if(!window.deck3D)return;
+    window.deck3D.paused=!window.deck3D.paused;
+    e.target.textContent=window.deck3D.paused?'Resume Motion':'Pause Motion';
+  });
+  // Set initial camera
+  if(window.deck3D)window.deck3D.onSlideChange(1);
+};
+
+/* ---- Slide 2: snowflake ---- */
+window.slideInits[2]=function(){
+  const s=document.getElementById('s2');
+  if(s.__inited)return;s.__inited=true;
+  const cv=document.getElementById('s2-snow');
+  const ctx=cv.getContext('2d');
+  const nk=document.getElementById('s2-nakaya');
+  const nkc=nk.getContext('2d');
+  const tEl=document.getElementById('s2-t');
+  const sEl=document.getElementById('s2-s');
+  const tVal=document.getElementById('s2-t-val');
+  const sVal=document.getElementById('s2-s-val');
+  const habitEl=document.getElementById('s2-habit');
+  const descEl=document.getElementById('s2-habit-desc');
+  let raf=null;let t=0;
+
+  function habit(T,S){
+    // Nakaya diagram simplified
+    if(T>=-3 && T<=-1 && S<0.3) return {name:'Hexagonal Plate',desc:'Flat six-sided plates near -2 °C at low vapor.'};
+    if(T>=-8 && T<-3 && S<0.4) return {name:'Columnar Prism',desc:'Stubby columns near -5 °C.'};
+    if(T>=-12 && T<-8) return {name:'Hexagonal Plate',desc:'Plates reappear near -10 °C.'};
+    if(T<-12 && T>=-16 && S>0.35) return {name:'Stellar Dendrite',desc:'Feathery side-branched stars near -15 °C at moderate vapor.'};
+    if(T<-16 && T>-22 && S>0.5) return {name:'Fernlike Dendrite',desc:'Fine fernlike crystals below -18 °C at high vapor.'};
+    if(T<-16 && T>-22 && S<=0.5) return {name:'Sector Plates',desc:'Angular plates with sector markings.'};
+    if(T<=-22) return {name:'Needle Cluster',desc:'Star-shaped needle bundles at cold, dry conditions.'};
+    return {name:'Hexagonal Crystal',desc:'A six-fold crystal at the selected temperature and vapor level.'};
+  }
+
+  function drawNakaya(){
+    const W=nk.width,H=nk.height;
+    nkc.clearRect(0,0,W,H);
+    // Axis frame
+    nkc.strokeStyle='rgba(152,166,181,0.35)';nkc.lineWidth=1;
+    nkc.strokeRect(28,20,W-40,H-50);
+    // Grid lines (subtle)
+    nkc.strokeStyle='rgba(152,166,181,0.12)';
+    for(let i=1;i<5;i++){const y=20+(H-50)*i/5;nkc.beginPath();nkc.moveTo(28,y);nkc.lineTo(W-12,y);nkc.stroke();}
+    for(let i=1;i<11;i++){const x=28+(W-40)*i/11;nkc.beginPath();nkc.moveTo(x,20);nkc.lineTo(x,H-30);nkc.stroke();}
+    // Axes labels
+    nkc.fillStyle='#98A6B5';nkc.font='10px "JetBrains Mono"';
+    nkc.fillText('T (°C)',W-60,H-8);
+    nkc.save();nkc.translate(12,H/2);nkc.rotate(-Math.PI/2);nkc.fillText('Supersat.',0,0);nkc.restore();
+    // Ticks
+    nkc.fillStyle='rgba(152,166,181,0.7)';
+    [-2,-8,-14,-20].forEach(T=>{const x=28+(W-40)*((-2-T)/20);nkc.fillText(T,x-6,H-18);});
+    [0.5,1.0,1.5].forEach(S=>{const y=H-30-(H-50)*(S/2);nkc.fillText(S.toFixed(1),4,y+3);});
+    // Locator
+    const T=parseFloat(tEl.value), S=parseFloat(sEl.value);
+    const x=28+(W-40)*((-2-T)/20);
+    const y=H-30-(H-50)*(S/2);
+    nkc.shadowColor='#7DE4FF';nkc.shadowBlur=12;
+    nkc.fillStyle='#7DE4FF';
+    nkc.beginPath();nkc.arc(x,y,5,0,Math.PI*2);nkc.fill();
+    nkc.shadowBlur=0;
+    nkc.strokeStyle='rgba(125,228,255,0.5)';
+    nkc.beginPath();nkc.arc(x,y,10,0,Math.PI*2);nkc.stroke();
+  }
+
+  function drawFlake(){
+    const W=cv.width,H=cv.height;
+    ctx.clearRect(0,0,W,H);
+    const T=parseFloat(tEl.value);
+    const S=parseFloat(sEl.value);
+    ctx.save();
+    ctx.translate(W/2,H/2);
+    ctx.globalCompositeOperation='lighter';
+    const R=Math.min(W,H)*0.42;
+    // Density parameters
+    const dendrite = (T<-11 && T>-16 && S>0.35) ? Math.min(1,(S-0.35)/0.5) : 0;
+    const fern     = (T<-16 && T>-22 && S>0.4) ? Math.min(1,(S-0.4)/0.6) : 0;
+    const plate    = ((T>-1&&T>-8)||(T>-8&&T>-13)) ? 0.9 : 0.3;
+    const prism    = (T>-3&&T>-8&&S<0.4) ? 0.7 : 0;
+    // Background radial glow
+    const grd=ctx.createRadialGradient(0,0,0,0,0,R*1.1);
+    grd.addColorStop(0,'rgba(125,228,255,0.14)');
+    grd.addColorStop(1,'rgba(125,228,255,0)');
+    ctx.fillStyle=grd;ctx.fillRect(-W/2,-H/2,W,H);
+
+    // Draw 6 arms
+    for(let k=0;k<6;k++){
+      ctx.save();
+      ctx.rotate(k*Math.PI/3 + t*0.02);
+      drawArm(ctx,R,dendrite,fern,plate,prism,S);
+      ctx.restore();
+    }
+    // Central hexagon
+    ctx.strokeStyle='rgba(191,240,255,0.9)';
+    ctx.lineWidth=1.4;
+    ctx.beginPath();
+    for(let k=0;k<6;k++){
+      const a=k*Math.PI/3 + t*0.02;
+      const r=R*0.08;
+      const x=Math.cos(a)*r, y=Math.sin(a)*r;
+      if(k===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+    }
+    ctx.closePath();
+    ctx.shadowColor='#7DE4FF';ctx.shadowBlur=14;
+    ctx.stroke();
+    ctx.shadowBlur=0;
+    ctx.restore();
+  }
+
+  function drawArm(ctx,R,dendrite,fern,plate,prism,S){
+    // Main branch line (glowing)
+    ctx.strokeStyle='rgba(191,240,255,0.9)';
+    ctx.lineWidth=2.2;
+    ctx.shadowColor='#7DE4FF';ctx.shadowBlur=10;
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(R,0);ctx.stroke();
+    ctx.shadowBlur=4;
+
+    // Plate outline (hexagonal plates)
+    if(plate>0.05){
+      ctx.strokeStyle='rgba(125,228,255,'+(0.5*plate)+')';
+      ctx.lineWidth=1.2;
+      const pR=R*0.35;
+      ctx.beginPath();
+      ctx.moveTo(pR,0);
+      ctx.lineTo(pR*0.5, pR*0.5);
+      ctx.lineTo(-pR*0.5, pR*0.5);
+      ctx.lineTo(-pR*0.5, -pR*0.5);
+      ctx.lineTo(pR*0.5, -pR*0.5);
+      ctx.closePath();
+      ctx.stroke();
+    }
+
+    // Prism (short stubby arms)
+    if(prism>0.05){
+      ctx.strokeStyle='rgba(255,232,175,'+(0.6*prism)+')';
+      ctx.lineWidth=4;
+      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(R*0.4,0);ctx.stroke();
+    }
+
+    // Dendrite side branches — many, at multiple levels
+    const branchCount = Math.floor(4 + dendrite*10 + fern*6);
+    for(let i=0;i<branchCount;i++){
+      const bx=R*(0.25 + 0.7*((i+0.5)/branchCount));
+      const blen=R*(0.35 - 0.25*((i)/(branchCount)))*(0.6+dendrite*0.5+fern*0.4);
+      const angle=Math.PI/6 + (fern>0.3?0.12:0);
+      drawBranch(ctx,bx,0,angle,blen,2+dendrite*2+dfern(fern));
+      drawBranch(ctx,bx,0,-angle,blen,2+dendrite*2+dfern(fern));
+    }
+    // Extra fine fern twigs
+    if(fern>0.1){
+      for(let i=0;i<8;i++){
+        const bx=R*(0.5+Math.random()*0.45);
+        const blen=R*(0.15+Math.random()*0.15)*fern;
+        const angle=Math.PI/6+(Math.random()-0.5)*0.15;
+        drawBranch(ctx,bx,0,angle,blen,1.5,fern*2);
+        drawBranch(ctx,bx,0,-angle,blen,1.5,fern*2);
+      }
+    }
+    function dfern(f){return f*1.5;}
+  }
+  function drawBranch(ctx,x,y,angle,len,depth,detail){
+    if(depth<0.5||len<2)return;
+    const ex=x+Math.cos(angle)*len;
+    const ey=y+Math.sin(angle)*len;
+    ctx.strokeStyle='rgba(191,240,255,'+(0.35+depth*0.1)+')';
+    ctx.lineWidth=Math.max(0.6,depth*0.6);
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(ex,ey);ctx.stroke();
+    if(detail>0.3){
+      // Sub-branches
+      const sub=Math.floor(2+detail);
+      for(let i=0;i<sub;i++){
+        const t=(i+1)/(sub+1);
+        const px=x+(ex-x)*t, py=y+(ey-y)*t;
+        const slen=len*0.35*(1-t*0.5);
+        drawBranch(ctx,px,py,angle+Math.PI/5,slen,depth-0.6,detail*0.7);
+        drawBranch(ctx,px,py,angle-Math.PI/5,slen,depth-0.6,detail*0.7);
+      }
+    }
+  }
+
+  function update(){
+    t+=0.016;
+    tVal.textContent=(parseFloat(tEl.value)).toFixed(1)+' °C';
+    sVal.textContent=(parseFloat(sEl.value)).toFixed(2)+' %';
+    const h=habit(parseFloat(tEl.value),parseFloat(sEl.value));
+    habitEl.textContent=h.name;
+    descEl.textContent=h.desc;
+    drawFlake();
+    drawNakaya();
+    raf=requestAnimationFrame(update);
+  }
+  tEl.addEventListener('pointerdown',e=>e.stopPropagation());
+  sEl.addEventListener('pointerdown',e=>e.stopPropagation());
+  tEl.addEventListener('click',e=>e.stopPropagation());
+  sEl.addEventListener('click',e=>e.stopPropagation());
+  update();
+};
+
+/* ---- Slide 3: bokeh ---- */
+window.slideInits[3]=function(){
+  const s=document.getElementById('s3');
+  if(s.__inited)return;s.__inited=true;
+  const ap=document.getElementById('s3-ap');
+  const apVal=document.getElementById('s3-ap-val');
+  const bk=document.getElementById('s3-bokeh');
+  const bkc=bk.getContext('2d');
+  const fl=document.getElementById('s3-flame');
+  const flic=fl.getContext('2d');
+  let t=0;
+
+  // Pre-generate fairy lights positions (in the window region)
+  const lights=[];
+  for(let i=0;i<28;i++){
+    lights.push({
+      x:0.35+Math.random()*0.6,
+      y:0.15+Math.random()*0.75,
+      r:0.6+Math.random()*0.7,
+      hue:Math.random()<0.7?1:0, // 0=gold, 1=warm amber
+      tw:Math.random()*Math.PI*2
+    });
+  }
+
+  function drawBokeh(){
+    const W=bk.width,H=bk.height;
+    bkc.clearRect(0,0,W,H);
+    const f=parseFloat(ap.value);
+    apVal.textContent='f/'+f.toFixed(1);
+    // Bokeh disc diameter ∝ 1/N
+    const discR = 90/f; // pixels (radius) at f/1.4 ~ 64, at f/16 ~ 5.6
+    bkc.globalCompositeOperation='lighter';
+    lights.forEach(L=>{
+      const cx=L.x*W, cy=L.y*H;
+      const r=discR*L.r*(1+0.05*Math.sin(t*2+L.tw));
+      // Sharp core
+      const grd=bkc.createRadialGradient(cx,cy,0,cx,cy,r);
+      if(L.hue===0){
+        grd.addColorStop(0,'rgba(255,240,190,0.95)');
+        grd.addColorStop(0.35,'rgba(255,214,130,0.55)');
+        grd.addColorStop(0.85,'rgba(255,180,90,0.12)');
+        grd.addColorStop(1,'rgba(255,180,90,0)');
+      } else {
+        grd.addColorStop(0,'rgba(255,220,160,0.9)');
+        grd.addColorStop(0.4,'rgba(244,163,64,0.4)');
+        grd.addColorStop(1,'rgba(244,163,64,0)');
+      }
+      bkc.fillStyle=grd;
+      bkc.beginPath();bkc.arc(cx,cy,r,0,Math.PI*2);bkc.fill();
+      // Pinpoint at center (always)
+      bkc.fillStyle='rgba(255,245,220,0.9)';
+      bkc.beginPath();bkc.arc(cx,cy,Math.max(1.5,r*0.12),0,Math.PI*2);bkc.fill();
+    });
+    bkc.globalCompositeOperation='source-over';
+  }
+
+  function drawFlame(){
+    const W=fl.width,H=fl.height;
+    flic.clearRect(0,0,W,H);
+    flic.globalCompositeOperation='lighter';
+    const cx=W/2, cy=H*0.55;
+    const flick=1+Math.sin(t*9)*0.05+Math.sin(t*17)*0.03;
+    // Outer glow
+    let grd=flic.createRadialGradient(cx,cy,0,cx,cy,110*flick);
+    grd.addColorStop(0,'rgba(255,180,80,0.5)');
+    grd.addColorStop(0.4,'rgba(255,150,50,0.15)');
+    grd.addColorStop(1,'rgba(255,150,50,0)');
+    flic.fillStyle=grd;
+    flic.fillRect(0,0,W,H);
+    // Flame teardrop
+    grd=flic.createRadialGradient(cx,cy-10,2,cx,cy,55*flick);
+    grd.addColorStop(0,'rgba(255,255,230,1)');
+    grd.addColorStop(0.25,'rgba(255,220,120,0.95)');
+    grd.addColorStop(0.6,'rgba(255,150,50,0.55)');
+    grd.addColorStop(1,'rgba(255,100,30,0)');
+    flic.fillStyle=grd;
+    flic.beginPath();
+    flic.moveTo(cx,cy-60*flick);
+    flic.bezierCurveTo(cx+30,cy-30,cx+30,cy+20,cx,cy+40);
+    flic.bezierCurveTo(cx-30,cy+20,cx-30,cy-30,cx,cy-60*flick);
+    flic.fill();
+    // Hot core
+    grd=flic.createRadialGradient(cx,cy+8,0,cx,cy+8,18);
+    grd.addColorStop(0,'rgba(255,255,255,0.95)');
+    grd.addColorStop(1,'rgba(255,255,255,0)');
+    flic.fillStyle=grd;
+    flic.fillRect(0,0,W,H);
+    flic.globalCompositeOperation='source-over';
+  }
+
+  function loop(){
+    t+=0.03;
+    drawBokeh();
+    drawFlame();
+    requestAnimationFrame(loop);
+  }
+  ap.addEventListener('pointerdown',e=>e.stopPropagation());
+  ap.addEventListener('click',e=>e.stopPropagation());
+  loop();
+};
+
+/* ---- Slide 4: music box ---- */
+window.slideInits[4]=function(){
+  const s=document.getElementById('s4');
+  if(s.__inited)return;s.__inited=true;
+  const cv=document.getElementById('s4-box');
+  const ctx=cv.getContext('2d');
+  let t=0;
+  let carolIdx=0;
+  let soundOn=false;
+  let audioCtx=null;
+  const notes=[]; // active note sparks
+  const ripples=[];
+
+  // Carol note sequences (MIDI-ish, seconds)
+  const carols=[
+    {name:'Silent Night', seq:[[69,0,.5],[72,.5,.5],[76,1,.5],[76,1.5,.5],[76,2,.75],[72,2.75,.75],[72,3.5,.5],[72,4,.5],[72,4.5,.75],[67,5.25,.75],[67,6,.5],[72,6.5,.5],[72,7,.75],[69,7.75,1.25]]},
+    {name:'Jingle Bells', seq:[[69,0,.4],[69,.4,.4],[69,.9,1.1],[69,2,.4],[69,.4,.4],[69,.9,1.1],
+      0,0,0].filter(x=>typeof x==='number').length? 
+      [[69,0,.4],[69,.4,.4],[69,.9,1.1],[69,2,.4],[69,2.4,.4],[69,2.9,1.1],[67,4,.4],[67,4.4,.4],[67,4.9,1.1],[72,6,.4],[71,6.4,.4],[69,6.9,.9],[69,7.8,.4],[69,8.2,.4],[69,8.6,1.2]]:[]},
+    {name:'O Holy Night', seq:[[64,0,.6],[64,.6,.6],[64,1.2,.6],[69,1.8,.6],[64,2.4,1.2],[60,3.6,.6],[64,4.2,.6],[69,4.8,.6],[67,5.4,1.2],[65,6.6,.6],[64,7.2,.6],[62,7.8,.6],[60,8.4,1.4]]}
+  ];
+  carols[1].seq=[[69,0,.4],[69,.4,.4],[69,.9,1.1],[69,2,.4],[69,2.4,.4],[69,2.9,1.1],[67,4,.4],[67,4.4,.4],[67,4.9,1.1],[72,6,.4],[71,6.4,.4],[69,6.9,.9],[69,7.8,.4],[69,8.2,.4],[69,8.6,1.2]];
+
+  let seqStart=performance.now();
+  let lastNoteIdx=-1;
+
+  function midiToFreq(m){return 440*Math.pow(2,(m-69)/12);}
+  function playChime(midi){
+    if(!soundOn||!audioCtx)return;
+    const osc=audioCtx.createOscillator();
+    const g=audioCtx.createGain();
+    osc.type='sine';osc.frequency.value=midiToFreq(midi);
+    g.gain.setValueAtTime(0,audioCtx.currentTime);
+    g.gain.linearRampToValueAtTime(0.15,audioCtx.currentTime+0.02);
+    g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+1.4);
+    osc.connect(g);g.connect(audioCtx.destination);
+    osc.start();osc.stop(audioCtx.currentTime+1.5);
+  }
+
+  function draw(){
+    const W=cv.width,H=cv.height;
+    ctx.clearRect(0,0,W,H);
+    t+=0.016;
+    const cx=W/2, cy=H*0.55;
+    const R=280; // cylinder radius
+
+    // Ambient warm glow behind
+    const grd=ctx.createRadialGradient(cx,cy,0,cx,cy,R*1.5);
+    grd.addColorStop(0,'rgba(255,214,130,0.18)');
+    grd.addColorStop(0.5,'rgba(255,163,64,0.08)');
+    grd.addColorStop(1,'rgba(255,163,64,0)');
+    ctx.fillStyle=grd;ctx.fillRect(0,0,W,H);
+
+    // Draw comb (steel tines) — vertical bars in front
+    ctx.save();
+    ctx.translate(cx-260,cy+40);
+    const tines=24;
+    for(let i=0;i<tines;i++){
+      const x=i*22;
+      const len=140+Math.sin(i*0.5)*20;
+      // Steel body
+      const g2=ctx.createLinearGradient(x,0,x+16,0);
+      g2.addColorStop(0,'rgba(180,190,205,0.5)');
+      g2.addColorStop(0.5,'rgba(240,245,255,0.85)');
+      g2.addColorStop(1,'rgba(140,150,165,0.5)');
+      ctx.fillStyle=g2;
+      ctx.fillRect(x,0,16,len);
+      // Pluck indicator
+      const activeIdx=Math.floor(((t*8)%tines)+tines)%tines;
+      if(i===activeIdx){
+        ctx.fillStyle='rgba(255,214,130,0.9)';
+        ctx.fillRect(x,len-6,16,6);
+      }
+    }
+    ctx.restore();
+
+    // Cylinder — brass disc with pins
+    ctx.save();
+    ctx.translate(cx,cy);
+    const rot=t*0.6;
+    // Backing disc
+    const discGrd=ctx.createRadialGradient(0,0,R*0.1,0,0,R);
+    discGrd.addColorStop(0,'rgba(255,200,120,0.9)');
+    discGrd.addColorStop(0.7,'rgba(200,140,60,0.75)');
+    discGrd.addColorStop(1,'rgba(120,80,30,0.6)');
+    ctx.fillStyle=discGrd;
+    ctx.beginPath();ctx.arc(0,0,R,0,Math.PI*2);ctx.fill();
+    // Brass rings
+    ctx.strokeStyle='rgba(255,220,160,0.5)';
+    ctx.lineWidth=2;
+    for(let k=0;k<4;k++){
+      ctx.beginPath();ctx.arc(0,0,R*(0.4+k*0.15),0,Math.PI*2);ctx.stroke();
+    }
+    // Pins
+    for(let k=0;k<48;k++){
+      const a=k*Math.PI/24 + rot;
+      const r=R*(0.55+((k%3)*0.12));
+      const px=Math.cos(a)*r, py=Math.sin(a)*r;
+      ctx.fillStyle='rgba(255,240,200,0.9)';
+      ctx.beginPath();ctx.arc(px,py,3,0,Math.PI*2);ctx.fill();
+      // Pin highlight
+      ctx.fillStyle='rgba(255,255,255,0.6)';
+      ctx.beginPath();ctx.arc(px-1,py-1,1.2,0,Math.PI*2);ctx.fill();
+    }
+    // Central hub
+    ctx.fillStyle='rgba(80,50,20,0.9)';
+    ctx.beginPath();ctx.arc(0,0,20,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='rgba(255,220,160,0.8)';
+    ctx.beginPath();ctx.arc(0,0,10,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+
+    // Sequence: play notes at right time
+    const carol=carols[carolIdx];
+    const dur=carol.seq[carol.seq.length-1][1]+carol.seq[carol.seq.length-1][2]+0.5;
+    const now=(performance.now()-seqStart)/1000;
+    const loopT=now%dur;
+    // Find first note with start<=loopT not yet fired this loop
+    for(let i=0;i<carol.seq.length;i++){
+      const [m,st,d]=carol.seq[i];
+      if(st<=loopT && st>loopT-0.05 && lastNoteIdx!==i){
+        lastNoteIdx=i;
+        spawnNoteSpark(cx,cy-40-R*0.5,m);
+        spawnRipple(cx,cy);
+        playChime(m);
+        break;
+      }
+    }
+    // Update sparks
+    for(let i=notes.length-1;i>=0;i--){
+      const n=notes[i];
+      n.t+=0.016;
+      n.y-=1.5;
+      n.alpha=Math.max(0,1-n.t/1.6);
+      if(n.alpha<=0){notes.splice(i,1);continue;}
+      ctx.globalCompositeOperation='lighter';
+      const g=ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,18);
+      g.addColorStop(0,'rgba(255,240,190,'+(n.alpha)+')');
+      g.addColorStop(0.4,'rgba(255,200,110,'+(n.alpha*0.6)+')');
+      g.addColorStop(1,'rgba(255,200,110,0)');
+      ctx.fillStyle=g;
+      ctx.beginPath();ctx.arc(n.x,n.y,18,0,Math.PI*2);ctx.fill();
+      // Small note symbol
+      ctx.globalCompositeOperation='source-over';
+      ctx.fillStyle='rgba(255,245,220,'+n.alpha+')';
+      ctx.font='italic 20px "Cormorant Garamond"';
+      ctx.fillText('♪',n.x-6,n.y+6);
+    }
+    // Update ripples
+    for(let i=ripples.length-1;i>=0;i--){
+      const r=ripples[i];
+      r.t+=0.016;
+      const rr=40+r.t*220;
+      const a=Math.max(0,0.6-r.t*0.4);
+      if(a<=0){ripples.splice(i,1);continue;}
+      ctx.strokeStyle='rgba(255,214,130,'+a+')';
+      ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.arc(r.x,r.y,rr,0,Math.PI*2);ctx.stroke();
+    }
+    requestAnimationFrame(draw);
+  }
+  function spawnNoteSpark(x,y,midi){
+    notes.push({x:x+(Math.random()-0.5)*40,y,t:0,alpha:1,midi});
+  }
+  function spawnRipple(x,y){ripples.push({x,y,t:0});}
+
+  // Carol selector
+  document.querySelectorAll('#s4 .carol-item').forEach(it=>{
+    it.addEventListener('click',e=>{e.stopPropagation();
+      document.querySelectorAll('#s4 .carol-item').forEach(x=>x.classList.remove('active'));
+      it.classList.add('active');
+      carolIdx=parseInt(it.dataset.carol);
+      seqStart=performance.now();lastNoteIdx=-1;
+    });
+  });
+  // Sound toggle
+  const sndBtn=document.getElementById('s4-sound');
+  sndBtn.addEventListener('click',e=>{e.stopPropagation();
+    if(!audioCtx){
+      try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();}catch(err){console.warn('Audio unavailable');return;}
+    }
+    soundOn=!soundOn;
+    sndBtn.textContent=soundOn?'Mute':'Enable Sound';
+    if(audioCtx.state==='suspended')audioCtx.resume();
+  });
+  document.getElementById('s4-reset').addEventListener('click',e=>{e.stopPropagation();seqStart=performance.now();lastNoteIdx=-1;notes.length=0;ripples.length=0;});
+  // Mute when leaving slide
+  window.addEventListener('slidechange',(ev)=>{
+    if(ev.detail.slide!==4){soundOn=false;sndBtn.textContent='Enable Sound';}
+  });
+  draw();
+};
+
+/* ---- Slide 5: golden angle ---- */
+window.slideInits[5]=function(){
+  const s=document.getElementById('s5');
+  if(s.__inited)return;s.__inited=true;
+  const aEl=document.getElementById('s5-a');
+  const aVal=document.getElementById('s5-a-val');
+  const nEl=document.getElementById('s5-n');
+  const covEl=document.getElementById('s5-cov');
+  aEl.addEventListener('pointerdown',e=>e.stopPropagation());
+  aEl.addEventListener('click',e=>e.stopPropagation());
+  function coverage(deg){
+    // Heuristic: 137.5 is best, penalize distance from it
+    const d=Math.abs(deg-137.5);
+    return Math.max(0.3, 1 - d/40);
+  }
+  function update(){
+    const a=parseFloat(aEl.value);
+    aVal.textContent=a.toFixed(1)+' °';
+    nEl.textContent='64';
+    covEl.textContent=(coverage(a)*100).toFixed(0)+' %';
+    if(window.deck3D)window.deck3D.rebuildOrnaments(a);
+    // Chip active state
+    document.querySelectorAll('#s5 .chip').forEach(c=>{
+      c.classList.toggle('active',Math.abs(parseFloat(c.dataset.a)-a)<0.3);
+    });
+  }
+  aEl.addEventListener('input',update);
+  document.querySelectorAll('#s5 .chip').forEach(c=>{
+    c.addEventListener('click',e=>{e.stopPropagation();
+      aEl.value=c.dataset.a;
+      update();
+    });
+  });
+  update();
+};
+
+/* ---- Slide 6: wishing star ---- */
+window.slideInits[6]=function(){
+  const s=document.getElementById('s6');
+  if(s.__inited)return;s.__inited=true;
+  let n=0;
+  const nEl=document.getElementById('s6-n');
+  document.getElementById('s6-launch').addEventListener('click',e=>{e.stopPropagation();
+    if(window.__launchWish)window.__launchWish();
+    n++;nEl.textContent=n;
+  });
+};
+
+/* =============================================================
+   Boot
+   ============================================================= */
+window.addEventListener('load',()=>{
+  fitDeck();
+  buildNavDots();
+  updateHUD();
+  window.focus();
+  // URL param direct jump
+  const sp=new URLSearchParams(location.search).get('slide');
+  const initN=sp?parseInt(sp):1;
+  // Set initial state explicitly
+  document.querySelectorAll('.slide').forEach(sl=>sl.classList.remove('active'));
+  const first=document.querySelector('.slide[data-slide="'+initN+'"]');
+  if(first)first.classList.add('active');
+  currentSlide=initN;
+  updateHUD();
+  if(window.deck3D)window.deck3D.onSlideChange(initN);
+  if(typeof window.slideInits[initN]==='function') try{window.slideInits[initN]();}catch(e){console.warn(e);}
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1090 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="../../preview-runtime.js?v=e2d35401ec41"></script>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Beneath the Paint — Technical Examination of a Fictional Oil Portrait</title>
+
+
+
+<script>window.slideInits = window.slideInits || {};</script>
+<style>
+:root{
+  --bg:#171A15;
+  --bg-2:#101310;
+  --ink:#E9E4D5;
+  --ink-mute:#B7B0A0;
+  --muted:#6E6A5C;
+  --accent:#B69A65;      /* antique gold */
+  --accent-soft:#8f7a4e;
+  --accent-2:#8FA79A;    /* analytical sage */
+  --line:rgba(233,228,213,.14);
+
+  --safe-x1:5%; --safe-x2:95%;
+  --safe-y1:8%; --safe-y2:92%;
+
+  --font-display:"Fraunces", "Playfair Display", Georgia, serif;
+  --font-body:"Spectral", Georgia, "Times New Roman", serif;
+  --font-mono:"JetBrains Mono", ui-monospace, Menlo, monospace;
+
+  --gap-s:12px; --gap-m:24px; --gap-l:48px;
+  --fs-min:16px;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--ink);
+  font-family:var(--font-body);overflow:hidden;-webkit-font-smoothing:antialiased}
+
+#bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(120% 90% at 30% 30%, #1d211a 0%, #171A15 45%, #0d0f0c 100%);}
+#bg-layer canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+.deck{position:relative;width:1280px;height:720px;overflow:hidden;
+  background:var(--bg);box-shadow:0 30px 90px rgba(0,0,0,.55), 0 0 0 1px rgba(233,228,213,.05)}
+
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;
+  transform:translateX(32px);filter:blur(6px);
+  transition:opacity .7s ease, filter .7s ease, transform .7s ease, visibility 0s linear .7s}
+.slide.active{opacity:1;visibility:visible;pointer-events:auto;
+  transform:none;filter:none;
+  transition:opacity .7s ease, filter .7s ease, transform .7s ease, visibility 0s linear 0s}
+.slide.prev{transform:translateX(-32px)}
+
+/* Reveal choreography */
+.slide .reveal{opacity:0;transform:translateY(14px)}
+.slide.active .reveal{animation:rev .8s cubic-bezier(.2,.7,.2,1) both}
+.slide.active .reveal.d0{animation-delay:.0s}
+.slide.active .reveal.d1{animation-delay:.18s}
+.slide.active .reveal.d2{animation-delay:.32s}
+.slide.active .reveal.d3{animation-delay:.48s}
+.slide.active .reveal.d4{animation-delay:.62s}
+.slide.active .reveal.d5{animation-delay:.76s}
+@keyframes rev{to{opacity:1;transform:translateY(0)}}
+
+/* Typography */
+.hero{font-family:var(--font-display);font-weight:300;letter-spacing:-.01em;
+  color:var(--ink);line-height:1.05}
+.eyebrow{font-family:var(--font-mono);font-size:12px;letter-spacing:.22em;
+  text-transform:uppercase;color:var(--accent);font-weight:500}
+.caption{font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;
+  color:var(--muted);text-transform:uppercase}
+.body{font-family:var(--font-body);font-size:20px;line-height:1.5;color:var(--ink-mute)}
+.rule{width:64px;height:1px;background:var(--accent);opacity:.9}
+.rule-v{width:1px;background:var(--line)}
+
+/* HUD */
+.hud{position:absolute;left:5%;right:5%;bottom:3.2%;
+  display:flex;align-items:center;justify-content:space-between;
+  z-index:50;pointer-events:none;font-family:var(--font-mono);
+  font-size:11px;letter-spacing:.22em;color:var(--ink-mute);text-transform:uppercase}
+.hud::before{content:"";position:absolute;left:-3%;right:-3%;top:-16px;bottom:-24px;
+  background:linear-gradient(0deg, rgba(23,26,21,.85) 0%, rgba(23,26,21,.35) 55%, rgba(23,26,21,0) 100%);
+  z-index:-1;pointer-events:none}
+.hud .brand{display:flex;align-items:center;gap:10px}
+.hud .brand .dot{width:5px;height:5px;background:var(--accent);border-radius:50%;
+  box-shadow:0 0 8px rgba(182,154,101,.7)}
+.hud .prog{position:absolute;left:0;right:0;bottom:-14px;height:1px;background:rgba(233,228,213,.08)}
+.hud .prog .fill{height:100%;background:var(--accent);width:0%;transition:width .55s ease}
+.dots{display:flex;gap:14px;pointer-events:auto}
+.dots button{width:26px;height:14px;background:transparent;border:0;cursor:pointer;
+  font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;color:var(--muted);
+  padding:0;position:relative;transition:color .3s}
+.dots button::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;
+  background:rgba(233,228,213,.14);transition:background .3s}
+.dots button.on{color:var(--accent)}
+.dots button.on::after{background:var(--accent)}
+.dots button:hover{color:var(--ink)}
+
+/* Scrim primitives (radial / directional gradient in same bg color) */
+.scrim-l{position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg, rgba(23,26,21,.96) 0%, rgba(23,26,21,.94) 22%, rgba(23,26,21,.6) 42%, rgba(23,26,21,0) 60%)}
+.scrim-r{position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(270deg, rgba(23,26,21,.96) 0%, rgba(23,26,21,.94) 22%, rgba(23,26,21,.6) 42%, rgba(23,26,21,0) 60%)}
+.scrim-b{position:absolute;left:0;right:0;bottom:0;height:38%;pointer-events:none;
+  background:linear-gradient(0deg, rgba(23,26,21,.95) 0%, rgba(23,26,21,.6) 45%, rgba(23,26,21,0) 100%)}
+
+/* Painting base image treatment */
+.painting-img{width:100%;height:100%;object-fit:cover;object-position:center;
+  filter:saturate(.9) contrast(1.02)}
+
+/* Buttons */
+.btn{font-family:var(--font-mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;
+  padding:10px 14px;background:transparent;color:var(--ink-mute);
+  border:1px solid var(--line);cursor:pointer;transition:all .3s;
+  display:inline-flex;align-items:center;gap:8px}
+.btn:hover{border-color:var(--accent);color:var(--ink)}
+.btn.on{border-color:var(--accent);color:var(--accent);background:rgba(182,154,101,.05)}
+.btn .k{color:var(--accent);font-weight:500}
+
+/* Toggle rows for layer/mode controls */
+.opt-row{display:flex;flex-direction:column;gap:14px}
+.opt{background:transparent;border:1px solid var(--line);padding:10px 14px;
+  color:var(--ink-mute);font-family:var(--font-mono);font-size:11px;letter-spacing:.2em;
+  text-transform:uppercase;cursor:pointer;text-align:left;transition:all .3s;
+  display:flex;align-items:center;justify-content:space-between}
+.opt:hover{border-color:rgba(182,154,101,.5);color:var(--ink)}
+.opt.on{border-color:var(--accent);color:var(--accent);background:rgba(182,154,101,.06)}
+.opt .num{color:var(--accent);font-weight:500;font-size:10px;letter-spacing:.16em}
+.opt .lbl{display:flex;flex-direction:column;gap:4px}
+.opt .sub{font-family:var(--font-body);font-size:13px;letter-spacing:0;
+  text-transform:none;color:var(--muted);font-weight:400}
+.opt.on .sub{color:var(--ink-mute)}
+
+/* Portrait stage shared */
+.pane{position:absolute;overflow:hidden}
+.pane img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
+
+/* Small util */
+.mono{font-family:var(--font-mono)}
+.serif{font-family:var(--font-display)}
+.upper{text-transform:uppercase;letter-spacing:.2em}
+.accent{color:var(--accent)}
+.sage{color:var(--accent-2)}
+.mute{color:var(--muted)}
+</style>
+</head>
+<body>
+
+<div id="bg-layer"><canvas id="bgc"></canvas></div>
+
+<div class="stage">
+  <div class="deck" id="deck">
+
+    <section class="slide active" data-slide="1" id="s1">
+      <!-- SLIDE 1: Cover — Beneath the Paint -->
+      <div class="s1-portrait">
+        <img loading="lazy" decoding="async" id="s1-img" class="painting-img" src="assets/painting.webp" alt=""/>
+      </div>
+      <div class="s1-scrim"></div>
+      <!-- Magnifier lens -->
+      <div id="s1-lens" class="s1-lens">
+        <img loading="lazy" decoding="async" id="s1-lens-img" src="assets/painting.webp" alt=""/>
+      </div>
+      <div class="s1-magnify-hint caption" id="s1-hint">Inspect Brushwork · hover the surface</div>
+
+      <div class="s1-text">
+        <div class="eyebrow reveal d0">Fictional teaching portrait</div>
+        <div class="rule reveal d1" style="margin:22px 0"></div>
+        <h1 class="hero reveal d2" style="font-size:60px">Beneath<br/>the Paint</h1>
+        <p class="body reveal d3" style="margin-top:26px;max-width:360px">
+          A quiet study of what technical imaging can — and cannot — tell us about an oil portrait.
+        </p>
+        <p class="caption reveal d4" style="margin-top:36px;max-width:340px;line-height:1.6;letter-spacing:.08em">
+          Examine the surface before speculating about hidden layers.
+        </p>
+      </div>
+
+      <style>
+        #s1 .s1-portrait{position:absolute;left:41%;top:0;right:0;bottom:0;overflow:hidden}
+        #s1 .s1-portrait img{width:100%;height:100%;object-fit:cover;object-position:62% 50%;
+          filter:saturate(.9) contrast(1.03)}
+        #s1 .s1-scrim{position:absolute;left:0;top:0;bottom:0;width:45%;pointer-events:none;
+          background:linear-gradient(90deg, rgba(23,26,21,1) 0%, rgba(23,26,21,.96) 30%, rgba(23,26,21,.5) 65%, rgba(23,26,21,0) 100%)}
+        #s1 .s1-text{position:absolute;left:5%;top:16%;width:36%;z-index:5}
+        #s1 .s1-lens{position:absolute;width:170px;height:170px;border-radius:50%;
+          border:1px solid var(--accent);overflow:hidden;pointer-events:none;
+          box-shadow:0 6px 22px rgba(0,0,0,.5), inset 0 0 0 4px rgba(23,26,21,.35);
+          transform:translate(-50%,-50%) scale(.6);opacity:0;transition:opacity .3s, transform .3s;
+          z-index:6;left:70%;top:50%}
+        #s1 .s1-lens.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+        #s1 .s1-lens img{width:100%;height:100%;object-fit:cover;object-position:62% 50%;
+          filter:saturate(.9) contrast(1.03)}
+        #s1 .s1-magnify-hint{position:absolute;left:5%;bottom:11%;z-index:5;
+          color:var(--muted);letter-spacing:.16em}
+        #s1 .s1-portrait{cursor:crosshair}
+      </style>
+    </section>
+
+    <script>
+    window.slideInits[1]=function(){
+      if(window._s1Init) return; window._s1Init=true;
+      const pane=document.querySelector('#s1 .s1-portrait');
+      const lens=document.getElementById('s1-lens');
+      const lensImg=document.getElementById('s1-lens-img');
+      const hint=document.getElementById('s1-hint');
+
+      pane.addEventListener('pointerenter',e=>{
+        lens.classList.add('on');
+        hint.style.opacity='0';
+      });
+      pane.addEventListener('pointerleave',()=>{
+        lens.classList.remove('on');
+        hint.style.opacity='1';
+      });
+      pane.addEventListener('pointermove',e=>{
+        // Get pointer position relative to the deck canvas (1280x720)
+        const deck=document.getElementById('deck');
+        const dr=deck.getBoundingClientRect();
+        const sc=dr.width/1280;
+        const x=(e.clientX-dr.left)/sc;
+        const y=(e.clientY-dr.top)/sc;
+        lens.style.left=x+'px';
+        lens.style.top=y+'px';
+        // Same-source magnify: compute object-position percentage so the point under cursor is at lens center
+        // Lens shows a 3x zoom of the same image at the cursor's image-space coordinate.
+        const pr=pane.getBoundingClientRect();
+        const ps=pr.width/ (1280*0.59); // approx pane width in deck px -> not exact, use relative instead
+        // Simpler: compute cursor's normalized position within pane, set lens img to a 3x sized version with matching offset.
+        const nx=(e.clientX-pr.left)/pr.width;   // 0..1
+        const ny=(e.clientY-pr.top)/pr.height;   // 0..1
+        // Lens internal: make image 3x lens size, offset so (nx,ny) sits at lens center.
+        lensImg.style.width='300%';
+        lensImg.style.height='300%';
+        lensImg.style.objectFit='cover';
+        lensImg.style.objectPosition=(nx*100)+'% '+(ny*100)+'%';
+        lensImg.style.position='absolute';
+        lensImg.style.left=((nx-0.5)*-100)+'%';
+        lensImg.style.top=((ny-0.5)*-100)+'%';
+      });
+      // stopPropagation so drag/hover never flips slide
+      pane.addEventListener('pointerdown',e=>e.stopPropagation());
+      pane.addEventListener('click',e=>e.stopPropagation());
+    };
+    </script>
+
+    <section class="slide" data-slide="2" id="s2">
+      <!-- SLIDE 2: Structure — More Than One Layer -->
+      <div class="s2-left">
+        <div class="eyebrow reveal d0">02 · Structure</div>
+        <h2 class="hero reveal d1" style="font-size:44px;margin-top:16px;line-height:1.06">More Than<br/>One Layer</h2>
+        <div class="rule reveal d2" style="margin:22px 0"></div>
+        <p class="body reveal d3" style="max-width:320px;font-size:18px">
+          An oil portrait is a stack. Each layer has a role — support, tooth, image, protection.
+        </p>
+        <div class="opt-row reveal d4" style="margin-top:22px;gap:10px" id="s2-opts">
+          <button class="opt on" data-layer="varnish">
+            <span class="lbl"><span>04 · Varnish</span><span class="sub">Transparent resin; protects &amp; levels tone</span></span>
+            <span class="num">TOP</span>
+          </button>
+          <button class="opt" data-layer="paint">
+            <span class="lbl"><span>03 · Paint layer</span><span class="sub">Pigment in oil binder; the image itself</span></span>
+            <span class="num">IMAGE</span>
+          </button>
+          <button class="opt" data-layer="ground">
+            <span class="lbl"><span>02 · Ground</span><span class="sub">Chalk or gypsum; smooth receptive bed</span></span>
+            <span class="num">BED</span>
+          </button>
+          <button class="opt" data-layer="support">
+            <span class="lbl"><span>01 · Support</span><span class="sub">Woven canvas; carries the whole stack</span></span>
+            <span class="num">BASE</span>
+          </button>
+        </div>
+        <p class="caption reveal d5" style="margin-top:16px;max-width:320px;line-height:1.55;letter-spacing:.06em;font-size:11px">
+          A layer diagram shows material order, not measured microns.
+        </p>
+      </div>
+
+      <div class="s2-right">
+        <div class="s2-portrait">
+          <img loading="lazy" decoding="async" class="painting-img" src="assets/painting.webp" alt=""/>
+          <div class="s2-portrait-scrim"></div>
+        </div>
+
+        <!-- Cross-section schematic (not to scale) -->
+        <div class="s2-cross-wrap reveal d4">
+          <div class="cap">Cross-section · schematic</div>
+        <svg class="s2-cross" viewBox="0 0 300 190" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <linearGradient id="s2varnish" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#B69A65" stop-opacity=".55"/>
+              <stop offset="1" stop-color="#B69A65" stop-opacity=".15"/>
+            </linearGradient>
+            <linearGradient id="s2paint" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#8FA79A" stop-opacity=".85"/>
+              <stop offset="1" stop-color="#5f7a70" stop-opacity=".55"/>
+            </linearGradient>
+            <linearGradient id="s2ground" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#d6cdb4" stop-opacity=".55"/>
+              <stop offset="1" stop-color="#a89c80" stop-opacity=".35"/>
+            </linearGradient>
+            <pattern id="s2weave" width="10" height="10" patternUnits="userSpaceOnUse">
+              <path d="M0 5 H10 M5 0 V10" stroke="#7a6a45" stroke-width=".7" opacity=".55"/>
+            </pattern>
+          </defs>
+          <!-- Labels on left, layers stack vertically -->
+          <g class="s2-layer" data-layer="varnish">
+            <rect x="120" y="30" width="150" height="16" fill="url(#s2varnish)" stroke="#B69A65" stroke-width="1"/>
+            <line x1="90" y1="38" x2="118" y2="38" stroke="#B69A65" stroke-width=".8"/>
+            <circle cx="90" cy="38" r="2" fill="#B69A65"/>
+            <text x="86" y="41" text-anchor="end" fill="#E9E4D5" font-family="JetBrains Mono" font-size="9" letter-spacing=".14em">VARNISH</text>
+          </g>
+          <g class="s2-layer" data-layer="paint">
+            <rect x="120" y="52" width="150" height="42" fill="url(#s2paint)" stroke="#8FA79A" stroke-width="1"/>
+            <!-- brushstroke texture -->
+            <path d="M125 62 Q150 58 180 64 T260 62" stroke="#8FA79A" stroke-width=".6" fill="none" opacity=".8"/>
+            <path d="M125 76 Q150 82 180 74 T260 78" stroke="#8FA79A" stroke-width=".6" fill="none" opacity=".7"/>
+            <path d="M125 88 Q150 84 180 90 T260 86" stroke="#8FA79A" stroke-width=".6" fill="none" opacity=".6"/>
+            <line x1="90" y1="73" x2="118" y2="73" stroke="#B69A65" stroke-width=".8"/>
+            <circle cx="90" cy="73" r="2" fill="#B69A65"/>
+            <text x="86" y="76" text-anchor="end" fill="#E9E4D5" font-family="JetBrains Mono" font-size="9" letter-spacing=".14em">PAINT</text>
+          </g>
+          <g class="s2-layer" data-layer="ground">
+            <rect x="120" y="100" width="150" height="20" fill="url(#s2ground)" stroke="#a89c80" stroke-width="1"/>
+            <line x1="90" y1="110" x2="118" y2="110" stroke="#B69A65" stroke-width=".8"/>
+            <circle cx="90" cy="110" r="2" fill="#B69A65"/>
+            <text x="86" y="113" text-anchor="end" fill="#E9E4D5" font-family="JetBrains Mono" font-size="9" letter-spacing=".14em">GROUND</text>
+          </g>
+          <g class="s2-layer" data-layer="support">
+            <rect x="120" y="126" width="150" height="30" fill="url(#s2weave)" stroke="#7a6a45" stroke-width="1"/>
+            <line x1="90" y1="141" x2="118" y2="141" stroke="#B69A65" stroke-width=".8"/>
+            <circle cx="90" cy="141" r="2" fill="#B69A65"/>
+            <text x="86" y="144" text-anchor="end" fill="#E9E4D5" font-family="JetBrains Mono" font-size="9" letter-spacing=".14em">CANVAS</text>
+          </g>
+          <!-- Not-to-scale notice -->
+          <text x="195" y="180" text-anchor="middle" fill="#6E6A5C" font-family="JetBrains Mono" font-size="8" letter-spacing=".2em">— NOT TO SCALE —</text>
+          <!-- Directional tick -->
+          <line x1="280" y1="30" x2="280" y2="156" stroke="#B69A65" stroke-width=".6" stroke-dasharray="2 3"/>
+          <path d="M277 32 L280 28 L283 32" stroke="#B69A65" stroke-width=".8" fill="none"/>
+          <text x="280" y="22" text-anchor="middle" fill="#B69A65" font-family="JetBrains Mono" font-size="7" letter-spacing=".14em">VIEWER</text>
+        </svg>
+        </div>
+
+      <style>
+        #s2 .s2-left{position:absolute;left:5%;top:11%;width:31%;z-index:5}
+        #s2 .s2-right{position:absolute;left:41%;top:8%;right:5%;bottom:13%;z-index:3}
+        #s2 .s2-portrait{position:absolute;inset:0;overflow:hidden;border-radius:2px}
+        #s2 .s2-portrait img{width:100%;height:100%;object-fit:cover;object-position:60% 40%;
+          filter:saturate(.88) contrast(1.02)}
+        #s2 .s2-portrait-scrim{position:absolute;inset:0;pointer-events:none;
+          background:linear-gradient(180deg, rgba(23,26,21,.15) 0%, rgba(23,26,21,0) 25%, rgba(23,26,21,0) 65%, rgba(23,26,21,.55) 100%)}
+        /* Cross-section panel: solid dark backing so labels read cleanly */
+        #s2 .s2-cross-wrap{position:absolute;right:5%;bottom:14%;
+          width:250px;padding:18px 20px 14px 20px;
+          background:linear-gradient(180deg, rgba(16,19,16,.94), rgba(16,19,16,.98));
+          border:1px solid rgba(182,154,101,.28);
+          box-shadow:0 12px 30px rgba(0,0,0,.6);z-index:4}
+        #s2 .s2-cross-wrap .cap{font-family:var(--font-mono);font-size:9px;
+          letter-spacing:.22em;color:var(--accent);text-transform:uppercase;
+          padding-bottom:10px;border-bottom:1px solid rgba(182,154,101,.2);margin-bottom:10px}
+        #s2 .s2-cross{width:100%;height:auto;display:block}
+        #s2 .s2-cross .s2-layer{opacity:.32;transition:opacity .5s ease, filter .5s ease}
+        #s2 .s2-cross.hi-varnish .s2-layer[data-layer="varnish"],
+        #s2 .s2-cross.hi-paint   .s2-layer[data-layer="paint"],
+        #s2 .s2-cross.hi-ground  .s2-layer[data-layer="ground"],
+        #s2 .s2-cross.hi-support .s2-layer[data-layer="support"]{opacity:1;filter:drop-shadow(0 0 5px rgba(182,154,101,.5))}
+      </style>
+    </section>
+
+    <script>
+    window.slideInits[2]=function(){
+      if(window._s2Init) return; window._s2Init=true;
+      const svg=document.querySelector('#s2 .s2-cross');
+      const opts=document.querySelectorAll('#s2-opts .opt');
+      opts.forEach(o=>{
+        o.addEventListener('click',e=>{
+          e.stopPropagation();
+          opts.forEach(x=>x.classList.remove('on'));
+          o.classList.add('on');
+          svg.classList.remove('hi-varnish','hi-paint','hi-ground','hi-support');
+          svg.classList.add('hi-'+o.dataset.layer);
+        });
+        o.addEventListener('pointerdown',e=>e.stopPropagation());
+      });
+      // Initial state matches default on-varnish
+      svg.classList.add('hi-varnish');
+    };
+    </script>
+
+    <section class="slide" data-slide="3" id="s3">
+      <!-- SLIDE 3: Comparison — Draggable split curtain (signature) -->
+      <div class="s3-head">
+        <div class="eyebrow reveal d0">03 · Comparison</div>
+        <h2 class="hero reveal d1" style="font-size:38px;margin-top:8px;line-height:1.05">Pulling Back a Verifiable Boundary</h2>
+        <p class="body reveal d2" style="max-width:640px;font-size:17px;margin-top:10px">
+          Drag the antique-gold curtain. Fixed reference dots stay pixel-locked; only the designated hand revision shifts.
+        </p>
+      </div>
+
+      <div class="s3-pane reveal d3">
+        <!-- Left pane: generated painting -->
+        <div class="s3-half s3-left">
+          <img loading="lazy" decoding="async" src="assets/painting.webp" alt="" class="s3-img"/>
+        </div>
+        <!-- Right pane: schematic underdrawing, same coordinate system -->
+        <div class="s3-half s3-right">
+          <img loading="lazy" decoding="async" src="assets/painting.webp" alt="" class="s3-img s3-img-dim"/>
+          <svg class="s3-schematic" viewBox="0 0 1000 667" preserveAspectRatio="xMidYMid slice">
+            <!-- Underdrawing: line-work only, aligned to portrait contours in image-normalized coords -->
+            <g fill="none" stroke="#8FA79A" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity=".95">
+              <!-- Head silhouette (from crown down left side of face) -->
+              <path d="M555 175 Q520 195 505 230 Q498 265 505 295 Q515 325 530 348 Q545 368 560 385"/>
+              <!-- Right jawline -->
+              <path d="M650 200 Q680 230 685 275 Q682 310 665 340 Q650 365 630 385"/>
+              <!-- Hair mass (top & right of head) -->
+              <path d="M555 175 Q590 148 630 148 Q680 155 700 195 Q715 235 705 275"/>
+              <!-- Left hair -->
+              <path d="M510 210 Q495 235 490 265"/>
+              <!-- Ear -->
+              <path d="M680 265 Q695 275 692 300 Q685 315 675 315"/>
+              <!-- Left eye -->
+              <path d="M555 215 Q568 210 582 215 Q570 224 555 215 Z"/>
+              <circle cx="568" cy="216" r="2.6" stroke="#B69A65" stroke-width="1.2"/>
+              <!-- Right eye -->
+              <path d="M608 210 Q622 205 635 210 Q622 220 608 210 Z"/>
+              <circle cx="622" cy="212" r="2.6" stroke="#B69A65" stroke-width="1.2"/>
+              <!-- Nose bridge to tip -->
+              <path d="M590 218 Q582 250 578 275 Q573 285 583 288 Q595 290 600 285"/>
+              <!-- Mouth -->
+              <path d="M570 320 Q590 328 615 322"/>
+              <!-- Beard outline -->
+              <path d="M540 340 Q555 375 585 385 Q618 380 635 355"/>
+              <!-- Neck -->
+              <path d="M570 385 Q568 420 555 440"/>
+              <path d="M625 385 Q632 420 645 440"/>
+              <!-- Ruffled collar -->
+              <path d="M540 440 Q580 425 620 428 Q660 432 690 445"/>
+              <path d="M545 452 Q580 442 615 444 Q650 448 680 458"/>
+              <!-- Left shoulder -->
+              <path d="M490 470 Q530 445 570 440"/>
+              <!-- Right shoulder & torso -->
+              <path d="M690 445 Q760 460 830 495 Q900 530 950 570"/>
+              <path d="M490 470 Q475 530 465 590 Q458 640 455 667"/>
+              <!-- Sleeve fold -->
+              <path d="M760 500 Q810 530 860 555 Q900 575 940 585"/>
+              <path d="M820 490 Q850 520 875 555"/>
+              <!-- Hand: THIS IS THE REVISION. Schematic hand has different finger posture than painting. -->
+              <g class="s3-hand-rev" stroke="#8FA79A">
+                <!-- Wrist line -->
+                <path d="M640 610 Q675 595 710 600"/>
+                <!-- Back of hand (schematic shape) -->
+                <path d="M635 615 Q622 640 632 665"/>
+                <!-- Fingers — schematic curls differently -->
+                <path d="M642 660 Q635 675 640 685"/>
+                <path d="M662 665 Q658 680 665 690"/>
+                <path d="M682 663 Q682 680 690 690"/>
+                <path d="M702 658 Q706 675 715 685"/>
+              </g>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Split curtain handle -->
+        <div class="s3-curtain" id="s3-curtain">
+          <div class="s3-line"></div>
+          <div class="s3-handle" id="s3-handle">
+            <div class="s3-handle-inner">
+              <span class="arr arr-l">◄</span>
+              <span class="pct" id="s3-pct">50</span>
+              <span class="arr arr-r">►</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fixed reference anchor dots (pixel-locked across both sides) -->
+        <div class="s3-anchor" style="left:53%;top:42%" title="Nose tip anchor">
+          <div class="s3-anchor-dot"></div><div class="s3-anchor-lbl">Nose tip</div>
+        </div>
+        <div class="s3-anchor" style="left:63%;top:88%" title="Wrist anchor">
+          <div class="s3-anchor-dot"></div><div class="s3-anchor-lbl">Wrist</div>
+        </div>
+
+        <!-- Pane labels -->
+        <div class="s3-label s3-label-l">Generated Painting</div>
+        <div class="s3-label s3-label-r">Schematic Underdrawing</div>
+      </div>
+
+      <div class="s3-legend reveal d5">
+        <span><i class="dot dot-lock"></i> Pixel-locked reference anchor</span>
+        <span><i class="dot dot-rev"></i> Designated hand revision (schematic only)</span>
+        <span class="s3-legend-note">Demonstrating a method of comparison, not forging a lab scan.</span>
+      </div>
+
+      <style>
+        #s3 .s3-head{position:absolute;left:7%;top:5%;right:7%;z-index:5}
+        #s3 .s3-pane{position:absolute;left:7%;right:7%;top:26%;bottom:14%;
+          overflow:hidden;user-select:none;
+          border:1px solid rgba(182,154,101,.25);
+          background:#0a0c0a;cursor:ew-resize;touch-action:none}
+        #s3 .s3-half{position:absolute;inset:0;overflow:hidden}
+        /* Both halves share identical image geometry — only clip-path changes which is visible */
+        #s3 .s3-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+          object-position:center;filter:saturate(.9) contrast(1.02)}
+        #s3 .s3-img-dim{filter:grayscale(1) brightness(.5) contrast(.9)}
+        #s3 .s3-left{clip-path:inset(0 var(--clip-r,50%) 0 0);z-index:2}
+        #s3 .s3-right{clip-path:inset(0 0 0 var(--clip-l,50%));z-index:1}
+        #s3 .s3-schematic{position:absolute;inset:0;width:100%;height:100%;
+          pointer-events:none;z-index:3}
+        /* Curtain */
+        #s3 .s3-curtain{position:absolute;top:0;bottom:0;left:50%;width:0;z-index:10;
+          pointer-events:none}
+        #s3 .s3-line{position:absolute;top:0;bottom:0;left:-.5px;width:1px;
+          background:linear-gradient(180deg,rgba(182,154,101,.2) 0%, rgba(182,154,101,.9) 15%, rgba(182,154,101,.9) 85%, rgba(182,154,101,.2) 100%);
+          box-shadow:0 0 6px rgba(182,154,101,.4)}
+        #s3 .s3-handle{position:absolute;top:50%;left:0;transform:translate(-50%,-50%);
+          width:64px;height:44px;pointer-events:auto;cursor:ew-resize;
+          background:linear-gradient(180deg,#1b1e19,#0f120e);
+          border:1px solid var(--accent);border-radius:2px;
+          box-shadow:0 6px 18px rgba(0,0,0,.6), inset 0 1px 0 rgba(233,228,213,.08)}
+        #s3 .s3-handle-inner{display:flex;align-items:center;justify-content:center;
+          gap:6px;height:100%;color:var(--accent);font-family:var(--font-mono);font-size:11px;
+          letter-spacing:.1em}
+        #s3 .s3-handle-inner .arr{font-size:10px}
+        #s3 .s3-handle-inner .pct{font-weight:500;min-width:22px;text-align:center}
+        /* Anchors */
+        #s3 .s3-anchor{position:absolute;transform:translate(-50%,-50%);z-index:8;pointer-events:none}
+        #s3 .s3-anchor-dot{width:14px;height:14px;border:1.5px solid var(--accent);
+          border-radius:50%;background:rgba(23,26,21,.4);
+          box-shadow:0 0 8px rgba(182,154,101,.55);position:relative}
+        #s3 .s3-anchor-dot::after{content:"";position:absolute;left:50%;top:50%;
+          width:4px;height:4px;background:var(--accent);border-radius:50%;transform:translate(-50%,-50%)}
+        #s3 .s3-anchor-lbl{position:absolute;left:18px;top:-6px;
+          font-family:var(--font-mono);font-size:10px;letter-spacing:.18em;
+          color:var(--accent);text-transform:uppercase;white-space:nowrap;
+          background:rgba(23,26,21,.75);padding:2px 6px;border:1px solid rgba(182,154,101,.35)}
+        /* Labels */
+        #s3 .s3-label{position:absolute;top:14px;font-family:var(--font-mono);font-size:10px;
+          letter-spacing:.22em;text-transform:uppercase;color:var(--ink-mute);
+          background:rgba(23,26,21,.7);padding:5px 10px;
+          border:1px solid rgba(233,228,213,.12);z-index:9}
+        #s3 .s3-label-l{left:14px}
+        #s3 .s3-label-r{right:14px;color:var(--accent-2);border-color:rgba(143,167,154,.35)}
+        /* Legend */
+        #s3 .s3-legend{position:absolute;left:7%;right:7%;bottom:6%;
+          display:flex;align-items:center;gap:26px;
+          font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;
+          color:var(--ink-mute);text-transform:uppercase;z-index:5;
+          padding:12px 16px;background:rgba(23,26,21,.75);
+          border:1px solid rgba(233,228,213,.08)}
+        #s3 .s3-legend .dot{display:inline-block;width:10px;height:10px;border-radius:50%;
+          vertical-align:middle;margin-right:8px;border:1.4px solid var(--accent);
+          background:rgba(23,26,21,.4);position:relative;top:-1px}
+        #s3 .s3-legend .dot-rev{border-color:var(--accent-2);
+          background:linear-gradient(45deg,transparent 45%,var(--accent-2) 45% 55%,transparent 55%)}
+        #s3 .s3-legend-note{margin-left:auto;color:var(--muted);letter-spacing:.08em;
+          font-family:var(--font-body);font-size:13px;text-transform:none;font-style:italic}
+      </style>
+    </section>
+
+    <script>
+    window.slideInits[3]=function(){
+      if(window._s3Init) return; window._s3Init=true;
+      const pane=document.querySelector('#s3 .s3-pane');
+      const handle=document.getElementById('s3-handle');
+      const curtain=document.getElementById('s3-curtain');
+      const pctEl=document.getElementById('s3-pct');
+      window._s3Pos = window._s3Pos || 50; // saved position for slide 6 revisit
+
+      function setPos(p){
+        p=Math.max(2,Math.min(98,p));
+        window._s3Pos=p;
+        pane.style.setProperty('--clip-l', p+'%');
+        pane.style.setProperty('--clip-r', (100-p)+'%');
+        curtain.style.left=p+'%';
+        pctEl.textContent=Math.round(p);
+      }
+      setPos(window._s3Pos);
+
+      let dragging=false;
+      function fromEvent(e){
+        const pr=pane.getBoundingClientRect();
+        const deck=document.getElementById('deck').getBoundingClientRect();
+        const sc=deck.width/1280;
+        // Use pane's bounding rect directly for accuracy under scaling
+        const x=(e.clientX-pr.left)/pr.width*100;
+        setPos(x);
+      }
+      function onDown(e){
+        dragging=true; fromEvent(e);
+        e.preventDefault(); e.stopPropagation();
+      }
+      function onMove(e){ if(!dragging) return; fromEvent(e); e.preventDefault(); }
+      function onUp(){ dragging=false; }
+
+      pane.addEventListener('pointerdown',onDown);
+      handle.addEventListener('pointerdown',onDown);
+      window.addEventListener('pointermove',onMove);
+      window.addEventListener('pointerup',onUp);
+      pane.addEventListener('click',e=>e.stopPropagation());
+    };
+    </script>
+
+    <section class="slide" data-slide="4" id="s4">
+      <!-- SLIDE 4: Comparison — Wavelength modes -->
+      <div class="s4-left">
+        <div class="eyebrow reveal d0">04 · Wavelengths</div>
+        <h2 class="hero reveal d1" style="font-size:38px;margin-top:8px;line-height:1.05">Different Wavelengths,<br/>Different Questions</h2>
+        <div class="rule reveal d2" style="margin:18px 0"></div>
+        <p class="body reveal d3" style="max-width:320px;font-size:16px">
+          Each imaging mode answers a different question — and each has honest limits.
+        </p>
+        <div class="opt-row reveal d4" style="margin-top:22px;gap:10px" id="s4-modes">
+          <button class="opt on" data-mode="visible">
+            <span class="lbl"><span>Visible Light</span><span class="sub">What the trained eye already sees</span></span>
+            <span class="num">400–700 nm</span>
+          </button>
+          <button class="opt" data-mode="irr">
+            <span class="lbl"><span>Infrared Principle · schematic</span><span class="sub">Carbon underdrawing can sometimes show through</span></span>
+            <span class="num">~ 900–1700 nm</span>
+          </button>
+          <button class="opt" data-mode="uv">
+            <span class="lbl"><span>UV Fluorescence · schematic</span><span class="sub">Varnish &amp; retouching respond unevenly</span></span>
+            <span class="num">~ 320–400 nm</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="s4-right">
+        <div class="s4-viewport" id="s4-vp">
+          <!-- Zoomed sleeve/hand detail: object-position targets right_hand area -->
+          <img loading="lazy" decoding="async" src="assets/painting.webp" class="s4-img" alt=""/>
+          <!-- IRR schematic overlay: schematic underdrawing on sleeve/hand -->
+          <svg class="s4-overlay s4-irr" viewBox="0 0 1000 667" preserveAspectRatio="xMidYMid slice">
+            <rect x="0" y="0" width="1000" height="667" fill="rgba(10,12,10,0.55)"/>
+            <g fill="none" stroke="#E9E4D5" stroke-width="1.4" stroke-linecap="round" opacity=".9">
+              <!-- Sleeve folds schematic (IRR-like reveal of drawing beneath paint) -->
+              <path d="M640 495 Q700 510 780 540 Q850 565 920 585"/>
+              <path d="M620 530 Q680 555 760 585 Q830 605 900 620"/>
+              <path d="M600 570 Q660 600 730 625"/>
+              <!-- Under-drawn hand (different from paint — showing artist's initial sketch) -->
+              <path d="M640 605 Q622 630 630 660"/>
+              <path d="M630 660 Q660 675 690 668 Q715 660 720 638"/>
+              <path d="M642 655 L640 685"/>
+              <path d="M662 662 L660 690"/>
+              <path d="M682 660 L682 690"/>
+              <path d="M702 655 L706 685"/>
+              <!-- Faint construction lines -->
+              <line x1="580" y1="480" x2="960" y2="640" stroke-dasharray="3 5" opacity=".5"/>
+            </g>
+          </svg>
+          <!-- UV schematic overlay: varnish fluorescence patches -->
+          <svg class="s4-overlay s4-uv" viewBox="0 0 1000 667" preserveAspectRatio="xMidYMid slice">
+            <rect x="0" y="0" width="1000" height="667" fill="rgba(20,15,45,0.72)"/>
+            <!-- UV fluorescence: yellow-green patches where varnish responds -->
+            <g fill="none" stroke="none">
+              <ellipse cx="700" cy="530" rx="120" ry="55" fill="#c7e36b" opacity=".22"/>
+              <ellipse cx="820" cy="580" rx="90" ry="45" fill="#c7e36b" opacity=".18"/>
+              <ellipse cx="650" cy="620" rx="60" ry="30" fill="#e0d97a" opacity=".28"/>
+              <ellipse cx="880" cy="500" rx="70" ry="35" fill="#c7e36b" opacity=".15"/>
+              <!-- Possible retouch (bright spot) -->
+              <ellipse cx="770" cy="555" rx="18" ry="10" fill="#f4edaa" opacity=".55"/>
+            </g>
+            <g fill="none" stroke="#8FA79A" stroke-width="1" opacity=".55" stroke-dasharray="3 4">
+              <circle cx="770" cy="555" r="24"/>
+            </g>
+            <text x="800" y="546" fill="#c7e36b" font-family="JetBrains Mono" font-size="10" letter-spacing=".14em">UNEVEN RESPONSE</text>
+          </svg>
+          <!-- Mode tag -->
+          <div class="s4-mode-tag" id="s4-tag">Visible Light</div>
+        </div>
+
+        <div class="s4-panel reveal d5" id="s4-panel">
+          <div class="s4-panel-col">
+            <div class="s4-panel-h">Can reveal</div>
+            <ul id="s4-can"></ul>
+          </div>
+          <div class="s4-panel-col">
+            <div class="s4-panel-h s4-panel-h-warn">Cannot prove</div>
+            <ul id="s4-cannot"></ul>
+          </div>
+        </div>
+      </div>
+
+      <style>
+        #s4 .s4-left{position:absolute;left:5%;top:8%;width:31%;z-index:5}
+        #s4 .s4-right{position:absolute;left:40%;top:8%;right:5%;bottom:8%;z-index:3;
+          display:flex;flex-direction:column}
+        #s4 .s4-viewport{position:relative;flex:1;overflow:hidden;
+          border:1px solid rgba(182,154,101,.22);background:#0a0c0a}
+        #s4 .s4-img{width:100%;height:100%;object-fit:cover;
+          object-position:72% 78%; /* zoomed to sleeve/hand */
+          filter:saturate(.85) contrast(1.05)}
+        #s4 .s4-overlay{position:absolute;inset:0;width:100%;height:100%;
+          opacity:0;transition:opacity .5s ease;pointer-events:none}
+        #s4 .s4-viewport.mode-irr .s4-irr{opacity:1}
+        #s4 .s4-viewport.mode-irr .s4-img{filter:grayscale(1) brightness(.7) contrast(1.1)}
+        #s4 .s4-viewport.mode-uv  .s4-uv{opacity:1}
+        #s4 .s4-viewport.mode-uv  .s4-img{filter:saturate(.3) brightness(.55) hue-rotate(-15deg)}
+        #s4 .s4-mode-tag{position:absolute;left:14px;top:14px;
+          font-family:var(--font-mono);font-size:10px;letter-spacing:.22em;
+          color:var(--accent);text-transform:uppercase;
+          background:rgba(23,26,21,.72);padding:5px 10px;
+          border:1px solid rgba(182,154,101,.35);z-index:5}
+        #s4 .s4-panel{margin-top:12px;padding:14px 18px;
+          background:rgba(23,26,21,.78);border:1px solid rgba(233,228,213,.1);
+          display:grid;grid-template-columns:1fr 1fr;gap:24px;flex-shrink:0}
+        #s4 .s4-panel-h{font-family:var(--font-mono);font-size:10px;
+          letter-spacing:.22em;text-transform:uppercase;color:var(--accent-2);
+          padding-bottom:6px;border-bottom:1px solid rgba(143,167,154,.25);margin-bottom:8px}
+        #s4 .s4-panel-h-warn{color:var(--accent);border-bottom-color:rgba(182,154,101,.3)}
+        #s4 .s4-panel ul{list-style:none;font-family:var(--font-body);
+          font-size:13px;line-height:1.5;color:var(--ink-mute)}
+        #s4 .s4-panel li{padding:2px 0;padding-left:14px;position:relative}
+        #s4 .s4-panel li::before{content:"—";position:absolute;left:0;color:var(--muted)}
+      </style>
+    </section>
+
+    <script>
+    window.slideInits[4]=function(){
+      if(window._s4Init) return; window._s4Init=true;
+      const opts=document.querySelectorAll('#s4-modes .opt');
+      const vp=document.getElementById('s4-vp');
+      const tag=document.getElementById('s4-tag');
+      const can=document.getElementById('s4-can');
+      const cannot=document.getElementById('s4-cannot');
+      const DATA={
+        visible:{tag:'Visible Light',
+          can:['Surface craquelure','Brushwork & palette knife marks','Discoloration & grime'],
+          cannot:['Underdrawing beneath opaque paint','Chemical identity of pigments']},
+        irr:{tag:'Infrared Principle · schematic',
+          can:['Carbon-based underdrawing (when pigments allow)','Compositional changes (pentimenti)','Drawn construction lines'],
+          cannot:['IRR does not "always see through paint"','Results depend on pigment IR reflectance']},
+        uv:{tag:'UV Fluorescence · schematic',
+          can:['Varnish thickness & unevenness','Retouches & overpaint (dull zones)','Certain pigment-specific responses'],
+          cannot:['Authenticity by itself','Aging timeline of the varnish']}
+      };
+      function setMode(m){
+        vp.classList.remove('mode-irr','mode-uv');
+        if(m!=='visible') vp.classList.add('mode-'+m);
+        tag.textContent=DATA[m].tag;
+        can.innerHTML=DATA[m].can.map(x=>'<li>'+x+'</li>').join('');
+        cannot.innerHTML=DATA[m].cannot.map(x=>'<li>'+x+'</li>').join('');
+      }
+      opts.forEach(o=>{
+        o.addEventListener('click',e=>{
+          e.stopPropagation();
+          opts.forEach(x=>x.classList.remove('on'));
+          o.classList.add('on');
+          setMode(o.dataset.mode);
+        });
+        o.addEventListener('pointerdown',e=>e.stopPropagation());
+      });
+      setMode('visible');
+    };
+    </script>
+
+    <section class="slide" data-slide="5" id="s5">
+      <!-- SLIDE 5: Case study — Evidence record -->
+      <div class="s5-left">
+        <div class="eyebrow reveal d0">05 · Record</div>
+        <h2 class="hero reveal d1" style="font-size:38px;margin-top:8px;line-height:1.05">Recording Evidence<br/>&amp; Uncertainty</h2>
+        <div class="rule reveal d2" style="margin:18px 0"></div>
+        <p class="body reveal d3" style="max-width:320px;font-size:16px">
+          Each observation is filed with its evidence class. Nothing here is a confidence percentage.
+        </p>
+        <div class="opt-row reveal d4" style="margin-top:22px;gap:10px" id="s5-records">
+          <button class="opt on" data-rec="hand">
+            <span class="lbl"><span>Hand Revision</span><span class="sub">Finger posture differs from underdrawing</span></span>
+            <span class="num">01</span>
+          </button>
+          <button class="opt" data-rec="varnish">
+            <span class="lbl"><span>Varnish Response</span><span class="sub">Uneven fluorescence across sleeve</span></span>
+            <span class="num">02</span>
+          </button>
+          <button class="opt" data-rec="craq">
+            <span class="lbl"><span>Surface Craquelure</span><span class="sub">Aging pattern across face &amp; robe</span></span>
+            <span class="num">03</span>
+          </button>
+        </div>
+        <div class="s5-badge reveal d5" id="s5-badge">
+          <div class="s5-badge-h">Evidence class</div>
+          <div class="s5-badge-body" id="s5-badge-body">Visual observation + teaching schematic</div>
+        </div>
+      </div>
+
+      <div class="s5-right">
+        <div class="s5-viewport">
+          <img loading="lazy" decoding="async" src="assets/painting.webp" class="s5-img" alt=""/>
+          <!-- Leader lines: each record gets its own callout that doesn't cross the face -->
+          <svg class="s5-leaders" viewBox="0 0 1000 667" preserveAspectRatio="xMidYMid slice">
+            <!-- Hand revision: leader from hand going down-left into bottom-left safe area -->
+            <g class="s5-callout" data-rec="hand">
+              <circle cx="670" cy="600" r="7" fill="none" stroke="#B69A65" stroke-width="1.4"/>
+              <circle cx="670" cy="600" r="2" fill="#B69A65"/>
+              <path d="M670 600 L540 640 L200 640" fill="none" stroke="#B69A65" stroke-width="1"/>
+              <text x="200" y="633" text-anchor="start" fill="#B69A65" font-family="JetBrains Mono" font-size="11" letter-spacing=".16em">HAND REVISION</text>
+            </g>
+            <!-- Varnish response: leader from sleeve area going up-right, staying within visible viewBox -->
+            <g class="s5-callout" data-rec="varnish">
+              <circle cx="820" cy="530" r="7" fill="none" stroke="#B69A65" stroke-width="1.4"/>
+              <circle cx="820" cy="530" r="2" fill="#B69A65"/>
+              <path d="M820 530 L870 460 L870 460" fill="none" stroke="#B69A65" stroke-width="1"/>
+              <text x="865" y="450" text-anchor="end" fill="#B69A65" font-family="JetBrains Mono" font-size="11" letter-spacing=".16em">VARNISH RESPONSE</text>
+            </g>
+            <!-- Craquelure: leader from cheek going left into negative space -->
+            <g class="s5-callout" data-rec="craq">
+              <circle cx="530" cy="335" r="7" fill="none" stroke="#B69A65" stroke-width="1.4"/>
+              <circle cx="530" cy="335" r="2" fill="#B69A65"/>
+              <path d="M530 335 L380 285 L200 285" fill="none" stroke="#B69A65" stroke-width="1"/>
+              <text x="200" y="278" text-anchor="start" fill="#B69A65" font-family="JetBrains Mono" font-size="11" letter-spacing=".16em">SURFACE CRAQUELURE</text>
+            </g>
+          </svg>
+          <!-- Zoom indicator -->
+          <div class="s5-zoom" id="s5-zoom">Focus · Hand revision</div>
+        </div>
+      </div>
+
+      <div class="s5-foot reveal d5">
+        Images raise hypotheses; conclusions require multiple lines of evidence.
+      </div>
+
+      <style>
+        #s5 .s5-left{position:absolute;left:5%;top:8%;width:31%;z-index:5}
+        #s5 .s5-right{position:absolute;left:40%;top:8%;right:5%;bottom:14%;z-index:3}
+        #s5 .s5-viewport{position:relative;width:100%;height:100%;overflow:hidden;
+          border:1px solid rgba(182,154,101,.22);background:#0a0c0a}
+        #s5 .s5-img{width:100%;height:100%;object-fit:cover;object-position:center;
+          filter:saturate(.88) contrast(1.02);transition:transform .8s cubic-bezier(.2,.7,.2,1), object-position .8s cubic-bezier(.2,.7,.2,1)}
+        #s5 .s5-viewport[data-focus="hand"] .s5-img{transform:scale(1.5);object-position:67% 90%}
+        #s5 .s5-viewport[data-focus="varnish"] .s5-img{transform:scale(1.4);object-position:82% 78%}
+        #s5 .s5-viewport[data-focus="craq"] .s5-img{transform:scale(1.5);object-position:53% 48%}
+        #s5 .s5-leaders{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
+          transition:opacity .5s}
+        #s5 .s5-viewport[data-focus] .s5-leaders{opacity:.15}
+        #s5 .s5-callout{transition:opacity .4s}
+        #s5 .s5-callout:not(.active){opacity:.55}
+        #s5 .s5-callout.active{opacity:1;filter:drop-shadow(0 0 4px rgba(182,154,101,.5))}
+        #s5 .s5-zoom{position:absolute;right:14px;top:14px;
+          font-family:var(--font-mono);font-size:10px;letter-spacing:.22em;
+          color:var(--accent);text-transform:uppercase;
+          background:rgba(23,26,21,.75);padding:5px 10px;
+          border:1px solid rgba(182,154,101,.35);z-index:5;transition:opacity .4s}
+        #s5 .s5-badge{margin-top:22px;padding:12px 14px;
+          background:rgba(182,154,101,.08);border-left:2px solid var(--accent)}
+        #s5 .s5-badge-h{font-family:var(--font-mono);font-size:9px;
+          letter-spacing:.22em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}
+        #s5 .s5-badge-body{font-family:var(--font-body);font-size:14px;line-height:1.4;color:var(--ink)}
+        #s5 .s5-foot{position:absolute;left:5%;right:5%;bottom:6%;z-index:5;
+          font-family:var(--font-body);font-style:italic;font-size:14px;
+          color:var(--muted);text-align:center;letter-spacing:.02em}
+      </style>
+    </section>
+
+    <script>
+    window.slideInits[5]=function(){
+      if(window._s5Init) return; window._s5Init=true;
+      const opts=document.querySelectorAll('#s5-records .opt');
+      const callouts=document.querySelectorAll('#s5 .s5-callout');
+      const vp=document.querySelector('#s5 .s5-viewport');
+      const badge=document.getElementById('s5-badge-body');
+      const zoom=document.getElementById('s5-zoom');
+      const META={
+        hand:{badge:'Visual observation + teaching schematic', zoom:'Focus · Hand revision'},
+        varnish:{badge:'Teaching schematic · requires material sampling to confirm', zoom:'Focus · Varnish response'},
+        craq:{badge:'Visual observation · consistent with age-related drying', zoom:'Focus · Surface craquelure'}
+      };
+      function setRec(r, doZoom){
+        opts.forEach(x=>x.classList.toggle('on', x.dataset.rec===r));
+        callouts.forEach(c=>c.classList.toggle('active', c.dataset.rec===r));
+        if(doZoom) vp.setAttribute('data-focus', r);
+        badge.textContent=META[r].badge;
+        zoom.textContent=META[r].zoom;
+      }
+      opts.forEach(o=>{
+        o.addEventListener('click',e=>{e.stopPropagation();setRec(o.dataset.rec,true)});
+        o.addEventListener('pointerdown',e=>e.stopPropagation());
+      });
+      // Initial: highlight the first record but do NOT zoom — show all leaders clearly
+      setRec('hand', false);
+    };
+    </script>
+
+    <section class="slide" data-slide="6" id="s6">
+      <!-- SLIDE 6: Summary -->
+      <div class="s6-left">
+        <div class="eyebrow reveal d0">06 · Closing</div>
+        <h2 class="hero reveal d1" style="font-size:44px;margin-top:14px;line-height:1.06">Keep the<br/>Questions,<br/>Keep the Record</h2>
+        <div class="rule reveal d2" style="margin:24px 0"></div>
+        <p class="body reveal d3" style="max-width:420px;font-size:18px;line-height:1.55">
+          Technical imaging is neither magic X-ray vision nor automated authentication. It is a
+          disciplined way of asking better questions — and filing what we do not yet know.
+        </p>
+        <div class="s6-actions reveal d4">
+          <button class="btn" id="s6-revisit">
+            <span class="k">◄</span> Revisit Curtain · Slide 03
+          </button>
+          <button class="btn" id="s6-hide">
+            <span class="k">◦</span> Hide All Overlays
+          </button>
+        </div>
+        <div class="s6-notes reveal d5">
+          <div class="s6-note">
+            <div class="s6-note-h">Fictional teaching portrait</div>
+            <div class="s6-note-b">Every schematic, anchor, and reading on these slides is a pedagogical construction — not a measured infrared reflectogram, not an authenticated object, not a real museum accession.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="s6-right">
+        <div class="s6-portrait">
+          <img loading="lazy" decoding="async" id="s6-img" src="assets/painting.webp" alt="" class="painting-img"/>
+        </div>
+        <div class="s6-caption">
+          <div class="caption">Beneath the Paint · unannotated</div>
+        </div>
+      </div>
+
+      <style>
+        #s6 .s6-left{position:absolute;left:5%;top:9%;width:37%;z-index:5}
+        #s6 .s6-right{position:absolute;left:47%;top:8%;right:5%;bottom:11%;z-index:3}
+        #s6 .s6-portrait{position:relative;width:100%;height:calc(100% - 30px);overflow:hidden;
+          border:1px solid rgba(182,154,101,.22)}
+        #s6 .s6-portrait img{width:100%;height:100%;object-fit:cover;object-position:center;
+          filter:saturate(.88) contrast(1.02);transition:opacity .6s}
+        #s6 .s6-caption{margin-top:8px;text-align:center}
+        #s6 .s6-actions{display:flex;gap:12px;margin-top:26px;flex-wrap:wrap}
+        #s6 .s6-actions .btn{padding:12px 16px}
+        #s6 .s6-notes{margin-top:28px;padding-top:20px;border-top:1px solid rgba(233,228,213,.08)}
+        #s6 .s6-note-h{font-family:var(--font-mono);font-size:10px;letter-spacing:.22em;
+          text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+        #s6 .s6-note-b{font-family:var(--font-body);font-size:14px;line-height:1.55;
+          color:var(--ink-mute);max-width:420px}
+      </style>
+    </section>
+
+    <script>
+    window.slideInits[6]=function(){
+      if(window._s6Init) return; window._s6Init=true;
+      const revisit=document.getElementById('s6-revisit');
+      const hide=document.getElementById('s6-hide');
+      const img=document.getElementById('s6-img');
+      let hidden=false;
+      revisit.addEventListener('click',e=>{
+        e.stopPropagation();
+        // Jump to slide 3, preserving saved slider position (window._s3Pos)
+        const slides=[...document.querySelectorAll('.slide')];
+        slides.forEach((s,k)=>{s.classList.remove('active','prev'); if(k<2) s.classList.add('prev')});
+        slides[2].classList.add('active');
+        // Update HUD dots via re-dispatch
+        const dots=document.querySelectorAll('#dots button');
+        dots.forEach((d,k)=>d.classList.toggle('on',k===2));
+        document.getElementById('fill').style.width=(3/6*100)+'%';
+        // Re-run slide 3 init to restore position
+        if(window.slideInits[3]) window.slideInits[3]();
+      });
+      hide.addEventListener('click',e=>{
+        e.stopPropagation();
+        hidden=!hidden;
+        img.style.opacity=hidden?'1':'1';
+        // Toggle a class that removes any filters/overlays — for a clean "raw" state
+        img.classList.toggle('raw', hidden);
+        hide.classList.toggle('on', hidden);
+        hide.querySelector('.k').textContent = hidden ? '●' : '◦';
+        hide.childNodes[2].nodeValue = hidden ? ' Show Overlays' : ' Hide All Overlays';
+      });
+      revisit.addEventListener('pointerdown',e=>e.stopPropagation());
+      hide.addEventListener('pointerdown',e=>e.stopPropagation());
+    };
+    </script>
+
+    <div class="hud">
+      <div class="brand"><span class="dot"></span><span>Beneath the Paint · Conservation Teaching Series</span></div>
+      <div class="dots" id="dots"></div>
+      <div class="prog"><div class="fill" id="fill"></div></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ---------- Deck controller ---------- */
+(function(){
+  const deck=document.getElementById('deck');
+  const slides=[...deck.querySelectorAll('.slide')];
+  const N=slides.length;
+  const dots=document.getElementById('dots');
+  const fill=document.getElementById('fill');
+  let idx=0;
+
+  // Build dots
+  slides.forEach((s,i)=>{
+    const b=document.createElement('button');
+    b.textContent=String(i+1).padStart(2,'0');
+    b.addEventListener('click',e=>{e.stopPropagation();goto(i)});
+    dots.appendChild(b);
+  });
+  const dotEls=[...dots.querySelectorAll('button')];
+
+  function setDot(i){dotEls.forEach((d,k)=>d.classList.toggle('on',k===i))}
+  function setFill(i){fill.style.width=((i+1)/N*100)+'%'}
+
+  function goto(i){
+    i=Math.max(0,Math.min(N-1,i));
+    if(i===idx) { // still fire init
+      if(window.slideInits[i+1]) try{window.slideInits[i+1]()}catch(e){console.error(e)}
+      return;
+    }
+    slides.forEach((s,k)=>{
+      s.classList.remove('active','prev');
+      if(k===i) s.classList.add('active');
+      else if(k<i) s.classList.add('prev');
+    });
+    idx=i;
+    setDot(i);setFill(i);
+    if(window.slideInits[i+1]) try{window.slideInits[i+1]()}catch(e){console.error(e)}
+    window.dispatchEvent(new CustomEvent('slidechange',{detail:{slide:i+1}}));
+  }
+
+  window.addEventListener('keydown',e=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+    if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){goto(idx+1);e.preventDefault()}
+    else if(e.key==='ArrowLeft'||e.key==='PageUp'){goto(idx-1);e.preventDefault()}
+  });
+
+  // Fit deck to viewport
+  function fit(){
+    const s=Math.min(window.innerWidth/1280, window.innerHeight/720);
+    deck.style.transform=`scale(${s})`;
+    deck.style.transformOrigin='center center';
+  }
+  window.addEventListener('resize',fit);
+  fit();
+
+  window.addEventListener('load',()=>{window.focus()});
+
+  // Initial slide via ?slide=N
+  const q=new URLSearchParams(location.search).get('slide');
+  const start=q?Math.max(1,Math.min(N,parseInt(q,10)))-1:0;
+  // Delay so slideInits are all registered
+  setTimeout(()=>{
+    slides.forEach((s,k)=>{s.classList.remove('active','prev'); if(k<start) s.classList.add('prev')});
+    slides[start].classList.add('active');
+    idx=start; setDot(start); setFill(start);
+    if(window.slideInits[start+1]) try{window.slideInits[start+1]()}catch(e){console.error(e)}
+  },30);
+})();
+
+/* ---------- Global background: subtle low-lux studio light ---------- */
+(function(){
+  const c=document.getElementById('bgc');
+  const ctx=c.getContext('2d');
+  let w,h,dpr;
+  function resize(){
+    dpr=Math.min(window.devicePixelRatio||1,1.5);
+    w=c.width=Math.floor(window.innerWidth*dpr);
+    h=c.height=Math.floor(window.innerHeight*dpr);
+    c.style.width=window.innerWidth+'px';
+    c.style.height=window.innerHeight+'px';
+  }
+  window.addEventListener('resize',resize); resize();
+
+  let t0=performance.now();
+  function draw(now){
+    const t=(now-t0)/1000;
+    ctx.clearRect(0,0,w,h);
+    // Slow drifting warm spotlight
+    const cx=w*(0.35+0.08*Math.sin(t*0.06));
+    const cy=h*(0.32+0.06*Math.cos(t*0.05));
+    const g=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(w,h)*0.75);
+    g.addColorStop(0,'rgba(182,154,101,0.055)');
+    g.addColorStop(0.35,'rgba(182,154,101,0.02)');
+    g.addColorStop(1,'rgba(23,26,21,0)');
+    ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+    // Faint grain (very subtle)
+    if(Math.floor(t*3)%1===0){
+      ctx.globalAlpha=0.015;
+      for(let i=0;i<60;i++){
+        ctx.fillStyle=Math.random()<0.5?'#E9E4D5':'#B69A65';
+        ctx.fillRect(Math.random()*w,Math.random()*h,dpr,dpr);
+      }
+      ctx.globalAlpha=1;
+    }
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+})();
+</script>
+
+</body>
+</html>

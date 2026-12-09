@@ -1,0 +1,1177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<title>红色档案：火星如何从远古蓝海演变为铁锈星尘</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Manrope:wght@300;400;500;700&family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@400;700;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>window.slideInits = window.slideInits || {};</script>
+<script src="../../vendor/three-r128.min.js"></script>
+<style>
+:root{
+  --bg:#08070C;
+  --ink:#F3EEE8;
+  --muted:#9E9690;
+  --accent:#E06B3E;
+  --accent-2:#FFB76B;
+  --deep:#3E1A12;
+  --ocean:#4BC4F0;
+  --ion:#6CE6FF;
+  --font-display:'Cinzel','Noto Serif SC',serif;
+  --font-body:'Manrope','Noto Sans SC',sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+  --safe-x:64px;      /* 5% of 1280 */
+  --safe-x2:64px;
+  --safe-y:58px;      /* 8% of 720 */
+  --safe-y2:58px;
+  --gap-s:12px;
+  --gap-m:24px;
+  --gap-l:48px;
+  --fs-min:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--ink);font-family:var(--font-body);overflow:hidden}
+body{font-weight:400;-webkit-font-smoothing:antialiased}
+#bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none}
+#bg-layer canvas{width:100%;height:100%;display:block}
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+.deck{position:relative;width:1280px;height:720px;overflow:hidden;background:transparent;transform-origin:center center}
+
+/* Slides */
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;
+  transform:translateX(30px);filter:blur(8px);
+  transition:opacity .6s ease,filter .6s ease,transform .6s ease,visibility 0s linear .6s}
+.slide.active{opacity:1;visibility:visible;pointer-events:auto;transform:none;filter:none;
+  transition:opacity .6s ease,filter .6s ease,transform .6s ease,visibility 0s linear 0s}
+.slide.prev{transform:translateX(-30px)}
+
+/* Common entrance */
+.slide .reveal{opacity:0;transform:translateY(18px)}
+.slide.active .reveal{animation:rev .8s cubic-bezier(.2,.7,.2,1) both}
+.slide.active .reveal.d1{animation-delay:.15s}
+.slide.active .reveal.d2{animation-delay:.30s}
+.slide.active .reveal.d3{animation-delay:.45s}
+.slide.active .reveal.d4{animation-delay:.60s}
+.slide.active .reveal.d5{animation-delay:.75s}
+@keyframes rev{to{opacity:1;transform:none}}
+
+/* Scrim (radial / directional soft, no hard edges) */
+.scrim{position:absolute;pointer-events:none;background:radial-gradient(80% 100% at 30% 50%, rgba(8,7,12,.94) 0%, rgba(8,7,12,.78) 40%, rgba(8,7,12,0) 100%)}
+
+/* HUD */
+.hud{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:space-between;align-items:center;
+  padding:0 22px;z-index:50;pointer-events:none;font-family:var(--font-mono);font-size:11px;color:var(--muted);letter-spacing:.14em}
+.hud .brand{color:var(--muted)}
+.hud .brand b{color:var(--accent-2);font-weight:500}
+.hud .pager{display:flex;gap:8px;align-items:center;pointer-events:auto}
+.hud .pager .dot{width:6px;height:6px;border-radius:50%;background:rgba(243,238,232,.18);transition:all .4s}
+.hud .pager .dot.on{background:var(--accent-2);box-shadow:0 0 8px var(--accent-2);width:22px;border-radius:3px}
+.hud .num{color:var(--ink);letter-spacing:.2em}
+
+/* Text primitives */
+.eyebrow{font-family:var(--font-mono);font-size:12px;letter-spacing:.32em;color:var(--accent-2);text-transform:uppercase}
+.h1{font-family:var(--font-display);font-weight:900;color:var(--ink);line-height:1;letter-spacing:.02em}
+.h2{font-family:var(--font-display);font-weight:700;color:var(--ink);line-height:1.1;letter-spacing:.02em}
+.body{font-family:var(--font-body);color:var(--ink);line-height:1.65;font-weight:400}
+.muted{color:var(--muted)}
+
+/* Buttons */
+.btn{background:transparent;border:1px solid rgba(243,238,232,.28);color:var(--ink);
+  padding:10px 18px;border-radius:2px;font-family:var(--font-mono);font-size:11px;letter-spacing:.22em;
+  cursor:pointer;transition:all .3s;text-transform:uppercase}
+.btn:hover{border-color:var(--accent-2);color:var(--accent-2);box-shadow:0 0 12px rgba(255,183,107,.2)}
+.btn.on{background:var(--accent);border-color:var(--accent);color:#08070C}
+
+/* Panel scrim generic */
+.panel-scrim{background:linear-gradient(90deg, rgba(8,7,12,.94) 0%, rgba(8,7,12,.94) 60%, rgba(8,7,12,0) 100%)}
+
+/* Sliders */
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:linear-gradient(90deg,var(--accent),var(--accent-2));border-radius:1px}
+input[type=range]::-moz-range-track{height:2px;background:linear-gradient(90deg,var(--accent),var(--accent-2));border-radius:1px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--ink);border:2px solid var(--accent);margin-top:-6px;box-shadow:0 0 8px rgba(224,107,62,.6)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--ink);border:2px solid var(--accent);box-shadow:0 0 8px rgba(224,107,62,.6)}
+
+</style>
+</head>
+<body>
+<div id="bg-layer"></div>
+<div class="stage"><div class="deck" id="deck">
+
+  <!-- SLIDE 1: 封面 —— 铁锈与星尘之星 -->
+  <section class="slide active" data-slide="1" id="s1">
+    <div class="scrim" style="left:0;top:0;width:45%;height:100%;background:linear-gradient(90deg,rgba(8,7,12,.94) 0%,rgba(8,7,12,.94) 55%,rgba(8,7,12,0) 100%)"></div>
+    <div style="position:absolute;left:64px;top:96px;width:400px">
+      <div class="eyebrow reveal d1">RED ARCHIVE · MARS GEOLOGICAL DOSSIER</div>
+      <h1 class="h1 reveal d2" style="font-size:72px;margin-top:22px">红色档案</h1>
+      <div class="reveal d3" style="margin-top:20px;color:var(--accent-2);font-family:var(--font-display);font-size:20px;letter-spacing:.12em;font-weight:500">Rust &amp; Stardust</div>
+      <p class="body reveal d4" style="margin-top:34px;font-size:22px;line-height:1.55;max-width:360px">四十亿年前，这里曾有液态海洋与厚重蓝天。</p>
+      <div class="reveal d5" style="margin-top:44px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:baseline;gap:14px"><span style="font-family:var(--font-mono);font-size:11px;color:var(--muted);letter-spacing:.2em;width:88px">DIAMETER</span><span style="font-family:var(--font-mono);font-size:18px;color:var(--ink)">6,779 <span style="color:var(--muted);font-size:12px">km</span></span></div>
+        <div style="display:flex;align-items:baseline;gap:14px"><span style="font-family:var(--font-mono);font-size:11px;color:var(--muted);letter-spacing:.2em;width:88px">PRESSURE</span><span style="font-family:var(--font-mono);font-size:18px;color:var(--ink)">0.6% <span style="color:var(--muted);font-size:12px">of Earth</span></span></div>
+        <div style="display:flex;align-items:baseline;gap:14px"><span style="font-family:var(--font-mono);font-size:11px;color:var(--muted);letter-spacing:.2em;width:88px">OLYMPUS</span><span style="font-family:var(--font-mono);font-size:18px;color:var(--ink)">21.9 <span style="color:var(--muted);font-size:12px">km peak</span></span></div>
+      </div>
+      <div style="margin-top:52px">
+        <button class="btn reveal d5" id="s1pause">静观 / PAUSE</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 2: 太阳系极限地貌尺 -->
+  <section class="slide" data-slide="2" id="s2">
+    <div style="position:absolute;left:64px;top:88px;width:340px;z-index:5">
+      <div class="eyebrow reveal d1">SCALE COMPARISON · 02</div>
+      <h2 class="h2 reveal d2" style="font-size:44px;margin-top:16px">太阳系的<br/>极限地貌尺</h2>
+      <p class="body reveal d3" style="margin-top:24px;font-size:19px;line-height:1.6;color:var(--ink);max-width:320px">
+        火星把太阳系的地貌尺度推到了极值。<br/>奥林匹斯山高过珠峰两倍半，水手谷可横跨整个美国。
+      </p>
+      <div class="reveal d4" style="margin-top:38px;display:flex;gap:10px">
+        <button class="btn on" id="s2btn-volcano" data-mode="volcano">火山高度</button>
+        <button class="btn" id="s2btn-canyon" data-mode="canyon">峡谷尺度</button>
+      </div>
+      <div class="reveal d5" id="s2facts" style="margin-top:34px;font-family:var(--font-mono);font-size:12px;color:var(--muted);letter-spacing:.15em;line-height:2"></div>
+    </div>
+    <div style="position:absolute;left:400px;top:60px;right:20px;bottom:60px;z-index:4" id="s2canvas"></div>
+  </section>
+
+  <!-- SLIDE 3: 四十亿年气候回放台 -->
+  <section class="slide" data-slide="3" id="s3">
+    <div style="position:absolute;left:64px;top:78px;width:340px;z-index:5">
+      <div class="eyebrow reveal d1">CLIMATE REPLAY · 03</div>
+      <h2 class="h2 reveal d2" style="font-size:38px;margin-top:14px">四十亿年<br/>气候回放台</h2>
+      <p class="body reveal d3" style="margin-top:22px;font-size:17px;line-height:1.55;color:var(--ink);max-width:320px">
+        拖动时间轴，看火星表面液态水如何从汪洋退为干涸。
+      </p>
+      <div class="reveal d4" id="s3eras" style="margin-top:32px;display:flex;flex-direction:column;gap:10px">
+        <button class="btn era-btn on" data-era="noachian">诺亚纪 · 40 亿年前</button>
+        <button class="btn era-btn" data-era="hesperian">赫斯珀利亚纪 · 35 亿年前</button>
+        <button class="btn era-btn" data-era="amazonian">亚马逊纪 · 今日</button>
+      </div>
+      <div class="reveal d5" style="margin-top:26px;font-family:var(--font-mono);font-size:11px;color:var(--muted);letter-spacing:.15em">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>PRESSURE</span><span id="s3p" style="color:var(--accent-2)">720 mbar</span></div>
+        <div style="width:280px;height:2px;background:rgba(243,238,232,.15);position:relative">
+          <div id="s3pbar" style="position:absolute;left:0;top:0;height:100%;background:linear-gradient(90deg,var(--ocean),var(--accent));width:98%"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-top:14px;margin-bottom:4px"><span>LIQUID WATER</span><span id="s3w" style="color:var(--ocean)">全球覆盖</span></div>
+        <div style="width:280px;height:2px;background:rgba(243,238,232,.15);position:relative">
+          <div id="s3wbar" style="position:absolute;left:0;top:0;height:100%;background:var(--ocean);width:100%"></div>
+        </div>
+      </div>
+      <div class="reveal d5" style="margin-top:22px">
+        <div style="font-family:var(--font-mono);font-size:10px;color:var(--muted);letter-spacing:.2em;margin-bottom:6px">TIME SLIDER · Ga</div>
+        <input type="range" id="s3slider" min="0" max="100" value="0" style="width:280px" data-interactive>
+        <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:10px;color:var(--muted);margin-top:4px"><span>4.0</span><span>3.5</span><span>0</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 4: 失去磁盾的代价 -->
+  <section class="slide" data-slide="4" id="s4">
+    <div style="position:absolute;left:64px;top:82px;width:340px;z-index:5">
+      <div class="eyebrow reveal d1">SHIELD LOST · 04</div>
+      <h2 class="h2 reveal d2" style="font-size:42px;margin-top:14px">失去磁盾的<br/>代价</h2>
+      <p class="body reveal d3" style="margin-top:22px;font-size:18px;line-height:1.6;color:var(--ink);max-width:320px">
+        40 亿年前内核冷却、磁场熄灭。<br/>太阳风此后长驱直入，把大气一层层剥离进太空。
+      </p>
+      <div class="reveal d4" style="margin-top:38px;font-family:var(--font-mono);font-size:11px;color:var(--muted);letter-spacing:.18em">
+        <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+          <span>SOLAR WIND</span><span id="s4sw" style="color:var(--accent-2)">1.0× · 中等</span>
+        </div>
+        <input type="range" id="s4slider" min="20" max="200" value="100" style="width:280px" data-interactive>
+        <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:10px"><span>20%</span><span>100%</span><span>200%</span></div>
+      </div>
+      <div class="reveal d5" id="s4legend" style="margin-top:38px;display:flex;flex-direction:column;gap:14px;font-family:var(--font-mono);font-size:12px;letter-spacing:.1em">
+        <div style="display:flex;align-items:center;gap:10px"><span style="width:22px;height:2px;background:linear-gradient(90deg,transparent,#FFB76B)"></span><span style="color:#FFB76B">质子/alpha 粒子轰击</span></div>
+        <div style="display:flex;align-items:center;gap:10px"><span style="width:22px;height:2px;background:linear-gradient(90deg,#6CE6FF,transparent)"></span><span style="color:#6CE6FF">O⁺ / H⁺ 离子逃逸尾</span></div>
+        <div style="margin-top:10px;padding-top:12px;border-top:1px solid rgba(158,150,144,.2);font-size:10px;color:var(--muted);letter-spacing:.15em;line-height:1.6">
+          数据源 · MAVEN 探测 2014–2024<br/>
+          当前流失率 · 约 1.7 kg / 秒
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 5: 杰泽罗古三角洲 -->
+  <section class="slide" data-slide="5" id="s5">
+    <div style="position:absolute;inset:0;overflow:hidden">
+      <img src="assets/jezero_delta.webp" alt="" style="position:absolute;right:0;top:0;width:76%;height:100%;object-fit:cover;
+        -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 22%,#000 100%);
+        mask-image:linear-gradient(90deg,transparent 0%,#000 22%,#000 100%);
+        filter:saturate(1.05) contrast(1.02)">
+    </div>
+    <div style="position:absolute;left:0;top:0;width:45%;height:100%;background:linear-gradient(90deg,rgba(8,7,12,.94) 0%,rgba(8,7,12,.94) 55%,rgba(8,7,12,0) 100%);pointer-events:none"></div>
+    <div style="position:absolute;left:64px;top:88px;width:340px;z-index:5">
+      <div class="eyebrow reveal d1">JEZERO DELTA · 05</div>
+      <h2 class="h2 reveal d2" style="font-size:40px;margin-top:14px">杰泽罗<br/>古三角洲</h2>
+      <p class="body reveal d3" style="margin-top:22px;font-size:17px;line-height:1.6;color:var(--ink);max-width:320px">
+        42 亿年前，一条大河在此汇入湖泊。<br/>层积的泥岩是火星最可能藏有生命的化石档案。
+      </p>
+      <div class="reveal d4" id="s5labels" style="margin-top:36px;display:flex;flex-direction:column;gap:14px">
+        <button class="s5-tag" data-id="0">
+          <span class="s5-num">01</span>
+          <span class="s5-name">河流泥岩</span>
+          <span class="s5-sub">RIVER MUDSTONE · 42 Ga</span>
+        </button>
+        <button class="s5-tag" data-id="1">
+          <span class="s5-num">02</span>
+          <span class="s5-name">碳酸盐边缘</span>
+          <span class="s5-sub">CARBONATE MARGIN</span>
+        </button>
+        <button class="s5-tag" data-id="2">
+          <span class="s5-num">03</span>
+          <span class="s5-name">毅力号岩芯</span>
+          <span class="s5-sub">PERSEVERANCE CORE</span>
+        </button>
+      </div>
+      <div class="reveal d5" style="margin-top:32px;font-family:var(--font-mono);font-size:11px;color:var(--muted);letter-spacing:.15em;line-height:1.7">
+        陨石坑直径 · 49 km<br/>
+        毅力号抵达 · 2021 · 02 · 18
+      </div>
+    </div>
+    <!-- anchor points on the photo -->
+    <svg id="s5anchors" viewBox="0 0 1280 720" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4">
+      <defs>
+        <filter id="s5glow"><feGaussianBlur stdDeviation="4"/></filter>
+      </defs>
+      <g id="s5anchor0" opacity="0">
+        <circle cx="820" cy="220" r="18" fill="none" stroke="#FFB76B" stroke-width="1.2"/>
+        <circle cx="820" cy="220" r="6" fill="#FFB76B" filter="url(#s5glow)"/>
+        <line x1="820" y1="220" x2="920" y2="180" stroke="#FFB76B" stroke-width="1" stroke-dasharray="2 3"/>
+        <text x="928" y="176" fill="#FFB76B" font-family="JetBrains Mono" font-size="12" letter-spacing="1">01 · 层积泥岩</text>
+        <text x="928" y="192" fill="#9E9690" font-family="JetBrains Mono" font-size="10" letter-spacing=".5">交错沉积 · 河流能量衰减</text>
+      </g>
+      <g id="s5anchor1" opacity="0">
+        <circle cx="960" cy="380" r="18" fill="none" stroke="#4BC4F0" stroke-width="1.2"/>
+        <circle cx="960" cy="380" r="6" fill="#4BC4F0" filter="url(#s5glow)"/>
+        <line x1="960" y1="380" x2="1060" y2="340" stroke="#4BC4F0" stroke-width="1" stroke-dasharray="2 3"/>
+        <text x="1068" y="336" fill="#4BC4F0" font-family="JetBrains Mono" font-size="12" letter-spacing="1">02 · 碳酸盐边缘</text>
+        <text x="1068" y="352" fill="#9E9690" font-family="JetBrains Mono" font-size="10" letter-spacing=".5">古代湖水化学沉淀</text>
+      </g>
+      <g id="s5anchor2" opacity="0">
+        <circle cx="1080" cy="540" r="18" fill="none" stroke="#F3EEE8" stroke-width="1.2"/>
+        <circle cx="1080" cy="540" r="6" fill="#F3EEE8" filter="url(#s5glow)"/>
+        <line x1="1080" y1="540" x2="1120" y2="600" stroke="#F3EEE8" stroke-width="1" stroke-dasharray="2 3"/>
+        <text x="900" y="618" fill="#F3EEE8" font-family="JetBrains Mono" font-size="12" letter-spacing="1">03 · 毅力号岩芯目标</text>
+        <text x="900" y="634" fill="#9E9690" font-family="JetBrains Mono" font-size="10" letter-spacing=".5">封存样本待返回地球</text>
+      </g>
+    </svg>
+  </section>
+  <style>
+    .s5-tag{background:transparent;border:1px solid rgba(243,238,232,.22);color:var(--ink);padding:12px 14px;
+      display:grid;grid-template-columns:34px 1fr;grid-template-rows:auto auto;column-gap:10px;
+      font-family:var(--font-body);text-align:left;cursor:pointer;transition:all .3s;border-radius:2px}
+    .s5-tag .s5-num{grid-row:1/3;font-family:var(--font-mono);font-size:14px;color:var(--accent-2);letter-spacing:.15em;align-self:center}
+    .s5-tag .s5-name{font-family:var(--font-display);font-size:16px;color:var(--ink);letter-spacing:.05em;font-weight:500}
+    .s5-tag .s5-sub{font-family:var(--font-mono);font-size:10px;color:var(--muted);letter-spacing:.15em;margin-top:2px}
+    .s5-tag:hover,.s5-tag.on{border-color:var(--accent-2);background:rgba(224,107,62,.10)}
+    .s5-tag.on .s5-num{color:var(--accent)}
+    #s5anchors g{transition:opacity .5s ease}
+  </style>
+
+  <!-- SLIDE 6: 从遥测到采样返回 -->
+  <section class="slide" data-slide="6" id="s6">
+    <div style="position:absolute;left:64px;top:78px;width:440px;z-index:5">
+      <div class="eyebrow reveal d1">TELEMETRY TO SAMPLE RETURN · 06</div>
+      <h2 class="h2 reveal d2" style="font-size:40px;margin-top:14px">从遥测<br/>到采样返回</h2>
+      <p class="body reveal d3" style="margin-top:22px;font-size:19px;line-height:1.65;color:var(--ink);max-width:400px">
+        读懂火星失去海洋的过程，<br/>也是在读懂地球的边界。
+      </p>
+      <div class="reveal d4" id="s6detail" style="margin-top:26px;font-family:var(--font-mono);font-size:12px;color:var(--muted);letter-spacing:.15em;line-height:1.8;min-height:60px">
+        <span style="color:var(--accent-2)">◆ 1976 · 海盗号</span><br/>
+        首次成功在火星表面软着陆<br/>
+        传回第一批地表照片
+      </div>
+    </div>
+    <!-- distant rotating mars at top-right -->
+    <div style="position:absolute;right:80px;top:100px;width:220px;height:220px;pointer-events:none;z-index:2;opacity:.9" id="s6miniMars">
+      <!-- handled by the main 3D mars on right; this is a placeholder glow -->
+    </div>
+    <!-- Timeline -->
+    <div style="position:absolute;left:64px;right:64px;top:410px;bottom:80px;z-index:5" id="s6timeline">
+      <div style="position:absolute;left:0;right:0;top:50%;height:2px;transform:translateY(-1px);
+        background:linear-gradient(90deg,#4BC4F0 0%,#FFB76B 50%,#E06B3E 100%);opacity:.85;
+        box-shadow:0 0 12px rgba(255,183,107,.4)"></div>
+      <div id="s6nodes" style="position:absolute;inset:0"></div>
+    </div>
+  </section>
+  <style>
+    .s6-node{position:absolute;cursor:pointer;background:transparent;border:none;padding:0;display:flex;flex-direction:column;align-items:center}
+    .s6-node.above{transform:translate(-50%,-100%)}
+    .s6-node.below{transform:translate(-50%,0%)}
+    .s6-dot{width:14px;height:14px;border-radius:50%;background:var(--ink);border:2px solid var(--accent);
+      transition:all .3s;box-shadow:0 0 0 rgba(224,107,62,0)}
+    .s6-node.on .s6-dot{background:var(--accent-2);border-color:var(--accent-2);box-shadow:0 0 14px var(--accent-2);transform:scale(1.3)}
+    .s6-year{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:.1em;text-align:center;margin-top:6px;transition:color .3s}
+    .s6-node.on .s6-year{color:var(--accent-2)}
+    .s6-name{font-family:var(--font-display);font-size:13px;color:var(--ink);letter-spacing:.05em;text-align:center;margin-top:2px;font-weight:500;white-space:nowrap;transition:color .3s}
+    .s6-node.on .s6-name{color:var(--accent-2)}
+    .s6-node.above .s6-name{margin-top:0;margin-bottom:4px}
+    .s6-node.above .s6-year{margin-top:0;margin-bottom:6px}
+  </style>
+
+  <div class="hud">
+    <div class="brand">RED ARCHIVE · <b>MARS 4.0 GYa → 0</b></div>
+    <div class="pager" id="pager"><div class="num"><span id="pnum">01</span> / 06</span></div>
+  </div>
+</div></div>
+
+<script>
+/* ============ Deck scaling ============ */
+function fitDeck(){
+  const s=Math.min(innerWidth/1280,innerHeight/720);
+  document.getElementById('deck').style.transform='scale('+s+')';
+}
+window.addEventListener('resize',fitDeck);window.addEventListener('load',()=>{fitDeck();window.focus()});
+fitDeck();
+
+/* ============ Nav ============ */
+const slides=[...document.querySelectorAll('.slide')];
+let cur=0;
+function goto(n){
+  n=Math.max(0,Math.min(slides.length-1,n));
+  if(n===cur)return;
+  const prev=cur;cur=n;
+  slides.forEach((s,i)=>{s.classList.remove('active','prev');
+    if(i===cur)s.classList.add('active');
+    else if(i<cur)s.classList.add('prev');});
+  document.getElementById('pnum').textContent=String(cur+1).padStart(2,'0');
+  updatePagerDots();
+  if(window.slideInits[cur+1]) try{window.slideInits[cur+1]()}catch(e){console.error(e)}
+  window.dispatchEvent(new CustomEvent('slidechange',{detail:{index:cur}}));
+}
+function updatePagerDots(){
+  const dots=document.querySelectorAll('#pager .dot');
+  dots.forEach((d,i)=>d.classList.toggle('on',i===cur));
+}
+// Build pager dots
+(function(){
+  const pager=document.getElementById('pager');
+  const num=pager.querySelector('.num').outerHTML;
+  pager.innerHTML='';
+  for(let i=0;i<slides.length;i++){
+    const d=document.createElement('div');d.className='dot'+(i===0?' on':'');pager.appendChild(d);
+  }
+  pager.insertAdjacentHTML('beforeend',num);
+})();
+
+window.addEventListener('keydown',e=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+  if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){goto(cur+1);e.preventDefault()}
+  else if(e.key==='ArrowLeft'||e.key==='PageUp'){goto(cur-1);e.preventDefault()}
+});
+document.getElementById('deck').addEventListener('click',e=>{
+  if(e.target.closest('.btn,input,button,label,.no-page,[data-interactive]'))return;
+  goto(cur+1);
+});
+
+/* URL ?slide=N */
+const params=new URLSearchParams(location.search);
+const startSlide=parseInt(params.get('slide')||'1',10);
+
+/* ============ Global Three.js scene ============ */
+const bgLayer=document.getElementById('bg-layer');
+const scene=new THREE.Scene();
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.setSize(innerWidth,innerHeight);
+renderer.setClearColor(0x000000,0);
+bgLayer.appendChild(renderer.domElement);
+window.addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()});
+
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,0.1,2000);
+camera.position.set(0,0,430);
+camera.lookAt(0,0,0);
+
+/* Lights */
+const amb=new THREE.AmbientLight(0x2a1810,0.15);scene.add(amb);
+const sun=new THREE.DirectionalLight(0xffe0b8,1.55);sun.position.set(-5,0.6,1.5);scene.add(sun);
+const rim=new THREE.DirectionalLight(0xff8855,0.35);rim.position.set(4,-1,-2);scene.add(rim);
+
+/* ---------- Simplex noise (GLSL) ---------- */
+const noiseGLSL=`
+// Ashima / Ian McEwan 3D Simplex Noise (public domain)
+vec3 mod289(vec3 x){return x - floor(x*(1.0/289.0))*289.0;}
+vec4 mod289(vec4 x){return x - floor(x*(1.0/289.0))*289.0;}
+vec4 permute(vec4 x){return mod289(((x*34.0)+1.0)*x);}
+vec4 taylorInvSqrt(vec4 r){return 1.79284291400159 - 0.85373472095314 * r;}
+float snoise(vec3 v){
+  const vec2 C = vec2(1.0/6.0, 1.0/3.0);
+  const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+  vec3 i  = floor(v + dot(v, C.yyy) );
+  vec3 x0 = v - i + dot(i, C.xxx) ;
+  vec3 g = step(x0.yzx, x0.xyz);
+  vec3 l = 1.0 - g;
+  vec3 i1 = min( g.xyz, l.zxy );
+  vec3 i2 = max( g.xyz, l.zxy );
+  vec3 x1 = x0 - i1 + C.xxx;
+  vec3 x2 = x0 - i2 + C.yyy;
+  vec3 x3 = x0 - D.yyy;
+  i = mod289(i);
+  vec4 p = permute( permute( permute(
+             i.z + vec4(0.0, i1.z, i2.z, 1.0 ))
+           + i.y + vec4(0.0, i1.y, i2.y, 1.0 ))
+           + i.x + vec4(0.0, i1.x, i2.x, 1.0 ));
+  float n_ = 0.142857142857;
+  vec3 ns = n_ * D.wyz - D.xzx;
+  vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+  vec4 x_ = floor(j * ns.z);
+  vec4 y_ = floor(j - 7.0 * x_);
+  vec4 x = x_ *ns.x + ns.yyyy;
+  vec4 y = y_ *ns.x + ns.yyyy;
+  vec4 h = 1.0 - abs(x) - abs(y);
+  vec4 b0 = vec4( x.xy, y.xy );
+  vec4 b1 = vec4( x.zw, y.zw );
+  vec4 s0 = floor(b0)*2.0 + 1.0;
+  vec4 s1 = floor(b1)*2.0 + 1.0;
+  vec4 sh = -step(h, vec4(0.0));
+  vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy ;
+  vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww ;
+  vec3 p0 = vec3(a0.xy,h.x);
+  vec3 p1 = vec3(a0.zw,h.y);
+  vec3 p2 = vec3(a1.xy,h.z);
+  vec3 p3 = vec3(a1.zw,h.w);
+  vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2,p2), dot(p3,p3)));
+  p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+  vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+  m = m * m;
+  return 42.0 * dot( m*m, vec4( dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3) ) );
+}
+float ridged(vec3 p){ return 1.0 - abs(snoise(p)); }
+float fbm5(vec3 p){
+  float v=0.0, a=0.55, f=1.0;
+  for(int i=0;i<5;i++){ v+=a*snoise(p*f); f*=2.02; a*=0.5; }
+  return v;
+}
+`;
+
+/* ---------- Mars material ---------- */
+const marsUniforms={
+  uTime:{value:0},
+  uOceanLevel:{value:0.0},      // 0 = today, 1 = Noachian full ocean
+  uAtmosColor:{value:new THREE.Color(0xE06B3E)},
+  uAtmosAmount:{value:0.35},
+  uSunDir:{value:new THREE.Vector3(-5,0.6,1.5).normalize()},
+  uLightIntensity:{value:1.55}
+};
+const marsMat=new THREE.ShaderMaterial({
+  uniforms:marsUniforms,
+  vertexShader:`
+    varying vec3 vNormal; varying vec3 vWorld; varying vec3 vPos;
+    void main(){
+      vNormal = normalize(mat3(modelMatrix) * normal);
+      vec4 wp = modelMatrix * vec4(position,1.0);
+      vWorld = wp.xyz;
+      vPos = position;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }`,
+  fragmentShader:`
+    precision highp float;
+    varying vec3 vNormal; varying vec3 vWorld; varying vec3 vPos;
+    uniform float uTime;
+    uniform float uOceanLevel;
+    uniform vec3 uAtmosColor;
+    uniform float uAtmosAmount;
+    uniform vec3 uSunDir;
+    uniform float uLightIntensity;
+    ${noiseGLSL}
+    void main(){
+      vec3 p = normalize(vPos);
+      // Large-scale smooth mars terrain
+      float base = fbm5(p*1.8);
+      float ridgedN = ridged(p*3.2);
+      float detail = snoise(p*10.0)*0.10 + snoise(p*24.0)*0.05;
+      float h = base*1.0 + (ridgedN-0.4)*0.4 + detail;
+      // Valles Marineris: elongated canyon
+      vec3 q = p*3.2;
+      float lat = abs(q.y);
+      float lon = atan(q.z,q.x);
+      float canyonMask = smoothstep(0.14,0.02,lat) * smoothstep(1.8,0.5,abs(lon-0.4));
+      h -= canyonMask*1.1;
+      // Color palette
+      vec3 cRust   = vec3(0.86,0.46,0.27);
+      vec3 cSand   = vec3(0.60,0.30,0.18);
+      vec3 cBasalt = vec3(0.16,0.075,0.05);
+      // Continuous rust→sand gradient by elevation
+      float m1 = smoothstep(-0.35, 0.55, h);
+      vec3 cLow = mix(cSand, cRust, m1);
+      // Dark basalt in deep lows
+      float m2 = smoothstep(-0.35, -0.75, h);
+      vec3 cTerrain = mix(cLow, cBasalt, m2);
+      // Olympus Mons
+      vec3 ol = normalize(vec3(-0.68,0.31,-0.66));
+      float dOl = dot(p, ol);
+      float olDome = smoothstep(0.992, 1.0, dOl);
+      cTerrain = mix(cTerrain, vec3(0.98,0.65,0.42), olDome);
+      h += olDome*1.3;
+      // Polar caps
+      float polar = smoothstep(0.88, 0.95, abs(p.y));
+      polar *= (1.0 - uOceanLevel*0.55);
+      cTerrain = mix(cTerrain, vec3(0.96,0.94,0.90), polar);
+      // Ocean
+      float oceanMask = 0.0;
+      // higher sea level at Noachian: covers more low areas
+      float sea = mix(-0.05, 0.35, uOceanLevel);
+      // bias toward northern hemisphere lowlands (positive p.y)
+      float oceanRegion = smoothstep(-0.6, 0.2, p.y) * 0.9
+                        + smoothstep(0.6, 0.2, p.y) * 0.2;
+      float oceanDepth = smoothstep(sea+0.02, sea-0.15, h);
+      oceanMask = clamp(oceanRegion * oceanDepth * (uOceanLevel*1.9), 0.0, 1.0);
+      vec3 cOceanDeep = vec3(0.10,0.45,0.75);
+      vec3 cOceanHi   = vec3(0.49,0.90,1.0);
+      vec3 V = normalize(cameraPosition - vWorld);
+      vec3 N = normalize(vNormal);
+      vec3 L = normalize(uSunDir);
+      vec3 H = normalize(L+V);
+      float spec = pow(max(dot(N,H),0.0), 50.0);
+      vec3 cOcean = mix(cOceanDeep, cOceanHi, spec*0.95 + oceanDepth*0.1);
+      float cl = snoise(p*6.5 + vec3(uTime*0.02,0.0,0.0));
+      cl = smoothstep(0.15, 0.6, cl) * uOceanLevel * 0.55;
+      cOcean = mix(cOcean, vec3(1.0), cl*0.55);
+      cTerrain = mix(cTerrain, cOcean, oceanMask);
+      // Lighting — sun direction in world space
+      float NdL = dot(N, L);
+      float dayFactor = smoothstep(-0.08, 0.35, NdL);
+      vec3 dayCol = cTerrain * (0.18 + dayFactor*1.05);
+      float term = smoothstep(-0.02, 0.10, NdL) * (1.0 - smoothstep(0.10, 0.45, NdL));
+      dayCol += vec3(0.95,0.42,0.15) * term * 0.35;
+      vec3 nightCol = cTerrain * 0.02 + vec3(0.005,0.003,0.005);
+      vec3 col = mix(nightCol, dayCol, 0.06 + 0.94*dayFactor);
+      float fres = pow(1.0 - max(dot(N,V),0.0), 2.6);
+      float atmosDay = smoothstep(-0.2, 0.4, NdL);
+      col += uAtmosColor * fres * uAtmosAmount * (0.25 + 0.75*atmosDay);
+      gl_FragColor = vec4(col, 1.0);
+    }`
+});
+const marsGeo=new THREE.SphereGeometry(100,96,64);
+const mars=new THREE.Mesh(marsGeo,marsMat);
+mars.position.set(170,0,0);   // default: right side of screen (page 1)
+scene.add(mars);
+
+/* ---------- Atmospheric halo sprite (radial, no hard edge) ---------- */
+function makeRadialSpriteTex(inner,outer,size=256){
+  const c=document.createElement('canvas');c.width=c.height=size;
+  const g=c.getContext('2d');
+  const grd=g.createRadialGradient(size/2,size/2,0,size/2,size/2,size/2);
+  grd.addColorStop(0,inner);
+  grd.addColorStop(0.55,inner.replace(/,[\d.]+\)$/,',0.25)'));
+  grd.addColorStop(0.80,outer.replace(/,[\d.]+\)$/,',0)'));
+  grd.addColorStop(1.0,'rgba(0,0,0,0)');
+  g.fillStyle=grd;g.fillRect(0,0,size,size);
+  const t=new THREE.CanvasTexture(c);t.needsUpdate=true;return t;
+}
+const haloTex=makeRadialSpriteTex('rgba(255,180,120,0.55)','rgba(255,120,60,0)',256);
+const haloMat=new THREE.SpriteMaterial({map:haloTex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
+const marsHalo=new THREE.Sprite(haloMat);
+marsHalo.scale.set(280,280,1);
+marsHalo.position.copy(mars.position);
+scene.add(marsHalo);
+
+/* ---------- Star field (background) ---------- */
+function makeStarField(count,spread,sizeMin,sizeMax,colorFn){
+  const g=new THREE.BufferGeometry();
+  const pos=new Float32Array(count*3), col=new Float32Array(count*3), sz=new Float32Array(count);
+  for(let i=0;i<count;i++){
+    // spherical shell
+    const r=spread*(0.6+Math.random()*0.4);
+    const th=Math.random()*Math.PI*2;
+    const ph=Math.acos(2*Math.random()-1);
+    pos[i*3]=r*Math.sin(ph)*Math.cos(th);
+    pos[i*3+1]=r*Math.sin(ph)*Math.sin(th);
+    pos[i*3+2]=r*Math.cos(ph)-200;
+    const c=colorFn();
+    col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b;
+    sz[i]=sizeMin+Math.random()*(sizeMax-sizeMin);
+  }
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  g.setAttribute('size',new THREE.BufferAttribute(sz,1));
+  const m=new THREE.ShaderMaterial({
+    transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,vertexColors:true,
+    uniforms:{uTime:{value:0}},
+    vertexShader:`
+      attribute float size; varying vec3 vC; varying float vTwinkle;
+      uniform float uTime;
+      void main(){ vC=color;
+        vec4 mv=modelViewMatrix*vec4(position,1.0);
+        float tw = 0.6 + 0.4*sin(uTime*1.5 + position.x*0.13 + position.y*0.21);
+        vTwinkle = tw;
+        gl_PointSize = size * (300.0/-mv.z) * tw;
+        gl_Position = projectionMatrix*mv;
+      }`,
+    fragmentShader:`
+      varying vec3 vC; varying float vTwinkle;
+      void main(){
+        vec2 uv = gl_PointCoord - 0.5;
+        float d = length(uv);
+        float a = smoothstep(0.5,0.0,d);
+        a = pow(a,1.6);
+        gl_FragColor = vec4(vC*vTwinkle, a);
+      }`
+  });
+  return new THREE.Points(g,m);
+}
+const stars=makeStarField(4000,800,0.6,2.6,()=>{
+  const t=Math.random();
+  if(t<0.6)return{r:0.95,g:0.93,b:0.88};
+  if(t<0.85)return{r:1.0,g:0.85,b:0.65};
+  return{r:0.7,b:1.0,g:0.95};
+});
+scene.add(stars);
+
+/* ---------- Dust particles orbiting Mars (5500) ---------- */
+function makeDustRing(count,radiusMin,radiusMax){
+  const g=new THREE.BufferGeometry();
+  const pos=new Float32Array(count*3), col=new Float32Array(count*3), sz=new Float32Array(count), dat=new Float32Array(count*4);
+  for(let i=0;i<count;i++){
+    const rr=radiusMin+Math.random()*(radiusMax-radiusMin);
+    const th=Math.random()*Math.PI*2;
+    const yOff=(Math.random()-0.5)*40;
+    pos[i*3]=Math.cos(th)*rr;
+    pos[i*3+1]=yOff;
+    pos[i*3+2]=Math.sin(th)*rr;
+    const isIcy=Math.random()<0.18;
+    if(isIcy){col[i*3]=0.75;col[i*3+1]=0.95;col[i*3+2]=1.0;}
+    else{const t=Math.random();col[i*3]=1.0;col[i*3+1]=0.79-t*0.35;col[i*3+2]=0.49-t*0.3;}
+    sz[i]=1.0+Math.random()*2.8;
+    dat[i*4]=rr;dat[i*4+1]=th;dat[i*4+2]=0.0015+Math.random()*0.004;dat[i*4+3]=yOff;
+  }
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  g.setAttribute('size',new THREE.BufferAttribute(sz,1));
+  const m=new THREE.ShaderMaterial({
+    transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,vertexColors:true,
+    uniforms:{uTime:{value:0},uMarsPos:{value:new THREE.Vector3()},uColorShift:{value:0.0}},
+    vertexShader:`
+      attribute float size; varying vec3 vC;
+      uniform float uTime; uniform vec3 uMarsPos; uniform float uColorShift;
+      void main(){ vC=color;
+        // orbit position from attribute stored as (r,phase,yOff,speed)
+        vec3 p = position;
+        // rotate around mars Y
+        float ang = uTime * (0.15 + length(p.xz)*0.0005);
+        float ca = cos(ang), sa = sin(ang);
+        vec3 np = vec3(p.x*ca - p.z*sa, p.y + sin(uTime*0.7 + p.x*0.05)*0.6, p.x*sa + p.z*ca);
+        vec4 mv = modelViewMatrix * vec4(uMarsPos + np, 1.0);
+        gl_PointSize = size * (320.0 / -mv.z);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader:`
+      varying vec3 vC;
+      void main(){
+        vec2 uv=gl_PointCoord-0.5; float d=length(uv);
+        float a=smoothstep(0.5,0.0,d);
+        a=pow(a,1.4);
+        gl_FragColor=vec4(vC*1.4, a);
+      }`
+  });
+  const pts=new THREE.Points(g,m);
+  return pts;
+}
+const dust=makeDustRing(5500,130,240);
+scene.add(dust);
+
+/* ---------- Orbit probe trails (two elliptical rings) ---------- */
+function makeOrbitRing(rx,ry,color,phase){
+  const g=new THREE.BufferGeometry();
+  const N=220;
+  const pos=new Float32Array(N*3);
+  for(let i=0;i<N;i++){
+    const t=i/N*Math.PI*2;
+    pos[i*3]=Math.cos(t)*rx;
+    pos[i*3+1]=Math.sin(t)*ry*0.35;
+    pos[i*3+2]=Math.sin(t)*ry;
+  }
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  const m=new THREE.LineBasicMaterial({color:color,transparent:true,opacity:0.35,blending:THREE.AdditiveBlending});
+  const line=new THREE.Line(g,m);
+  line.rotation.z=phase;
+  return line;
+}
+const orb1=makeOrbitRing(185,185,0x9fd8ff,0.15);
+const orb2=makeOrbitRing(215,215,0xffd8a0,-0.25);
+orb1.position.copy(mars.position);orb2.position.copy(mars.position);
+scene.add(orb1);scene.add(orb2);
+
+/* Probe dot */
+function makeProbe(color){
+  const g=new THREE.SphereGeometry(1.4,12,12);
+  const m=new THREE.MeshBasicMaterial({color:color});
+  return new THREE.Mesh(g,m);
+}
+const probe1=makeProbe(0xbfe6ff);
+const probe2=makeProbe(0xffd8a0);
+scene.add(probe1);scene.add(probe2);
+
+/* ---------- Per-slide mars & camera positioning ---------- */
+// Camera anchor & mars world position per page. Camera stays at (0,0,z), mars moves in world.
+const PAGE_CAM=[
+  {marsPos:[70,0,0],   camZ:430,  marsScale:1.0, dustVisible:true,  orbitVisible:true, dustCenter:[70,0,0]}, // p1 hero (60-65% height, at 71% screen x)
+  {marsPos:[-380,80,-100],camZ:800,  marsScale:0.55,dustVisible:false, orbitVisible:false}, // p2 small mars top-left of chart
+  {marsPos:[120,0,0],  camZ:520,  marsScale:0.95, dustVisible:true,  orbitVisible:true,  dustCenter:[120,0,0]}, // p3 evolution (right)
+  {marsPos:[90,-25,0], camZ:520,  marsScale:0.85,dustVisible:false, orbitVisible:false, dustCenter:[90,-25,0]}, // p4 solar wind (mars at ~54%,52%)
+  {marsPos:[700,0,0],  camZ:800,  marsScale:0.6, dustVisible:false, orbitVisible:false}, // p5 hidden far
+  {marsPos:[280,180,0],camZ:900,  marsScale:0.45,dustVisible:false, orbitVisible:false}  // p6 far top-right
+];
+let curMarsPos=new THREE.Vector3().fromArray(PAGE_CAM[0].marsPos);
+let targetMarsPos=curMarsPos.clone();
+let curMarsScale=PAGE_CAM[0].marsScale, targetMarsScale=curMarsScale;
+let curCamZ=PAGE_CAM[0].camZ, targetCamZ=curCamZ;
+let dustVisible=true, orbitVisible=true;
+let dustCenterTarget=new THREE.Vector3().fromArray(PAGE_CAM[0].dustCenter||[0,0,0]);
+let curDustCenter=dustCenterTarget.clone();
+
+function setPageCamera(idx){
+  const pc=PAGE_CAM[idx-1];
+  targetMarsPos.fromArray(pc.marsPos);
+  targetMarsScale=pc.marsScale;
+  targetCamZ=pc.camZ;
+  dustVisible=pc.dustVisible!==false;
+  orbitVisible=pc.orbitVisible!==false;
+  if(pc.dustCenter)dustCenterTarget.fromArray(pc.dustCenter);
+  dust.visible=dustVisible;
+  orb1.visible=orbitVisible;orb2.visible=orbitVisible;
+  probe1.visible=orbitVisible;probe2.visible=orbitVisible;
+  // halo & mars scale
+  mars.scale.setScalar(curMarsScale);
+}
+window.addEventListener('slidechange',e=>{setPageCamera(e.detail.index+1)});
+
+/* ---------- Solar wind particles (page 4) ---------- */
+let solarWind=null, ionTail=null;
+function buildSolarWind(){
+  if(solarWind)return;
+  // solar wind: right-to-left horizontal fast gold particles
+  const N=2500;
+  const g=new THREE.BufferGeometry();
+  const pos=new Float32Array(N*3);
+  const spd=new Float32Array(N);
+  const col=new Float32Array(N*3);
+  for(let i=0;i<N;i++){
+    pos[i*3]=Math.random()*380+50;   // x from 50 to 430 (right side of scene)
+    pos[i*3+1]=(Math.random()-0.5)*280;
+    pos[i*3+2]=(Math.random()-0.5)*180;
+    spd[i]=2.5+Math.random()*4;
+    col[i*3]=1.0;col[i*3+1]=0.79;col[i*3+2]=0.4;
+  }
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  const m=new THREE.ShaderMaterial({
+    transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,vertexColors:true,
+    uniforms:{uIntensity:{value:1.0}},
+    vertexShader:`attribute float size;varying vec3 vC;
+      void main(){vC=color;vec4 mv=modelViewMatrix*vec4(position,1.0);
+        gl_PointSize=4.2*(300.0/-mv.z);gl_Position=projectionMatrix*mv;}`,
+    fragmentShader:`varying vec3 vC;void main(){vec2 uv=gl_PointCoord-0.5;float d=length(uv);
+      float a=smoothstep(0.5,0.0,d);gl_FragColor=vec4(vC*1.8,a);}`
+  });
+  solarWind=new THREE.Points(g,m);
+  solarWind.userData.spd=spd;
+  solarWind.userData.intensity=1.0;
+  solarWind.visible=false;
+  scene.add(solarWind);
+  // ion tail: leftward-drifting cyan particles, born near mars right side
+  const M=1800;
+  const g2=new THREE.BufferGeometry();
+  const pos2=new Float32Array(M*3);
+  const life=new Float32Array(M);
+  for(let i=0;i<M;i++){
+    pos2[i*3]=(Math.random()-0.5)*180;
+    pos2[i*3+1]=(Math.random()-0.5)*120;
+    pos2[i*3+2]=(Math.random()-0.5)*80;
+    life[i]=Math.random();
+  }
+  g2.setAttribute('position',new THREE.BufferAttribute(pos2,3));
+  const m2=new THREE.ShaderMaterial({
+    transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,
+    uniforms:{uColor:{value:new THREE.Color(0x6CE6FF)},uIntensity:{value:1.0}},
+    vertexShader:`attribute float size;
+      void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);
+        gl_PointSize=3.4*(300.0/-mv.z);gl_Position=projectionMatrix*mv;}`,
+    fragmentShader:`uniform vec3 uColor;uniform float uIntensity;
+      void main(){vec2 uv=gl_PointCoord-0.5;float d=length(uv);
+        float a=smoothstep(0.5,0.0,d);gl_FragColor=vec4(uColor*1.6,a*uIntensity);}`
+  });
+  ionTail=new THREE.Points(g2,m2);
+  ionTail.userData.life=life;
+  ionTail.visible=false;
+  scene.add(ionTail);
+}
+window.solarWindSetIntensity=function(v){
+  buildSolarWind();
+  solarWind.userData.intensity=v;
+  ionTail.material.uniforms.uIntensity.value=v;
+};
+
+/* ---------- Animation loop ---------- */
+let last=performance.now();
+let paused=false;
+function loop(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  const t=now/1000;
+  // lerp mars position, scale, cam z, dust center
+  const kp=Math.min(1,dt*3);
+  curMarsPos.lerp(targetMarsPos,kp);
+  curMarsScale+=(targetMarsScale-curMarsScale)*kp;
+  curCamZ+=(targetCamZ-curCamZ)*kp;
+  curDustCenter.lerp(dustCenterTarget,kp);
+  mars.position.copy(curMarsPos);
+  mars.scale.setScalar(curMarsScale);
+  marsHalo.position.copy(curMarsPos);
+  const haloS=280*curMarsScale;
+  marsHalo.scale.set(haloS,haloS,1);
+  orb1.position.copy(curMarsPos);orb2.position.copy(curMarsPos);
+  orb1.scale.setScalar(curMarsScale);orb2.scale.setScalar(curMarsScale);
+  camera.position.z=curCamZ;
+  dust.material.uniforms.uMarsPos.value.copy(curMarsPos);
+  dust.material.uniforms.uTime.value=t;
+  dust.position.copy(curDustCenter);
+  stars.material.uniforms.uTime.value=t;
+  if(!paused){
+    mars.rotation.y+=dt*0.08;
+    orb1.rotation.y+=dt*0.15;
+    orb2.rotation.y-=dt*0.11;
+    // probes orbit
+    const a1=t*0.7;
+    probe1.position.set(curMarsPos.x+Math.cos(a1)*185*curMarsScale, curMarsPos.y+Math.sin(a1)*185*0.35*curMarsScale, curMarsPos.z+Math.sin(a1)*185*curMarsScale);
+    const a2=-t*0.55;
+    probe2.position.set(curMarsPos.x+Math.cos(a2)*215*curMarsScale, curMarsPos.y+Math.sin(a2)*215*0.35*curMarsScale, curMarsPos.z+Math.sin(a2)*215*curMarsScale);
+  }
+  // Solar wind update (page 4)
+  if(solarWind && solarWind.visible){
+    const p=solarWind.geometry.attributes.position.array;
+    const spd=solarWind.userData.spd;
+    const inten=solarWind.userData.intensity;
+    for(let i=0;i<p.length/3;i++){
+      p[i*3]-=spd[i]*inten*dt*30;
+      if(p[i*3]<-260){p[i*3]=380+Math.random()*200;p[i*3+1]=(Math.random()-0.5)*280;p[i*3+2]=(Math.random()-0.5)*180;}
+    }
+    solarWind.geometry.attributes.position.needsUpdate=true;
+    // ion tail
+    if(ionTail && ionTail.visible){
+      const p2=ionTail.geometry.attributes.position.array;
+      const life=ionTail.userData.life;
+      for(let i=0;i<p2.length/3;i++){
+        p2[i*3]+=dt*inten*30;   // tail drifts away from mars to the right
+        p2[i*3+1]+=Math.sin(t*0.5+i*0.1)*dt*5;
+        life[i]-=dt*0.4;
+        if(life[i]<0 || p2[i*3]>400){
+          // spawn near mars's right side (downwind)
+          p2[i*3]=curMarsPos.x+30*curMarsScale+(Math.random()-0.2)*60;
+          p2[i*3+1]=curMarsPos.y+(Math.random()-0.5)*80;
+          p2[i*3+2]=(Math.random()-0.5)*40;
+          life[i]=1.0;
+        }
+      }
+      ionTail.geometry.attributes.position.needsUpdate=true;
+    }
+  }
+  marsUniforms.uTime.value=t;
+  renderer.render(scene,camera);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ---------- Page 1 pause toggle ---------- */
+window.slideInits[1]=function(){
+  setPageCamera(1);
+  marsUniforms.uOceanLevel.value=0.0;
+  marsUniforms.uAtmosColor.value.setHex(0xE06B3E);
+  marsUniforms.uAtmosAmount.value=0.35;
+  if(solarWind){solarWind.visible=false;ionTail.visible=false;}
+  const btn=document.getElementById('s1pause');
+  if(btn && !btn.dataset.bound){
+    btn.dataset.bound='1';
+    btn.addEventListener('click',e=>{e.stopPropagation();paused=!paused;btn.classList.toggle('on',paused);btn.textContent=paused?'恢复 / RESUME':'静观 / PAUSE';});
+  }
+};
+// trigger for start
+if(startSlide===1){window.slideInits[1]();}
+
+/* ---------- Other slide inits placeholders ---------- */
+window.slideInits[2]=function(){
+  setPageCamera(2);marsUniforms.uOceanLevel.value=0;if(solarWind){solarWind.visible=false;ionTail.visible=false;}
+  const host=document.getElementById('s2canvas');
+  if(host.dataset.bound)return;
+  host.dataset.bound='1';
+  const factsEl=document.getElementById('s2facts');
+  const btnV=document.getElementById('s2btn-volcano');
+  const btnC=document.getElementById('s2btn-canyon');
+  function render(mode){
+    btnV.classList.toggle('on',mode==='volcano');
+    btnC.classList.toggle('on',mode==='canyon');
+    if(mode==='volcano'){
+      factsEl.innerHTML=
+        '<div style="color:var(--accent-2)">◆ OLIMPOS MONS</div>'+
+        '<div>21.9 km · 太阳系最高火山</div>'+
+        '<div style="margin-top:10px;color:var(--muted)">◆ E VEREST</div>'+
+        '<div>8.85 km · 地球之巅</div>';
+      // heights in km, canvas 780 wide × 560 tall, ground at y=480, max scale so 21.9 fits 400px
+      const scale=400/22;
+      const items=[
+        {x:120,name:'OLYMPUS M.',km:21.9,color:'var(--accent)'},
+        {x:340,name:'E. VEREST',km:8.85,color:'var(--ink)'},
+        {x:560,name:'MAUNA KEA',km:4.21,color:'var(--muted)'},  // above sea level
+      ];
+      const w=760,h=560,groundY=480;
+      let svg=`<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:100%;overflow:visible">
+        <defs>
+          <linearGradient id="volGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#FFB76B" stop-opacity="1"/>
+            <stop offset="1" stop-color="#E06B3E" stop-opacity="0.9"/>
+          </linearGradient>
+          <linearGradient id="verGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#F3EEE8" stop-opacity="1"/>
+            <stop offset="1" stop-color="#9E9690" stop-opacity="0.6"/>
+          </linearGradient>
+          <filter id="glowV"><feGaussianBlur stdDeviation="4"/></filter>
+        </defs>
+        <!-- ground -->
+        <line x1="20" y1="${groundY}" x2="${w-20}" y2="${groundY}" stroke="#9E9690" stroke-width="1" stroke-dasharray="3 4" opacity="0.5"/>
+        <!-- height ticks -->
+        ${[0,5,10,15,20].map(k=>{
+          const y=groundY-k*scale;
+          return `<line x1="20" y1="${y}" x2="${w-20}" y2="${y}" stroke="#9E9690" stroke-width="0.5" stroke-dasharray="1 6" opacity="0.25"/>
+                  <text x="8" y="${y+3}" fill="#9E9690" font-family="JetBrains Mono" font-size="10" text-anchor="end">${k}</text>`;
+        }).join('')}
+        <text x="8" y="16" fill="#9E9690" font-family="JetBrains Mono" font-size="10">km</text>`;
+      items.forEach((it,idx)=>{
+        const hpx=it.km*scale;
+        const top=groundY-hpx;
+        // triangular mountain
+        const pts=`${it.x-70},${groundY} ${it.x},${top} ${it.x+70},${groundY}`;
+        const glow = idx===0?'filter="url(#glowV)"':'';
+        svg+=`
+          <polygon points="${pts}" fill="url(#volGrad)" opacity="${idx===0?1:0.85}" ${idx===0?'stroke="#FFB76B" stroke-width="1.2"':''}>
+            <animate attributeName="opacity" from="0" to="${idx===0?1:0.85}" dur="0.8s" begin="${idx*0.15}s" fill="freeze"/>
+          </polygon>
+          <line x1="${it.x}" y1="${top}" x2="${it.x}" y2="${groundY}" stroke="${it.color}" stroke-width="0.6" stroke-dasharray="2 3" opacity="0.5"/>
+          <text x="${it.x}" y="${top-12}" fill="${it.color}" font-family="JetBrains Mono" font-size="16" font-weight="500" text-anchor="middle">${it.km}</text>
+          <text x="${it.x}" y="${groundY+22}" fill="#F3EEE8" font-family="Cinzel" font-size="13" letter-spacing="1" text-anchor="middle">${it.name}</text>`;
+      });
+      // comparison arrow: 2.5×
+      const y1=groundY-21.9*scale, y2=groundY-8.85*scale;
+      svg+=`
+        <line x1="230" y1="${y1}" x2="230" y2="${y2}" stroke="#FFB76B" stroke-width="1.2"/>
+        <polygon points="225,${y1+3} 230,${y1-4} 235,${y1+3}" fill="#FFB76B"/>
+        <polygon points="225,${y2-3} 230,${y2+4} 235,${y2-3}" fill="#FFB76B"/>
+        <text x="240" y="${(y1+y2)/2+4}" fill="#FFB76B" font-family="JetBrains Mono" font-size="13" font-weight="500">2.47×</text>`;
+      svg+=`</svg>`;
+      host.innerHTML=svg;
+    } else {
+      // canyon mode: horizontal scale — Valles Marineris vs Grand Canyon vs USA width
+      factsEl.innerHTML=
+        '<div style="color:var(--accent-2)">◆ VALLES MARINERIS</div>'+
+        '<div>4,000 km · 深至 7 km</div>'+
+        '<div style="margin-top:10px;color:var(--muted)">◆ GRAND CANYON</div>'+
+        '<div>446 km · 美国科罗拉多</div>';
+      const w=760,h=560,groundY=380;
+      const items=[
+        {x0:60,len:600,name:'VALLES MARINERIS',km:4000,color:'#FFB76B',depth:180},
+        {x0:60,len:66.9,name:'GRAND CANYON',km:446,color:'#F3EEE8',depth:80},
+      ];
+      // scale: 600px = 4000km
+      const scale=600/4000;
+      let svg=`<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:100%;overflow:visible">
+        <defs>
+          <linearGradient id="canyonGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#E06B3E" stop-opacity="0.8"/>
+            <stop offset="0.5" stop-color="#FFB76B" stop-opacity="1"/>
+            <stop offset="1" stop-color="#E06B3E" stop-opacity="0.8"/>
+          </linearGradient>
+          <filter id="glowC"><feGaussianBlur stdDeviation="3"/></filter>
+        </defs>`;
+      // ground reference line
+      svg+=`<line x1="40" y1="${groundY}" x2="${w-40}" y2="${groundY}" stroke="#9E9690" stroke-width="1" stroke-dasharray="3 4" opacity="0.5"/>`;
+      // item 1: Valles Marineris (huge)
+      const vx0=60, vx1=60+4000*scale;
+      // draw as a deep trench cross-section
+      svg+=`
+        <path d="M ${vx0} ${groundY} L ${vx0+20} ${groundY} L ${vx0+80} ${groundY+90} L ${(vx0+vx1)/2} ${groundY+180} L ${vx1-80} ${groundY+90} L ${vx1-20} ${groundY} L ${vx1} ${groundY}"
+              fill="url(#canyonGrad)" stroke="#FFB76B" stroke-width="1.4" opacity="0.95" filter="url(#glowC)"/>
+        <line x1="${vx0}" y1="${groundY-20}" x2="${vx1}" y2="${groundY-20}" stroke="#FFB76B" stroke-width="1.2"/>
+        <polygon points="${vx0-3},${groundY-25} ${vx0-8},${groundY-20} ${vx0-3},${groundY-15}" fill="#FFB76B"/>
+        <polygon points="${vx1+3},${groundY-25} ${vx1+8},${groundY-20} ${vx1+3},${groundY-15}" fill="#FFB76B"/>
+        <text x="${(vx0+vx1)/2}" y="${groundY-30}" fill="#FFB76B" font-family="JetBrains Mono" font-size="18" font-weight="500" text-anchor="middle">4,000 km</text>
+        <text x="${(vx0+vx1)/2}" y="${groundY+220}" fill="#F3EEE8" font-family="Cinzel" font-size="14" letter-spacing="2" text-anchor="middle">VALLES MARINERIS</text>
+        <text x="${(vx0+vx1)/2}" y="${groundY+244}" fill="#9E9690" font-family="JetBrains Mono" font-size="11" letter-spacing="1" text-anchor="middle">水手谷 · 火星赤道撕裂带</text>`;
+      // item 2: Grand Canyon (much smaller, placed below)
+      const gy=groundY+300;
+      const gx0=60, gx1=60+446*scale;
+      svg+=`
+        <path d="M ${gx0} ${gy} L ${gx0+5} ${gy} L ${gx0+12} ${gy+35} L ${(gx0+gx1)/2} ${gy+60} L ${gx1-12} ${gy+35} L ${gx1-5} ${gy} L ${gx1} ${gy}"
+              fill="#F3EEE8" opacity="0.85" stroke="#F3EEE8" stroke-width="1"/>
+        <line x1="${gx0}" y1="${gy-14}" x2="${gx1}" y2="${gy-14}" stroke="#F3EEE8" stroke-width="1"/>
+        <text x="${(gx0+gx1)/2}" y="${gy-20}" fill="#F3EEE8" font-family="JetBrains Mono" font-size="12" text-anchor="middle">446 km</text>
+        <text x="${(gx0+gx1)/2}" y="${gy+85}" fill="#F3EEE8" font-family="Cinzel" font-size="11" letter-spacing="1.5" text-anchor="middle">GRAND CANYON</text>`;
+      // comparison callout
+      svg+=`
+        <line x1="${vx1+30}" y1="${groundY+90}" x2="${vx1+90}" y2="${groundY+90}" stroke="#FFB76B" stroke-width="1" stroke-dasharray="3 3"/>
+        <text x="${vx1+95}" y="${groundY+94}" fill="#FFB76B" font-family="JetBrains Mono" font-size="13" font-weight="500">9× wider</text>`;
+      svg+=`</svg>`;
+      host.innerHTML=svg;
+    }
+  }
+  btnV.addEventListener('click',e=>{e.stopPropagation();render('volcano')});
+  btnC.addEventListener('click',e=>{e.stopPropagation();render('canyon')});
+  render('volcano');
+};
+window.slideInits[3]=function(){
+  setPageCamera(3);if(solarWind){solarWind.visible=false;ionTail.visible=false;}
+  const host=document.getElementById('s3');
+  if(host.dataset.bound)return;host.dataset.bound='1';
+  const pEl=document.getElementById('s3p');
+  const pBar=document.getElementById('s3pbar');
+  const wEl=document.getElementById('s3w');
+  const wBar=document.getElementById('s3wbar');
+  const slider=document.getElementById('s3slider');
+  const eraBtns=host.querySelectorAll('.era-btn');
+  // t=0 noachian, t=100 amazonian
+  function apply(t){
+    const k=t/100;
+    // Ocean level: 1 at noachian, 0 at amazonian (with a dip at hesperian)
+    let ocean,press,water,atmosHex,atmosAmt;
+    if(k<0.5){
+      // noachian → hesperian
+      const m=k/0.5;
+      ocean = 1 - m*0.75;   // 1 → 0.25
+      press = 720 - m*600;  // 720 → 120
+      water = 1 - m*0.7;    // 1 → 0.3
+      const r=Math.round(0x4B + m*(0xE0-0x4B));
+      const g=Math.round(0xC4 + m*(0x6B-0xC4));
+      const b=Math.round(0xF0 + m*(0x3E-0xF0));
+      atmosHex='#'+[r,g,b].map(x=>x.toString(16).padStart(2,'0')).join('');
+      atmosAmt=0.55 - m*0.20;
+    } else {
+      const m=(k-0.5)/0.5;
+      ocean = 0.25 - m*0.25;   // 0.25 → 0
+      press = 120 - m*114;     // 120 → 6
+      water = 0.3 - m*0.28;
+      const r=Math.round(0xE0);
+      const g=Math.round(0x6B);
+      const b=Math.round(0x3E);
+      atmosHex='#E06B3E';
+      atmosAmt=0.35 - m*0.05;
+    }
+    marsUniforms.uOceanLevel.value=ocean;
+    marsUniforms.uAtmosColor.value.set(atmosHex);
+    marsUniforms.uAtmosAmount.value=atmosAmt;
+    pEl.textContent=Math.round(press)+' mbar';
+    pBar.style.width=Math.max(1,(press/720)*100)+'%';
+    pBar.style.background = ocean>0.5 ? 'var(--ocean)' : 'linear-gradient(90deg,var(--ocean),var(--accent))';
+    wEl.textContent = water>0.6?'全球覆盖':water>0.15?'局部溪流':'极少残存';
+    wBar.style.width=Math.max(1,water*100)+'%';
+    // dust color shift: icy blue at noachian → gold at amazonian
+    const positions=dust.geometry.attributes.position.array;
+    const colors=dust.geometry.attributes.color.array;
+    for(let i=0;i<colors.length/3;i++){
+      const isIcy = i%6===0; // some particles icy
+      if(isIcy){
+        colors[i*3]   = 0.75 + (1-k)*0.25;   // stays icy
+        colors[i*3+1] = 0.85 + (1-k)*0.15;
+        colors[i*3+2] = 1.0;
+      } else {
+        // interpolate icy→gold
+        colors[i*3]   = 0.75 + k*0.25;
+        colors[i*3+1] = 0.85 - k*0.15;
+        colors[i*3+2] = 1.0 - k*0.55;
+      }
+    }
+    dust.geometry.attributes.color.needsUpdate=true;
+  }
+  function setEra(era){
+    eraBtns.forEach(b=>b.classList.toggle('on',b.dataset.era===era));
+    const map={noachian:0,hesperian:50,amazonian:100};
+    slider.value=map[era];
+    apply(map[era]);
+  }
+  eraBtns.forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();setEra(b.dataset.era)}));
+  slider.addEventListener('input',e=>{e.stopPropagation();eraBtns.forEach(b=>b.classList.remove('on'));apply(+slider.value)});
+  slider.addEventListener('pointerdown',e=>e.stopPropagation());
+  setEra('noachian');
+};
+window.slideInits[4]=function(){
+  setPageCamera(4);buildSolarWind();solarWind.visible=true;ionTail.visible=true;
+  marsUniforms.uOceanLevel.value=0;marsUniforms.uAtmosColor.value.setHex(0xE06B3E);marsUniforms.uAtmosAmount.value=0.35;
+  const host=document.getElementById('s4');
+  if(host.dataset.bound)return;host.dataset.bound='1';
+  const slider=document.getElementById('s4slider');
+  const label=document.getElementById('s4sw');
+  function update(){
+    const v=+slider.value/100;
+    window.solarWindSetIntensity(v);
+    const desc=v<0.5?'微弱':v<1?'中等':v<1.5?'强烈':'极端';
+    label.textContent=v.toFixed(1)+'× · '+desc;
+  }
+  slider.addEventListener('input',e=>{e.stopPropagation();update()});
+  slider.addEventListener('pointerdown',e=>e.stopPropagation());
+  update();
+};
+window.slideInits[5]=function(){
+  setPageCamera(5);if(solarWind){solarWind.visible=false;ionTail.visible=false;}
+  const host=document.getElementById('s5');
+  const tags=host.querySelectorAll('.s5-tag');
+  const anchors=[0,1,2].map(i=>document.getElementById('s5anchor'+i));
+  // reset each time entering
+  tags.forEach(t=>t.classList.remove('on'));
+  anchors.forEach(a=>a.setAttribute('opacity','0'));
+  if(host.dataset.bound){
+    // auto-show all on re-entry for demo
+    setTimeout(()=>{anchors.forEach((a,i)=>setTimeout(()=>{a.setAttribute('opacity','1');tags[i].classList.add('on')},i*250));},400);
+    return;
+  }
+  host.dataset.bound='1';
+  tags.forEach((t,i)=>{
+    t.addEventListener('click',e=>{
+      e.stopPropagation();
+      t.classList.toggle('on');
+      anchors[i].setAttribute('opacity',t.classList.contains('on')?'1':'0');
+    });
+  });
+  // auto reveal all with stagger for visual demo
+  setTimeout(()=>{
+    anchors.forEach((a,i)=>setTimeout(()=>{a.setAttribute('opacity','1');tags[i].classList.add('on')},i*280));
+  },500);
+};
+window.slideInits[6]=function(){
+  setPageCamera(6);if(solarWind){solarWind.visible=false;ionTail.visible=false;}
+  const host=document.getElementById('s6');
+  const detail=document.getElementById('s6detail');
+  const nodesHost=document.getElementById('s6nodes');
+  const missions=[
+    {year:'1976',name:'海盗号',short:'Viking',desc:'<span style="color:var(--accent-2)">◆ 1976 · 海盗号</span><br/>首次成功在火星表面软着陆<br/>传回第一批地表照片',x:5},
+    {year:'1997',name:'火星探路者',short:'Pathfinder',desc:'<span style="color:var(--accent-2)">◆ 1997 · 火星探路者</span><br/>祝融号小车轮迹首次出现在火星<br/>发现 hematite 球形石头（灰丸）',x:18},
+    {year:'2004',name:'机遇/精神',short:'MER',desc:'<span style="color:var(--accent-2)">◆ 2004 · 双机遇号</span><br/>"石头在水中形成" 铭文<br/>铁证：火星曾有液态水',x:33},
+    {year:'2012',name:'好奇号',short:'Curiosity',desc:'<span style="color:var(--accent-2)">◆ 2012 · 好奇号</span><br/>盖尔陨石坑 · 古代湖泊底<br/>检出有机分子与甲烷周期波动',x:52},
+    {year:'2021',name:'毅力·祝融',short:'Perseverance',desc:'<span style="color:var(--accent-2)">◆ 2021 · 毅力号 + 祝融号</span><br/>杰泽罗三角洲钻取岩芯<br/>机智号完成人类首次他星飞行',x:70},
+    {year:'2033',name:'样品返回',short:'Sample Return',desc:'<span style="color:var(--accent-2)">◆ ~2033 · 样品返回</span><br/>毅力号封存的 30 支岩芯<br/>将被送回地球实验室分析',x:92},
+  ];
+  nodesHost.innerHTML='';
+  missions.forEach((m,i)=>{
+    const above = i%2===0;
+    const el=document.createElement('button');
+    el.className='s6-node '+(above?'above':'below');
+    el.style.left=m.x+'%';
+    // place dot on the line (top:50%); labels extend above or below
+    el.style.top = '50%';
+    el.innerHTML = above
+      ? `<div class="s6-name">${m.name}</div><div class="s6-year">${m.year}</div><div class="s6-dot"></div>`
+      : `<div class="s6-dot"></div><div class="s6-year">${m.year}</div><div class="s6-name">${m.name}</div>`;
+    el.addEventListener('click',e=>{
+      e.stopPropagation();
+      nodesHost.querySelectorAll('.s6-node').forEach(n=>n.classList.remove('on'));
+      el.classList.add('on');
+      detail.innerHTML=m.desc;
+    });
+    nodesHost.appendChild(el);
+  });
+  // highlight first on entry
+  setTimeout(()=>{nodesHost.querySelector('.s6-node').classList.add('on')},800);
+};
+
+/* start-slide jump AFTER slideInits all defined */
+if(startSlide>1){goto(startSlide-1);}
+
+</script>
+</body>
+</html>

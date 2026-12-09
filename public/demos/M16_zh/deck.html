@@ -1,0 +1,1631 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>借一座远山：庭院里的取景实验</title>
+<script>window.slideInits = window.slideInits || {};</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&family=Noto+Sans+SC:wght@300;400;500;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#131B16;
+    --ink:#E3E4D7;
+    --ink-dim:#B8BAA9;
+    --accent:#7E9578;      /* 苔绿 */
+    --accent-2:#9B8F74;    /* 木石 */
+    --scrim:#131B16;
+    --safe-x1:5%; --safe-x2:95%;
+    --safe-y1:8%; --safe-y2:92%;
+    --gap-s:12px; --gap-m:24px; --gap-l:48px;
+    --fs-min:16px;
+    --font-display:"Noto Serif SC","Songti SC",serif;
+    --font-body:"Noto Sans SC","PingFang SC",sans-serif;
+    --font-mono:"JetBrains Mono",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;background:var(--bg);color:var(--ink);font-family:var(--font-body);overflow:hidden}
+
+  /* ===== 全局背景层 ===== */
+  #bg-layer{
+    position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:var(--bg);
+    overflow:hidden;
+  }
+  #bg-mist{
+    position:absolute;inset:-6%;
+    background:
+      radial-gradient(ellipse 60% 45% at 30% 55%, rgba(126,149,120,0.06), transparent 70%),
+      radial-gradient(ellipse 70% 55% at 75% 40%, rgba(155,143,116,0.05), transparent 70%),
+      radial-gradient(ellipse 90% 60% at 50% 100%, rgba(19,27,22,0.9), transparent 70%);
+    animation:mistBreath 18s ease-in-out infinite;
+  }
+  @keyframes mistBreath{
+    0%,100%{opacity:0.9;transform:translateX(0)}
+    50%{opacity:1;transform:translateX(-0.6%)}
+  }
+  #bg-vignette{
+    position:absolute;inset:0;
+    background:radial-gradient(ellipse 90% 70% at 50% 50%, transparent 40%, rgba(0,0,0,0.35) 100%);
+  }
+
+  /* ===== 舞台与画布 ===== */
+  .stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+  .deck{
+    position:relative;width:1280px;height:720px;overflow:hidden;
+    background:var(--bg);
+    transform-origin:center center;
+    box-shadow:0 30px 80px rgba(0,0,0,0.5);
+  }
+
+  /* ===== 幻灯页 ===== */
+  .slide{
+    position:absolute;inset:0;
+    opacity:0;visibility:hidden;pointer-events:none;
+    transition:opacity 380ms ease;
+  }
+  .slide.active{opacity:1;visibility:visible;pointer-events:auto}
+
+  /* 单张 garden.png 通过每页一个 .photo-holder 承载，用 clip-path / transform / 遮罩控制取景 */
+  .photo{
+    position:absolute;inset:0;
+    background:url('assets/garden.webp') center/cover no-repeat;
+    background-color:var(--bg);
+    will-change:transform,clip-path,filter;
+    transition:transform 900ms cubic-bezier(.4,0,.2,1), clip-path 900ms cubic-bezier(.4,0,.2,1), filter 900ms ease, opacity 900ms ease;
+  }
+  .photo.basin{background:url('assets/basin.webp') center/cover no-repeat}
+
+  /* 通用 scrim（阅读侧→主体侧 渐变，同色收口） */
+  .scrim-left{
+    position:absolute;top:0;bottom:0;left:0;
+    background:linear-gradient(90deg,
+      rgba(19,27,22,0.94) 0%,
+      rgba(19,27,22,0.94) 40%,
+      rgba(19,27,22,0.6) 75%,
+      rgba(19,27,22,0) 100%);
+    pointer-events:none;
+  }
+  .scrim-bottom{
+    position:absolute;left:0;right:0;bottom:0;height:38%;
+    background:linear-gradient(0deg,
+      rgba(19,27,22,0.9) 0%,
+      rgba(19,27,22,0.5) 55%,
+      rgba(19,27,22,0) 100%);
+    pointer-events:none;
+  }
+
+  /* 阅读区容器 */
+  .reading{
+    position:absolute;
+    z-index:5;
+    color:var(--ink);
+  }
+
+  /* 标题 & 文案 */
+  h1.title{
+    font-family:var(--font-display);
+    font-weight:700;
+    letter-spacing:0.02em;
+    line-height:1.15;
+  }
+  h2.page-title{
+    font-family:var(--font-display);
+    font-weight:600;
+    font-size:34px;
+    letter-spacing:0.04em;
+    line-height:1.25;
+    color:var(--ink);
+  }
+  .subtitle{
+    font-family:var(--font-body);
+    font-weight:300;
+    color:var(--ink-dim);
+    letter-spacing:0.15em;
+  }
+  .body-text{
+    font-family:var(--font-body);
+    font-weight:400;
+    font-size:20px;
+    line-height:1.7;
+    color:var(--ink-dim);
+    letter-spacing:0.02em;
+  }
+  .caption{
+    font-family:var(--font-mono);
+    font-size:14px;
+    letter-spacing:0.08em;
+    color:var(--accent-2);
+  }
+  .accent-line{
+    display:inline-block;width:36px;height:1px;
+    background:var(--accent);vertical-align:middle;
+    margin-right:12px;
+  }
+
+  /* ===== HUD 页码/进度 ===== */
+  .hud{
+    position:absolute;left:0;right:0;bottom:0;
+    height:44px;z-index:50;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 32px;
+    font-family:var(--font-mono);font-size:12px;letter-spacing:0.14em;
+    color:var(--ink-dim);
+    pointer-events:none;
+  }
+  .hud .brand{opacity:0.6}
+  .hud .pager{display:flex;align-items:center;gap:14px;pointer-events:auto}
+  .hud .pager .idx{color:var(--accent);font-weight:500}
+  .hud .progress{
+    position:absolute;left:32px;right:120px;bottom:22px;height:1px;
+    background:rgba(227,228,215,0.12);
+  }
+  .hud .progress::after{
+    content:'';position:absolute;left:0;top:0;height:100%;
+    background:var(--accent);
+    width:var(--pw,0%);
+    transition:width 500ms cubic-bezier(.4,0,.2,1);
+  }
+  .hud .nav-btn{
+    width:22px;height:22px;border:1px solid rgba(227,228,215,0.25);
+    background:transparent;color:var(--ink-dim);
+    font-family:var(--font-mono);font-size:11px;
+    cursor:pointer;border-radius:0;padding:0;line-height:20px;
+    transition:all 200ms ease;
+  }
+  .hud .nav-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+  /* 入场编排（每页可用） */
+  .reveal{opacity:0;transform:translateY(14px);filter:blur(4px)}
+  .slide.active .reveal{animation:rev 700ms cubic-bezier(.2,.7,.2,1) both}
+  .slide.active .reveal.d1{animation-delay:220ms}
+  .slide.active .reveal.d2{animation-delay:360ms}
+  .slide.active .reveal.d3{animation-delay:500ms}
+  .slide.active .reveal.d4{animation-delay:640ms}
+  @keyframes rev{to{opacity:1;transform:translateY(0);filter:blur(0)}}
+
+  /* 控件通用 */
+  .ctl{
+    font-family:var(--font-body);font-size:14px;
+    color:var(--ink);letter-spacing:0.06em;
+    background:rgba(19,27,22,0.7);
+    border:1px solid rgba(227,228,215,0.18);
+    padding:8px 14px;cursor:pointer;
+    transition:all 200ms ease;
+    user-select:none;
+  }
+  .ctl:hover{border-color:var(--accent);color:var(--accent)}
+  .ctl.active{background:rgba(126,149,120,0.18);border-color:var(--accent);color:var(--ink)}
+
+  /* 通用工具 */
+  .row{display:flex;gap:var(--gap-m);align-items:center}
+  .col{display:flex;flex-direction:column}
+  .mt-s{margin-top:var(--gap-s)} .mt-m{margin-top:var(--gap-m)} .mt-l{margin-top:var(--gap-l)}
+</style>
+</head>
+<body>
+
+<div id="bg-layer">
+  <div id="bg-mist"></div>
+  <div id="bg-vignette"></div>
+</div>
+
+<div class="stage">
+  <div class="deck" id="deck">
+
+    <!-- SLIDE 1: 封面 —— 借一座远山：庭院里的取景实验 -->
+    <section class="slide active" data-slide="1">
+      <style>
+        #s1 .photo{
+          /* 全图铺满，稍偏右；仅轻推 2%（scale 1→1.02） */
+          background-position:60% 50%;
+          transform:scale(1.001);
+        }
+        .slide.active#s1 .photo,
+        #s1.slide.active .photo{
+          animation:s1push 1800ms cubic-bezier(.4,0,.2,1) forwards;
+        }
+        @keyframes s1push{
+          0%{transform:scale(1);background-position:60% 50%}
+          100%{transform:scale(1.02);background-position:58% 50%}
+        }
+        /* 阅读侧 scrim：从 x=0 到 x=45% 收口 */
+        #s1 .scrim-left{ left:0; width:45%; }
+        /* 底部轻微压暗托住页脚 */
+        #s1 .scrim-bottom{ height:14%; }
+
+        #s1 .reading{
+          left:5%; top:16%; width:33%;
+        }
+        #s1 h1.title{
+          font-size:58px; line-height:1.12; letter-spacing:0.04em;
+          font-weight:700;
+        }
+        #s1 .kicker{
+          font-family:var(--font-mono); font-size:13px;
+          letter-spacing:0.32em; color:var(--accent);
+          margin-bottom:22px;
+        }
+        #s1 .sub{
+          font-family:var(--font-display); font-weight:400;
+          font-size:22px; color:var(--ink-dim);
+          margin-top:22px; letter-spacing:0.08em; line-height:1.6;
+        }
+        #s1 .quote{
+          margin-top:36px;
+          font-family:var(--font-display); font-weight:400; font-style:italic;
+          font-size:18px; color:var(--accent-2);
+          line-height:1.7; letter-spacing:0.02em;
+          border-left:1px solid rgba(126,149,120,0.4);
+          padding-left:14px;
+          max-width:280px;
+        }
+        /* 景深锚点 —— 右侧三个可点亮锚点 */
+        #s1 .anchor{
+          position:absolute; z-index:8;
+          cursor:pointer; user-select:none;
+        }
+        #s1 .anchor .dot{
+          width:14px;height:14px;border-radius:50%;
+          background:var(--accent);
+          border:2px solid rgba(227,228,215,0.85);
+          box-shadow:0 0 0 4px rgba(19,27,22,0.6), 0 0 18px rgba(126,149,120,0.7);
+          transition:transform 300ms ease, box-shadow 300ms ease;
+          animation:s1dotBreathe 3.6s ease-in-out infinite;
+        }
+        @keyframes s1dotBreathe{
+          0%,100%{box-shadow:0 0 0 4px rgba(19,27,22,0.6), 0 0 18px rgba(126,149,120,0.7); transform:scale(1)}
+          50%{box-shadow:0 0 0 7px rgba(19,27,22,0.7), 0 0 28px rgba(126,149,120,1); transform:scale(1.15)}
+        }
+        #s1 .anchor:hover .dot,
+        #s1 .anchor.on .dot{
+          transform:scale(1.4);
+          box-shadow:0 0 0 5px rgba(126,149,120,0.28), 0 0 22px rgba(126,149,120,0.8);
+        }
+        #s1 .anchor .lbl{
+          position:absolute; left:20px; top:-4px;
+          font-family:var(--font-mono); font-size:12px;
+          letter-spacing:0.24em; color:var(--ink-dim);
+          white-space:nowrap;
+          opacity:0; transform:translateX(-6px);
+          transition:opacity 300ms ease, transform 300ms ease;
+        }
+        #s1 .anchor:hover .lbl,
+        #s1 .anchor.on .lbl{ opacity:1; transform:translateX(0); color:var(--accent) }
+
+        /* 深度范围指示：三段水平线 */
+        #s1 .range{
+          position:absolute; z-index:7; pointer-events:none;
+          opacity:0; transition:opacity 400ms ease;
+        }
+        #s1 .range.on{ opacity:1 }
+        #s1 .range svg{ display:block; overflow:visible }
+
+        #s1 .footnote{
+          position:absolute; left:5%; bottom:8%;
+          font-family:var(--font-mono); font-size:12px;
+          letter-spacing:0.18em; color:rgba(227,228,215,0.5);
+        }
+      </style>
+
+      <div id="s1" style="position:absolute;inset:0">
+        <div class="photo"></div>
+        <div class="scrim-left"></div>
+        <div class="scrim-bottom"></div>
+
+        <div class="reading">
+          <div class="kicker reveal d1">SHAKKEI · 借景实验 № 01</div>
+          <h1 class="title reveal d2">借一座<br/>远山</h1>
+          <div class="sub reveal d3">庭院里的<br/>取景实验</div>
+          <div class="quote reveal d4">边框之内，<br/>空间比面积更辽阔。</div>
+        </div>
+
+        <!-- 三层景深锚点 -->
+        <div class="anchor reveal d3" data-layer="near" style="left:66%;top:72%">
+          <div class="dot"></div><div class="lbl">近 · 木缘</div>
+        </div>
+        <div class="anchor reveal d3" data-layer="mid" style="left:62%;top:56%">
+          <div class="dot"></div><div class="lbl">中 · 苔石</div>
+        </div>
+        <div class="anchor reveal d3" data-layer="far" style="left:78%;top:20%">
+          <div class="dot"></div><div class="lbl">远 · 雾山</div>
+        </div>
+
+        <!-- 深度范围线：仅在锚点激活时描出该层 -->
+        <div class="range" id="s1-range-near" style="left:0;right:0;top:68%;height:8%">
+          <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <line x1="42" y1="50" x2="96" y2="50" stroke="#7E9578" stroke-width="0.6" stroke-dasharray="2 1.5" opacity="0.8"/>
+            <circle cx="42" cy="50" r="1.2" fill="#7E9578"/>
+            <circle cx="96" cy="50" r="1.2" fill="#7E9578"/>
+          </svg>
+        </div>
+        <div class="range" id="s1-range-mid" style="left:0;right:0;top:52%;height:8%">
+          <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <line x1="42" y1="50" x2="96" y2="50" stroke="#7E9578" stroke-width="0.6" stroke-dasharray="2 1.5" opacity="0.8"/>
+            <circle cx="42" cy="50" r="1.2" fill="#7E9578"/>
+            <circle cx="96" cy="50" r="1.2" fill="#7E9578"/>
+          </svg>
+        </div>
+        <div class="range" id="s1-range-far" style="left:0;right:0;top:16%;height:8%">
+          <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <line x1="42" y1="50" x2="96" y2="50" stroke="#7E9578" stroke-width="0.6" stroke-dasharray="2 1.5" opacity="0.8"/>
+            <circle cx="42" cy="50" r="1.2" fill="#7E9578"/>
+            <circle cx="96" cy="50" r="1.2" fill="#7E9578"/>
+          </svg>
+        </div>
+
+        <div class="footnote reveal d4">A PAPER ON FRAMING · 2025</div>
+      </div>
+    </section>
+
+    <script>
+    window.slideInits[1] = function(section){
+      if(section.dataset.inited) return;
+      section.dataset.inited = '1';
+      const anchors = section.querySelectorAll('.anchor');
+      anchors.forEach(a=>{
+        a.addEventListener('click', (e)=>{
+          e.stopPropagation();
+          const layer = a.dataset.layer;
+          const wasOn = a.classList.contains('on');
+          // 单点切换：点击某项只描出该层，其他保持不变（不涂黑其余）
+          a.classList.toggle('on');
+          const range = section.querySelector('#s1-range-'+layer);
+          if(range) range.classList.toggle('on', a.classList.contains('on'));
+        });
+      });
+    };
+    </script>
+
+    <!-- SLIDE 2: 对比 —— 框住，与遮住 -->
+    <section class="slide" data-slide="2">
+      <style>
+        #s2 .photo{
+          /* 全图铺满，稍偏右；本页允许两条框景竖线改变"可见开口"，用 mask 实现 */
+          background-position:60% 50%;
+          transform:scale(1.06);
+          background-size:116% auto; /* 稍大，留出拖拽余量 */
+        }
+        #s2 .scrim-left{ left:0; width:38%; }
+
+        #s2 .reading{
+          left:5%; top:14%; width:26%;
+        }
+        #s2 .kicker{
+          font-family:var(--font-mono); font-size:12px;
+          letter-spacing:0.32em; color:var(--accent);
+          margin-bottom:20px;
+        }
+        #s2 h2.page-title{
+          font-size:36px; line-height:1.2; letter-spacing:0.04em;
+          font-weight:600;
+        }
+        #s2 .body-text{ margin-top:24px; max-width:280px; }
+        #s2 .readout{
+          margin-top:32px;
+          font-family:var(--font-mono); font-size:13px;
+          color:var(--accent-2); letter-spacing:0.12em;
+        }
+        #s2 .readout .num{ color:var(--accent); font-size:22px; font-weight:500; margin:0 4px; }
+        #s2 .hint{
+          margin-top:20px; font-size:14px; color:var(--ink-dim);
+          font-family:var(--font-body);
+          letter-spacing:0.06em;
+        }
+
+        /* 大窗 —— 承载"框景"的容器 */
+        #s2 .window{
+          position:absolute;
+          left:38%; top:8%;
+          width:57%; height:84%;
+          overflow:hidden;
+          z-index:3;
+        }
+        #s2 .window .photo{
+          /* 窗内的照片，与外层共享同一张；坐标一致，不缩略 */
+          position:absolute;
+          /* 使用同 background-position，保证山在原坐标 */
+          left:0; top:0; right:0; bottom:0;
+        }
+        /* 外层不再显示照片——用 window 承载 */
+        #s2 > #s2-inner > .photo-bg{ display:none }
+
+        /* 框景竖线（可拖） */
+        #s2 .frame-line{
+          position:absolute; top:0; bottom:0;
+          width:2px; background:var(--accent);
+          cursor:ew-resize; z-index:20;
+          box-shadow:0 0 0 1px rgba(19,27,22,0.9), 0 0 12px rgba(126,149,120,0.5);
+          touch-action:none;
+        }
+        #s2 .frame-line::before{
+          content:'';position:absolute;left:50%;top:50%;
+          transform:translate(-50%,-50%);
+          width:24px;height:44px;
+          background:rgba(19,27,22,0.85);
+          border:1px solid var(--accent);
+          border-radius:2px;
+          pointer-events:none;
+        }
+        #s2 .frame-line::after{
+          content:'≡';position:absolute;left:50%;top:50%;
+          transform:translate(-50%,-50%);
+          color:var(--accent);font-size:16px;font-weight:700;
+          pointer-events:none;font-family:var(--font-mono);
+        }
+        /* 框外遮罩：左右两块从 scrim 同色柔化到透明 */
+        #s2 .mask-l, #s2 .mask-r{
+          position:absolute; top:0; bottom:0;
+          background:linear-gradient(90deg, rgba(19,27,22,0.98), rgba(19,27,22,0.92));
+          z-index:10; pointer-events:none;
+        }
+        #s2 .mask-l{ left:0; }
+        #s2 .mask-r{ right:0; }
+
+        /* 山脊坐标标注（不变） */
+        #s2 .ridge-mark{
+          position:absolute; z-index:15; pointer-events:none;
+          font-family:var(--font-mono); font-size:11px;
+          color:rgba(227,228,215,0.55); letter-spacing:0.14em;
+        }
+        #s2 .ridge-mark .tick{
+          display:inline-block;width:12px;height:1px;
+          background:rgba(227,228,215,0.55);vertical-align:middle;
+          margin-right:6px;
+        }
+      </style>
+
+      <div id="s2" style="position:absolute;inset:0">
+        <div id="s2-inner" style="position:absolute;inset:0">
+          <!-- 窗内的照片 -->
+          <div class="window">
+            <div class="photo"></div>
+            <!-- 遮罩 -->
+            <div class="mask-l" id="s2-mask-l"></div>
+            <div class="mask-r" id="s2-mask-r"></div>
+            <!-- 框景竖线 -->
+            <div class="frame-line" id="s2-line-l" style="left:15%"></div>
+            <div class="frame-line" id="s2-line-r" style="left:85%"></div>
+            <!-- 山脊坐标（在照片坐标系内固定） -->
+            <div class="ridge-mark" style="left:56%;top:14%"><span class="tick"></span>山脊 @ 56%</div>
+          </div>
+        </div>
+
+        <div class="scrim-left"></div>
+
+        <div class="reading">
+          <div class="kicker reveal d1">№ 02 · FRAMING</div>
+          <h2 class="page-title reveal d2">框住，<br/>与遮住。</h2>
+          <div class="body-text reveal d3">
+            拖动两条竖线，改变可见的开口。<br/>
+            取景改变注意范围，<br/>不改变照片中的山。
+          </div>
+          <div class="readout reveal d4">
+            开口宽度 <span class="num" id="s2-w">70</span>%<br/>
+            <span style="opacity:0.6">远山横坐标 <span class="num" id="s2-x">56</span>%</span>
+          </div>
+          <div class="hint reveal d4" style="opacity:0.7">← 拖动 ≡ 拖动 →</div>
+        </div>
+      </div>
+    </section>
+
+    <script>
+    window.slideInits[2] = function(section){
+      if(section.dataset.inited) return;
+      section.dataset.inited = '1';
+
+      const win = section.querySelector('.window');
+      const lineL = section.querySelector('#s2-line-l');
+      const lineR = section.querySelector('#s2-line-r');
+      const maskL = section.querySelector('#s2-mask-l');
+      const maskR = section.querySelector('#s2-mask-r');
+      const wOut = section.querySelector('#s2-w');
+      const xOut = section.querySelector('#s2-x');
+
+      // 用百分比作为内部坐标（相对 window 宽度）
+      let L = 15, R = 85;
+
+      function apply(){
+        lineL.style.left = L + '%';
+        lineR.style.left = R + '%';
+        maskL.style.width = L + '%';
+        maskR.style.width = (100 - R) + '%';
+        const w = R - L;
+        wOut.textContent = w.toFixed(0);
+        // 山脊横坐标 56% 相对 window，是否在开口内
+        const inFrame = 56 >= L && 56 <= R;
+        xOut.style.color = inFrame ? '' : 'rgba(227,120,120,0.9)';
+      }
+      apply();
+
+      function drag(lineEl, isLeft){
+        let dragging = false;
+        function onMove(e){
+          if(!dragging) return;
+          e.preventDefault();
+          const rect = win.getBoundingClientRect();
+          const x = (e.clientX - rect.left) / rect.width * 100;
+          if(isLeft){
+            L = Math.max(2, Math.min(x, R - 5));
+          } else {
+            R = Math.min(98, Math.max(x, L + 5));
+          }
+          apply();
+        }
+        function onUp(){ dragging = false; window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); }
+        lineEl.addEventListener('pointerdown', (e)=>{
+          e.stopPropagation();
+          dragging = true;
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        });
+      }
+      drag(lineL, true);
+      drag(lineR, false);
+    };
+    </script>
+
+    <!-- SLIDE 3: 观点/几何 —— 把几何单独拿出来 -->
+    <section class="slide" data-slide="3">
+      <style>
+        #s3 .scrim-left{ left:0; width:38%; }
+
+        /* 背景：极淡的庭院照片，作为"淡出"的残留氛围 */
+        #s3 .photo{
+          opacity:0.10;
+          filter:saturate(0.3) brightness(0.5);
+          background-position:60% 50%;
+        }
+
+        #s3 .reading{
+          left:5%; top:14%; width:26%;
+        }
+        #s3 .kicker{
+          font-family:var(--font-mono); font-size:12px;
+          letter-spacing:0.32em; color:var(--accent);
+          margin-bottom:20px;
+        }
+        #s3 h2.page-title{
+          font-size:34px; line-height:1.22; letter-spacing:0.04em;
+          font-weight:600;
+        }
+        #s3 .body-text{ margin-top:24px; max-width:280px; }
+        #s3 .readout{
+          margin-top:28px;
+          font-family:var(--font-mono); font-size:13px;
+          color:var(--accent-2); letter-spacing:0.12em;
+          line-height:2.0;
+        }
+        #s3 .readout .k{ color:rgba(227,228,215,0.55); margin-right:8px; }
+        #s3 .readout .num{ color:var(--accent); font-size:18px; font-weight:500; }
+        #s3 .hint{
+          margin-top:22px; font-size:14px; color:var(--ink-dim);
+          letter-spacing:0.06em;
+        }
+
+        /* 几何画布容器 */
+        #s3 .geo{
+          position:absolute;
+          left:38%; top:8%;
+          width:57%; height:84%;
+          z-index:5;
+        }
+        #s3 .geo-label{
+          position:absolute;
+          top:8px; left:12px;
+          font-family:var(--font-mono); font-size:11px;
+          letter-spacing:0.22em; color:rgba(126,149,120,0.7);
+        }
+        #s3 svg.geo-svg{
+          width:100%; height:100%;
+          display:block;
+          overflow:visible;
+        }
+        /* SVG 元素样式 */
+        #s3 .axis{ stroke:rgba(227,228,215,0.18); stroke-width:0.5; stroke-dasharray:2 3; }
+        #s3 .col{ fill:#5a5142; stroke:#3d382e; stroke-width:0.6; }
+        #s3 .col-shadow{ fill:rgba(0,0,0,0.35); }
+        #s3 .ridge{ fill:none; stroke:#7E9578; stroke-width:1.4; stroke-linecap:round; }
+        #s3 .ridge-fill{ fill:url(#ridgeGrad); opacity:0.35; }
+        #s3 .visible-band{ fill:rgba(126,149,120,0.14); stroke:rgba(126,149,120,0.5); stroke-width:0.5; stroke-dasharray:2 2; }
+        #s3 .ray{ stroke:#7E9578; stroke-width:1.2; fill:none; }
+        #s3 .ray-blocked{ stroke:#9B8F74; stroke-width:1.0; stroke-dasharray:3 3; opacity:0.7; fill:none; }
+        #s3 .ray-hidden{ stroke:rgba(227,120,120,0.5); stroke-width:0.8; stroke-dasharray:1 3; fill:none; }
+        #s3 .eye{ fill:#E3E4D7; stroke:#7E9578; stroke-width:1.4; cursor:ew-resize; }
+        #s3 .eye-glow{ fill:rgba(227,228,215,0.15); }
+        #s3 .pt{ fill:#7E9578; }
+        #s3 .lbl{ font-family:'JetBrains Mono',monospace; font-size:11px; fill:rgba(227,228,215,0.75); letter-spacing:0.08em; }
+        #s3 .lbl-accent{ fill:#7E9578; }
+        #s3 .eye-track{ stroke:rgba(227,228,215,0.15); stroke-width:0.6; stroke-dasharray:1 3; fill:none; }
+      </style>
+
+      <div id="s3" style="position:absolute;inset:0">
+        <div class="photo"></div>
+        <div class="scrim-left"></div>
+
+        <div class="reading">
+          <div class="kicker reveal d1">№ 03 · GEOMETRY</div>
+          <h2 class="page-title reveal d2">把几何<br/>单独拿出来。</h2>
+          <div class="body-text reveal d3">
+            抽象视锥示意：拖动视点 O，<br/>
+            过开口边缘的两条射线<br/>
+            与远景的交点实时重算。
+          </div>
+          <div class="readout reveal d4">
+            <span class="k">视点 x</span><span class="num" id="s3-ox">0.00</span><br/>
+            <span class="k">开口宽</span><span class="num" id="s3-gap">2.4</span><br/>
+            <span class="k">远景可见</span><span class="num" id="s3-vis">38</span>%
+          </div>
+          <div class="hint reveal d4" style="opacity:0.7">拖动 ● O · 沿水平线移动</div>
+        </div>
+
+        <div class="geo">
+          <div class="geo-label">FIG. 03 — 顶视几何实验（示意）</div>
+          <svg class="geo-svg" viewBox="0 0 1000 620" preserveAspectRatio="xMidYMid meet">
+            <defs>
+              <linearGradient id="ridgeGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#7E9578" stop-opacity="0.5"/>
+                <stop offset="100%" stop-color="#7E9578" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+
+            <!-- 底轴（视点移动轨道） -->
+            <line class="axis" x1="60" y1="500" x2="940" y2="500"/>
+
+            <!-- 远景山脊曲线（y ≈ 130 处一条起伏线）-->
+            <path class="ridge-fill" d="M 60 200 Q 200 130 340 180 T 620 150 T 900 190 L 940 200 L 940 260 L 60 260 Z"/>
+            <path class="ridge" id="s3-ridge" d="M 60 200 Q 200 130 340 180 T 620 150 T 900 190 L 940 200"/>
+
+            <!-- 可见段（动态） -->
+            <rect class="visible-band" id="s3-band" x="400" y="130" width="220" height="130"/>
+
+            <!-- 两根近柱（固定，作为开口边界）-->
+            <g id="s3-cols">
+              <ellipse class="col-shadow" cx="360" cy="425" rx="24" ry="6"/>
+              <rect class="col" x="345" y="330" width="30" height="95"/>
+              <ellipse class="col-shadow" cx="640" cy="425" rx="24" ry="6"/>
+              <rect class="col" x="625" y="330" width="30" height="95"/>
+              <text class="lbl" x="345" y="450">柱 A</text>
+              <text class="lbl" x="625" y="450">柱 B</text>
+            </g>
+
+            <!-- 视锥射线（4条：过柱A左右、过柱B左右）-->
+            <line class="ray" id="s3-ray1" x1="500" y1="500" x2="345" y2="330"/>
+            <line class="ray" id="s3-ray2" x1="500" y1="500" x2="375" y2="330"/>
+            <line class="ray" id="s3-ray3" x1="500" y1="500" x2="625" y2="330"/>
+            <line class="ray" id="s3-ray4" x1="500" y1="500" x2="655" y2="330"/>
+
+            <!-- 射线在远山处的隐藏延长线（虚线）-->
+            <line class="ray-hidden" id="s3-ext1" x1="345" y1="330" x2="345" y2="200"/>
+            <line class="ray-hidden" id="s3-ext2" x1="655" y1="330" x2="655" y2="200"/>
+
+            <!-- 视点轨道（水平线提示）-->
+            <line class="eye-track" x1="120" y1="500" x2="880" y2="500"/>
+
+            <!-- 视点 O -->
+            <circle class="eye-glow" id="s3-eye-glow" cx="500" cy="500" r="18"/>
+            <circle class="eye" id="s3-eye" cx="500" cy="500" r="8"/>
+            <text class="lbl lbl-accent" id="s3-eye-lbl" x="515" y="495">O</text>
+
+            <!-- 底部距离刻度 -->
+            <g class="lbl">
+              <text x="80" y="560">观察者</text>
+              <text x="820" y="560">远景 · 山脊</text>
+              <text x="440" y="595" text-anchor="middle">— 顶视图 · 距离向下递减 —</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <script>
+    window.slideInits[3] = function(section){
+      if(section.dataset.inited) return;
+      section.dataset.inited = '1';
+
+      const eye = section.querySelector('#s3-eye');
+      const eyeGlow = section.querySelector('#s3-eye-glow');
+      const eyeLbl = section.querySelector('#s3-eye-lbl');
+      const ray1 = section.querySelector('#s3-ray1');
+      const ray2 = section.querySelector('#s3-ray2');
+      const ray3 = section.querySelector('#s3-ray3');
+      const ray4 = section.querySelector('#s3-ray4');
+      const ext1 = section.querySelector('#s3-ext1');
+      const ext2 = section.querySelector('#s3-ext2');
+      const band = section.querySelector('#s3-band');
+      const oxOut = section.querySelector('#s3-ox');
+      const gapOut = section.querySelector('#s3-gap');
+      const visOut = section.querySelector('#s3-vis');
+
+      // SVG viewBox 是 1000x620
+      // 柱 A 中心 x=360, 柱 B 中心 x=640, 柱 y 范围 330..425
+      // 视点 y 固定 = 500, x 可变 [120, 880]
+      const COL_A_L = 345, COL_A_R = 375;
+      const COL_B_L = 625, COL_B_R = 655;
+      const COL_TOP = 330;   // 柱的远端（近山脊一端）
+      const EYE_Y = 500;
+      const RIDGE_Y = 200;   // 远山基准 y
+
+      let eyeX = 500;
+
+      function update(){
+        eye.setAttribute('cx', eyeX);
+        eyeGlow.setAttribute('cx', eyeX);
+        eyeLbl.setAttribute('x', eyeX + 15);
+
+        // 四条射线：从视点穿过柱的四个角
+        ray1.setAttribute('x1', eyeX); ray1.setAttribute('y1', EYE_Y);
+        ray1.setAttribute('x2', COL_A_L); ray1.setAttribute('y2', COL_TOP);
+        ray2.setAttribute('x1', eyeX); ray2.setAttribute('y1', EYE_Y);
+        ray2.setAttribute('x2', COL_A_R); ray2.setAttribute('y2', COL_TOP);
+        ray3.setAttribute('x1', eyeX); ray3.setAttribute('y1', EYE_Y);
+        ray3.setAttribute('x2', COL_B_L); ray3.setAttribute('y2', COL_TOP);
+        ray4.setAttribute('x1', eyeX); ray4.setAttribute('y1', EYE_Y);
+        ray4.setAttribute('x2', COL_B_R); ray4.setAttribute('y2', COL_TOP);
+
+        // 计算过开口边缘的射线与远山 (y=200) 的交点
+        // 使用过柱 A 右缘（开口左边缘）与柱 B 左缘（开口右边缘）
+        function rayXAtY(x1,y1,x2,y2, yTarget){
+          const t = (yTarget - y1) / (y2 - y1);
+          return x1 + t * (x2 - x1);
+        }
+        const visL = rayXAtY(eyeX, EYE_Y, COL_A_R, COL_TOP, RIDGE_Y);
+        const visR = rayXAtY(eyeX, EYE_Y, COL_B_L, COL_TOP, RIDGE_Y);
+        const bandL = Math.min(visL, visR);
+        const bandR = Math.max(visL, visR);
+
+        // 延长线（虚线）从柱顶延伸到远山
+        ext1.setAttribute('x1', COL_A_R); ext1.setAttribute('y1', COL_TOP);
+        ext1.setAttribute('x2', visL);   ext1.setAttribute('y2', RIDGE_Y);
+        ext2.setAttribute('x1', COL_B_L); ext2.setAttribute('y1', COL_TOP);
+        ext2.setAttribute('x2', visR);   ext2.setAttribute('y2', RIDGE_Y);
+
+        // 可见段高亮
+        band.setAttribute('x', bandL);
+        band.setAttribute('width', bandR - bandL);
+        band.setAttribute('y', 130);
+        band.setAttribute('height', RIDGE_Y - 130 + 30);
+
+        // 读数
+        // 归一化视点位置 [-1, 1]
+        const oxNorm = (eyeX - 500) / 380;
+        oxOut.textContent = oxNorm.toFixed(2);
+        // 开口宽（在远山处的宽度，SVG 单位）
+        const gapWidth = bandR - bandL;
+        gapOut.textContent = (gapWidth / 100).toFixed(2);
+        // 可见率（远山可视段相对整段 880 的比例）
+        visOut.textContent = Math.max(0, Math.min(100, gapWidth / 880 * 100)).toFixed(0);
+      }
+      update();
+
+      // 拖动视点
+      let dragging = false;
+      const svg = section.querySelector('svg.geo-svg');
+      function toSvgX(clientX){
+        const rect = svg.getBoundingClientRect();
+        return (clientX - rect.left) / rect.width * 1000;
+      }
+      function onMove(e){
+        if(!dragging) return;
+        e.preventDefault();
+        eyeX = Math.max(120, Math.min(880, toSvgX(e.clientX)));
+        update();
+      }
+      function onUp(){
+        dragging = false;
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+      }
+      eye.addEventListener('pointerdown', (e)=>{
+        e.stopPropagation();
+        dragging = true;
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
+      // 允许在轨道上点击跳转
+      section.querySelector('.eye-track').addEventListener('pointerdown', (e)=>{
+        e.stopPropagation();
+        eyeX = Math.max(120, Math.min(880, toSvgX(e.clientX)));
+        update();
+        dragging = true;
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
+    };
+    </script>
+
+    <!-- SLIDE 4: 案例 —— 石上有雨，水面有回应 -->
+    <section class="slide" data-slide="4">
+      <style>
+        #s4 .scrim-left{ left:0; width:42%; }
+
+        /* 背景铺 basin.png 全图 */
+        #s4 .photo{
+          background:url('assets/basin.webp') center/cover no-repeat;
+          background-position:60% 50%;
+          transform:scale(1.02);
+        }
+
+        #s4 .reading{
+          left:5%; top:14%; width:26%;
+        }
+        #s4 .kicker{
+          font-family:var(--font-mono); font-size:12px;
+          letter-spacing:0.32em; color:var(--accent);
+          margin-bottom:20px;
+        }
+        #s4 h2.page-title{
+          font-size:32px; line-height:1.28; letter-spacing:0.04em;
+          font-weight:600;
+        }
+        #s4 .body-text{ margin-top:22px; max-width:280px; }
+
+        /* 雨控 */
+        #s4 .rain-ctl{
+          margin-top:26px;
+          display:flex; flex-direction:column; gap:12px;
+        }
+        #s4 .rain-row{
+          display:flex; gap:10px; align-items:center;
+        }
+        #s4 .rain-row .lbl{
+          font-family:var(--font-mono); font-size:12px;
+          letter-spacing:0.16em; color:var(--ink-dim);
+          width:60px;
+        }
+        #s4 .btn{
+          font-family:var(--font-body); font-size:13px;
+          color:var(--ink); letter-spacing:0.08em;
+          background:rgba(19,27,22,0.75);
+          border:1px solid rgba(227,228,215,0.2);
+          padding:8px 14px; cursor:pointer;
+          transition:all 200ms ease;
+          user-select:none;
+        }
+        #s4 .btn:hover{ border-color:var(--accent); color:var(--accent) }
+        #s4 .btn.active{
+          background:rgba(126,149,120,0.18);
+          border-color:var(--accent);
+          color:var(--ink);
+        }
+        #s4 .readout{
+          margin-top:22px;
+          font-family:var(--font-mono); font-size:12px;
+          color:var(--accent-2); letter-spacing:0.14em;
+          line-height:1.9;
+        }
+        #s4 .readout .k{ color:rgba(227,228,215,0.55); margin-right:8px }
+        #s4 .readout .num{ color:var(--accent); font-size:15px; font-weight:500 }
+        #s4 .hint{
+          margin-top:18px; font-size:13px; color:var(--ink-dim);
+          letter-spacing:0.06em; opacity:0.75;
+        }
+
+        /* 涟漪 canvas —— 覆盖在水面上，clip 到椭圆 */
+        #s4 .ripple-canvas{
+          position:absolute;
+          /* 覆盖 basin 右半椭圆水面区域 */
+          left:38%; top:8%;
+          width:62%; height:84%;
+          z-index:6;
+          pointer-events:auto;
+          cursor:crosshair;
+          touch-action:none;
+        }
+      </style>
+
+      <div id="s4" style="position:absolute;inset:0">
+        <div class="photo"></div>
+        <div class="scrim-left"></div>
+
+        <!-- 涟漪 canvas：绘制涟漪 + 椭圆水面 mask -->
+        <canvas class="ripple-canvas" id="s4-canvas" width="1240" height="820"></canvas>
+
+        <div class="reading">
+          <div class="kicker reveal d1">№ 04 · RAIN</div>
+          <h2 class="page-title reveal d2">石上有雨，<br/>水面有回应。</h2>
+          <div class="body-text reveal d3">
+            点击水面，生成一个<br/>
+            向外扩散并衰减的波环。<br/>
+            石壁保持静止。
+          </div>
+
+          <div class="rain-ctl reveal d4">
+            <div class="rain-row">
+              <div class="lbl">雨势</div>
+              <button class="btn" data-rain="stop">停雨</button>
+              <button class="btn active" data-rain="light">小雨</button>
+            </div>
+            <div class="rain-row">
+              <div class="lbl">操作</div>
+              <button class="btn" id="s4-reset">重置清水</button>
+            </div>
+          </div>
+
+          <div class="readout reveal d4">
+            <span class="k">波数</span><span class="num" id="s4-count">0</span><br/>
+            <span class="k">雨势</span><span class="num" id="s4-mode">小雨</span>
+          </div>
+          <div class="hint reveal d4">点击椭圆水面 · 石壁不响应</div>
+        </div>
+      </div>
+    </section>
+
+    <script>
+    window.slideInits[4] = function(section){
+      if(section.dataset.inited) return;
+      section.dataset.inited = '1';
+
+      const canvas = section.querySelector('#s4-canvas');
+      const ctx = canvas.getContext('2d');
+      // 内部逻辑分辨率固定 1240x820，DPR 上限 1.5
+      const W = 1240, H = 820;
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      ctx.scale(dpr, dpr);
+
+      // 椭圆水面（相对 canvas 坐标 W x H）
+      // 从 basin.png 观察：水面在 canvas 中心偏右下
+      const water = { cx: 660, cy: 420, rx: 420, ry: 240 };
+
+      function inWater(x, y){
+        const dx = (x - water.cx) / water.rx;
+        const dy = (y - water.cy) / water.ry;
+        return dx*dx + dy*dy <= 1.0;
+      }
+
+      // 涟漪列表
+      const ripples = [];
+      let totalDrops = 0;
+
+      function spawnRipple(x, y, opts={}){
+        ripples.push({
+          x, y,
+          r: opts.r0 || 3,
+          v: opts.v || 60,       // px/s
+          life: 0,
+          maxLife: opts.maxLife || 2.4,
+          strength: opts.strength || 1.0,
+        });
+        totalDrops++;
+        section.querySelector('#s4-count').textContent = totalDrops;
+      }
+
+      // 点击水面生成涟漪
+      canvas.addEventListener('pointerdown', (e)=>{
+        e.stopPropagation();
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width * W;
+        const y = (e.clientY - rect.top) / rect.height * H;
+        if(inWater(x, y)){
+          spawnRipple(x, y);
+        }
+      });
+
+      // 雨势控制
+      let rainMode = 'light'; // 'stop' | 'light'
+      let rainAccum = 0;
+      const btns = section.querySelectorAll('.btn[data-rain]');
+      btns.forEach(b=>{
+        b.addEventListener('click', (e)=>{
+          e.stopPropagation();
+          btns.forEach(x=>x.classList.remove('active'));
+          b.classList.add('active');
+          rainMode = b.dataset.rain;
+          section.querySelector('#s4-mode').textContent = (rainMode==='light' ? '小雨' : '停雨');
+        });
+      });
+      section.querySelector('#s4-reset').addEventListener('click', (e)=>{
+        e.stopPropagation();
+        ripples.length = 0;
+        totalDrops = 0;
+        section.querySelector('#s4-count').textContent = '0';
+      });
+
+      // 随机在水面内取点
+      function randomWaterPoint(){
+        for(let i=0;i<20;i++){
+          const a = Math.random()*Math.PI*2;
+          const r = Math.sqrt(Math.random());
+          const x = water.cx + Math.cos(a)*water.rx*r;
+          const y = water.cy + Math.sin(a)*water.ry*r;
+          return {x,y};
+        }
+        return {x:water.cx, y:water.cy};
+      }
+
+      // 主循环
+      let last = performance.now();
+      let running = true;
+
+      function frame(now){
+        if(!running) return;
+        const dt = Math.min(0.05, (now - last)/1000);
+        last = now;
+
+        // 自动降雨
+        if(rainMode === 'light'){
+          rainAccum += dt;
+          // 小雨：约每 900ms 一滴
+          while(rainAccum > 0.9){
+            rainAccum -= 0.9;
+            const p = randomWaterPoint();
+            spawnRipple(p.x, p.y, {r0:2, v:55, maxLife:2.0, strength:0.9});
+          }
+        }
+
+        // 更新涟漪
+        for(let i=ripples.length-1;i>=0;i--){
+          const r = ripples[i];
+          r.life += dt;
+          r.r += r.v * dt;
+          if(r.life >= r.maxLife) ripples.splice(i,1);
+        }
+
+        // 绘制
+        ctx.clearRect(0,0,W,H);
+
+        // 用椭圆 clip 约束涟漪只在水面内
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(water.cx, water.cy, water.rx, water.ry, 0, 0, Math.PI*2);
+        ctx.clip();
+
+        for(const r of ripples){
+          const t = r.life / r.maxLife;
+          const alpha = Math.max(0, (1 - t)) * 0.75 * r.strength;
+          if(alpha < 0.01) continue;
+
+          // 主波环
+          ctx.beginPath();
+          ctx.ellipse(r.x, r.y, r.r, r.r * 0.55, 0, 0, Math.PI*2);
+          ctx.strokeStyle = `rgba(227,228,215,${alpha})`;
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+
+          // 次波环（滞后、更淡）
+          if(r.r > 20){
+            const r2 = r.r * 0.65;
+            ctx.beginPath();
+            ctx.ellipse(r.x, r.y, r2, r2 * 0.55, 0, 0, Math.PI*2);
+            ctx.strokeStyle = `rgba(126,149,120,${alpha*0.55})`;
+            ctx.lineWidth = 1.0;
+            ctx.stroke();
+          }
+
+          // 落点亮点（仅开头短促）
+          if(t < 0.15){
+            ctx.beginPath();
+            ctx.arc(r.x, r.y, 3, 0, Math.PI*2);
+            ctx.fillStyle = `rgba(227,228,215,${(0.15-t)*4})`;
+            ctx.fill();
+          }
+        }
+
+        ctx.restore();
+
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+
+      // 离页暂停
+      window.addEventListener('slidechange', (e)=>{
+        if(e.detail.to !== 4){
+          running = false;
+        } else {
+          if(!running){
+            running = true;
+            last = performance.now();
+            requestAnimationFrame(frame);
+          }
+        }
+      });
+    };
+    </script>
+
+    <!-- SLIDE 5: 对比 —— 同一张图，三种选择 -->
+    <section class="slide" data-slide="5">
+      <style>
+        #s5 .scrim-left{ left:0; width:38%; }
+
+        #s5 .reading{
+          left:5%; top:14%; width:26%;
+        }
+        #s5 .kicker{
+          font-family:var(--font-mono); font-size:12px;
+          letter-spacing:0.32em; color:var(--accent);
+          margin-bottom:20px;
+        }
+        #s5 h2.page-title{
+          font-size:34px; line-height:1.22; letter-spacing:0.04em;
+          font-weight:600;
+        }
+        #s5 .body-text{ margin-top:22px; max-width:280px; }
+
+        /* 三个取景预设 */
+        #s5 .presets{
+          margin-top:32px;
+          display:flex; flex-direction:column; gap:14px;
+        }
+        #s5 .preset{
+          border:1px solid rgba(227,228,215,0.18);
+          background:rgba(19,27,22,0.6);
+          padding:14px 16px;
+          cursor:pointer; user-select:none;
+          transition:all 250ms ease;
+          display:flex; justify-content:space-between; align-items:center;
+        }
+        #s5 .preset:hover{
+          border-color:rgba(126,149,120,0.6);
+        }
+        #s5 .preset.active{
+          border-color:var(--accent);
+          background:rgba(126,149,120,0.14);
+        }
+        #s5 .preset .name{
+          font-family:var(--font-display); font-weight:600;
+          font-size:18px; color:var(--ink);
+          letter-spacing:0.08em;
+        }
+        #s5 .preset .desc{
+          font-family:var(--font-body); font-size:12px;
+          color:var(--ink-dim); letter-spacing:0.06em;
+          margin-top:4px;
+        }
+        #s5 .preset .tag{
+          font-family:var(--font-mono); font-size:11px;
+          letter-spacing:0.18em; color:var(--accent-2);
+        }
+        #s5 .preset.active .tag{ color:var(--accent) }
+
+        #s5 .readout{
+          margin-top:20px;
+          font-family:var(--font-mono); font-size:12px;
+          color:var(--accent-2); letter-spacing:0.14em;
+          line-height:1.9;
+        }
+        #s5 .readout .k{ color:rgba(227,228,215,0.55); margin-right:8px }
+        #s5 .readout .num{ color:var(--accent); font-size:14px }
+
+        /* 主窗 —— 承载 garden 大图 + 框边 */
+        #s5 .window{
+          position:absolute;
+          left:38%; top:8%;
+          width:57%; height:84%;
+          overflow:hidden;
+          z-index:3;
+        }
+        #s5 .window .photo{
+          position:absolute; inset:0;
+          transition:transform 900ms cubic-bezier(.4,0,.2,1);
+          transform-origin:center center;
+        }
+        /* 框边（细金线） */
+        #s5 .frame{
+          position:absolute;
+          border:1px solid rgba(227,228,215,0.55);
+          box-shadow:0 0 0 1px rgba(19,27,22,0.7), 0 0 24px rgba(126,149,120,0.15);
+          transition:all 900ms cubic-bezier(.4,0,.2,1);
+          pointer-events:none;
+          z-index:10;
+        }
+        /* 框外柔化遮罩（用 box-shadow inset 或四个方向 scrim 实现；这里用 inset shadow） */
+        #s5 .dim-outside{
+          position:absolute; inset:0;
+          pointer-events:none;
+          z-index:9;
+          transition:box-shadow 900ms cubic-bezier(.4,0,.2,1);
+          /* box-shadow inset 的偏移量与 frame 相对 window 中心的位置配合 */
+        }
+        #s5 .corner-lbl{
+          position:absolute; right:12px; bottom:12px;
+          font-family:var(--font-mono); font-size:11px;
+          letter-spacing:0.16em; color:rgba(227,228,215,0.55);
+          background:rgba(19,27,22,0.65);
+          padding:6px 10px;
+          z-index:11;
+        }
+      </style>
+
+      <div id="s5" style="position:absolute;inset:0">
+        <div class="scrim-left"></div>
+
+        <div class="window">
+          <div class="photo" id="s5-photo"></div>
+          <div class="frame" id="s5-frame"></div>
+          <div class="dim-outside" id="s5-dim"></div>
+          <div class="corner-lbl" id="s5-crop">图像区域 100%</div>
+        </div>
+
+        <div class="reading">
+          <div class="kicker reveal d1">№ 05 · COMPOSITION</div>
+          <h2 class="page-title reveal d2">同一张图，<br/>三种选择。</h2>
+          <div class="body-text reveal d3">
+            构图是一连串<br/>可解释的取舍。
+          </div>
+
+          <div class="presets reveal d4">
+            <div class="preset" data-key="stone">
+              <div>
+                <div class="name">看 石</div>
+                <div class="desc">聚焦中景苔石</div>
+              </div>
+              <div class="tag">FOCUS · MID</div>
+            </div>
+            <div class="preset active" data-key="garden">
+              <div>
+                <div class="name">看 庭</div>
+                <div class="desc">整体取景</div>
+              </div>
+              <div class="tag">FULL · VIEW</div>
+            </div>
+            <div class="preset" data-key="mountain">
+              <div>
+                <div class="name">借 山</div>
+                <div class="desc">只留山脊</div>
+              </div>
+              <div class="tag">SHAKKEI</div>
+            </div>
+          </div>
+
+          <div class="readout reveal d4">
+            <span class="k">推近</span><span class="num" id="s5-zoom">1.00</span>×<br/>
+            <span class="k">焦点</span><span class="num" id="s5-focus">整体</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <script>
+    window.slideInits[5] = function(section){
+      if(section.dataset.inited) return;
+      section.dataset.inited = '1';
+
+      const photo = section.querySelector('#s5-photo');
+      const frame = section.querySelector('#s5-frame');
+      const dim = section.querySelector('#s5-dim');
+      const cropLbl = section.querySelector('#s5-crop');
+      const zoomOut = section.querySelector('#s5-zoom');
+      const focusOut = section.querySelector('#s5-focus');
+      const presets = section.querySelectorAll('.preset');
+
+      // 三种取景预设：只改 photo transform 与 frame 位置
+      // photo 用 background:cover，用 transform: scale + translate 实现"推近+偏移"
+      // frame 相对 window 定义框边（视觉上的"取景范围"）
+      const PRESETS = {
+        stone: {
+          scale: 1.12, tx: 0, ty: 8,   // 稍推近，向下偏一点让苔石居中
+          frame: { l: 22, t: 32, r: 22, b: 18 },  // 相对 window 的百分比边距
+          crop: 55, focus: '苔石',
+        },
+        garden: {
+          scale: 1.0, tx: 0, ty: 0,
+          frame: { l: 4, t: 4, r: 4, b: 4 },
+          crop: 92, focus: '整体',
+        },
+        mountain: {
+          scale: 1.06, tx: 0, ty: -12,  // 向上偏移让山脊进框
+          frame: { l: 8, t: 2, r: 8, b: 46 },  // 底部大留 → 只上半
+          crop: 42, focus: '山脊',
+        }
+      };
+
+      function apply(key){
+        const p = PRESETS[key];
+        // photo transform（限制 ≤1.12× 推近）
+        photo.style.transform = `scale(${p.scale}) translateY(${p.ty}%)`;
+        // frame 位置（用 left/top/width/height 百分比）
+        frame.style.left = p.frame.l + '%';
+        frame.style.top = p.frame.t + '%';
+        frame.style.right = p.frame.r + '%';
+        frame.style.bottom = p.frame.b + '%';
+        // 框外柔化：用 inset box-shadow 让框外略压暗
+        // 通过四个方向的 linear-gradient 组合，用 CSS mask-image 反向更复杂，改用多层 box-shadow inset
+        dim.style.boxShadow = `
+          inset ${p.frame.l*5}px 0 30px 0 rgba(19,27,22,0.85),
+          inset -${p.frame.r*5}px 0 30px 0 rgba(19,27,22,0.85),
+          inset 0 ${p.frame.t*5}px 30px 0 rgba(19,27,22,0.85),
+          inset 0 -${p.frame.b*5}px 30px 0 rgba(19,27,22,0.85)
+        `;
+        cropLbl.textContent = '图像区域 ' + p.crop + '%';
+        zoomOut.textContent = p.scale.toFixed(2);
+        focusOut.textContent = p.focus;
+      }
+      apply('garden');
+
+      presets.forEach(el=>{
+        el.addEventListener('click', (e)=>{
+          e.stopPropagation();
+          presets.forEach(x=>x.classList.remove('active'));
+          el.classList.add('active');
+          apply(el.dataset.key);
+        });
+      });
+    };
+    </script>
+
+    <!-- SLIDE 6: 总结 —— 留白也是一种动作 -->
+    <section class="slide" data-slide="6">
+      <style>
+        #s6 .scrim-left{ left:0; width:44%; }
+        #s6 .scrim-bottom{ height:24%; }
+
+        #s6 .photo{
+          background-position:60% 50%;
+          transform:scale(1.001);
+          opacity:0;
+          animation:s6fadein 1200ms ease forwards;
+        }
+        @keyframes s6fadein{ to{opacity:1} }
+
+        #s6 .reading{
+          left:5%; top:16%; width:31%;
+        }
+        #s6 .kicker{
+          font-family:var(--font-mono); font-size:12px;
+          letter-spacing:0.32em; color:var(--accent);
+          margin-bottom:24px;
+        }
+        #s6 h2.page-title{
+          font-size:38px; line-height:1.22; letter-spacing:0.04em;
+          font-weight:600;
+        }
+        #s6 .body-text{
+          margin-top:28px; max-width:340px;
+          font-size:20px; line-height:1.85;
+        }
+        #s6 .quote{
+          margin-top:36px;
+          font-family:var(--font-display); font-weight:400; font-style:italic;
+          font-size:18px; color:var(--accent-2);
+          line-height:1.7; letter-spacing:0.02em;
+          border-left:1px solid rgba(126,149,120,0.4);
+          padding-left:14px;
+          max-width:320px;
+        }
+
+        /* 注释开关 */
+        #s6 .toggle-row{
+          margin-top:44px;
+          display:flex; gap:14px;
+        }
+        #s6 .btn{
+          font-family:var(--font-body); font-size:13px;
+          color:var(--ink); letter-spacing:0.08em;
+          background:rgba(19,27,22,0.75);
+          border:1px solid rgba(227,228,215,0.2);
+          padding:9px 16px; cursor:pointer;
+          transition:all 200ms ease;
+          user-select:none;
+        }
+        #s6 .btn:hover{ border-color:var(--accent); color:var(--accent) }
+        #s6 .btn.active{
+          background:rgba(126,149,120,0.18);
+          border-color:var(--accent);
+        }
+
+        /* 注释标记 —— 出现在照片上的锚点/框线，可通过 toggle 隐藏 */
+        #s6 .anno{
+          transition:opacity 400ms ease;
+        }
+        #s6.hide-anno .anno{ opacity:0; pointer-events:none }
+
+        #s6 .anno-dot{
+          position:absolute; z-index:8;
+          width:8px; height:8px; border-radius:50%;
+          background:var(--accent);
+          box-shadow:0 0 0 3px rgba(126,149,120,0.2), 0 0 12px rgba(126,149,120,0.4);
+        }
+        #s6 .anno-lbl{
+          position:absolute; z-index:8;
+          font-family:var(--font-mono); font-size:11px;
+          letter-spacing:0.2em; color:var(--ink-dim);
+          background:rgba(19,27,22,0.7);
+          padding:4px 8px;
+        }
+        #s6 .anno-frame{
+          position:absolute; z-index:8;
+          border:1px solid rgba(227,228,215,0.35);
+          pointer-events:none;
+        }
+
+        /* 一滴雨入口 */
+        #s6 .rain-entry{
+          position:absolute;
+          right:6%; bottom:10%;
+          z-index:20;
+          font-family:var(--font-mono); font-size:11px;
+          letter-spacing:0.2em; color:rgba(227,228,215,0.55);
+          background:rgba(19,27,22,0.7);
+          border:1px solid rgba(227,228,215,0.15);
+          padding:8px 14px;
+          cursor:pointer;
+          transition:all 250ms ease;
+          user-select:none;
+        }
+        #s6 .rain-entry:hover{
+          color:var(--accent); border-color:var(--accent);
+        }
+
+        /* 收束页脚 */
+        #s6 .end-mark{
+          position:absolute; left:5%; bottom:8%;
+          font-family:var(--font-mono); font-size:12px;
+          letter-spacing:0.24em; color:rgba(227,228,215,0.4);
+        }
+      </style>
+
+      <div id="s6" style="position:absolute;inset:0">
+        <div class="photo"></div>
+        <div class="scrim-left"></div>
+        <div class="scrim-bottom"></div>
+
+        <!-- 注释层：三个锚点 + 一个取景框 -->
+        <div class="anno anno-dot" style="left:64%;top:22%"></div>
+        <div class="anno anno-lbl" style="left:66%;top:20%">远 · 山脊</div>
+        <div class="anno anno-dot" style="left:70%;top:60%"></div>
+        <div class="anno anno-lbl" style="left:72%;top:58%">中 · 苔石</div>
+        <div class="anno anno-dot" style="left:56%;top:80%"></div>
+        <div class="anno anno-lbl" style="left:58%;top:78%">近 · 木缘</div>
+        <div class="anno anno-frame" style="left:44%;top:12%;width:44%;height:74%"></div>
+
+        <div class="reading">
+          <div class="kicker reveal d1">№ 06 · NEGATIVE SPACE</div>
+          <h2 class="page-title reveal d2">留白，<br/>也是一种动作。</h2>
+          <div class="body-text reveal d3">
+            让框景引导视线，<br/>
+            让未被占满的地方<br/>保留想象。
+          </div>
+          <div class="quote reveal d4">
+            远山不必被看见，<br/>它只要被允许在场。
+          </div>
+
+          <div class="toggle-row reveal d4">
+            <button class="btn active" id="s6-show">恢复注释</button>
+            <button class="btn" id="s6-hide">隐藏所有注释</button>
+          </div>
+        </div>
+
+        <div class="rain-entry" id="s6-rain">→ 回到水钵 · 打一滴雨</div>
+        <div class="end-mark reveal d4">END · 庭院取景实验 · 2025</div>
+      </div>
+    </section>
+
+    <script>
+    window.slideInits[6] = function(section){
+      if(section.dataset.inited) return;
+      section.dataset.inited = '1';
+
+      const show = section.querySelector('#s6-show');
+      const hide = section.querySelector('#s6-hide');
+      show.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        section.classList.remove('hide-anno');
+        show.classList.add('active');
+        hide.classList.remove('active');
+      });
+      hide.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        section.classList.add('hide-anno');
+        hide.classList.add('active');
+        show.classList.remove('active');
+      });
+
+      // 回到第 4 页打一滴雨
+      section.querySelector('#s6-rain').addEventListener('click', (e)=>{
+        e.stopPropagation();
+        // 跳到第 4 页
+        if(typeof goto === 'function') goto(4);
+      });
+    };
+    </script>
+
+    <div class="hud">
+      <div class="brand">庭院取景实验 · A Live Reading</div>
+      <div class="progress"></div>
+      <div class="pager">
+        <span class="idx" id="pgIdx">01</span>
+        <span>/</span>
+        <span id="pgTotal">06</span>
+        <button class="nav-btn" id="btnPrev" title="上一页">‹</button>
+        <button class="nav-btn" id="btnNext" title="下一页">›</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== 舞台等比缩放 ===== */
+function fitDeck(){
+  const deck = document.getElementById('deck');
+  const k = Math.min(window.innerWidth/1280, window.innerHeight/720);
+  deck.style.transform = 'scale('+k+')';
+}
+window.addEventListener('resize', fitDeck);
+window.addEventListener('load', ()=>{ fitDeck(); window.focus(); });
+fitDeck();
+
+/* ===== 导航控制器 ===== */
+const slides = [...document.querySelectorAll('.slide')];
+const TOTAL = slides.length;
+document.getElementById('pgTotal').textContent = String(TOTAL).padStart(2,'0');
+
+let current = 1;
+let transitioning = false;
+
+function goto(n, opts={}){
+  n = Math.max(1, Math.min(TOTAL, n));
+  if(n === current && !opts.force) return;
+  if(transitioning) return;
+  transitioning = true;
+
+  const prev = current;
+  current = n;
+
+  // 更新 HUD
+  document.getElementById('pgIdx').textContent = String(n).padStart(2,'0');
+  document.querySelector('.hud .progress').style.setProperty('--pw', ((n-1)/(TOTAL-1)*100)+'%');
+
+  // 180ms 淡出旧内容 → 切换 → 新页入场
+  const curSlide = slides[prev-1];
+  const nextSlide = slides[n-1];
+  curSlide.style.transition = 'opacity 180ms ease';
+  curSlide.style.opacity = '0';
+
+  setTimeout(()=>{
+    curSlide.classList.remove('active');
+    curSlide.style.opacity = '';
+    curSlide.style.transition = '';
+    nextSlide.classList.add('active');
+    // 触发 slideInits[n]
+    if(typeof window.slideInits[n] === 'function'){
+      try{ window.slideInits[n](nextSlide); }catch(e){ console.error('slideInit '+n, e); }
+    }
+    window.dispatchEvent(new CustomEvent('slidechange',{detail:{from:prev,to:n}}));
+    setTimeout(()=>{ transitioning = false; }, 700);
+  }, 180);
+}
+
+window.addEventListener('keydown', e=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+  if(e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); goto(current+1); }
+  else if(e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); goto(current-1); }
+});
+document.getElementById('btnPrev').addEventListener('click', e=>{ e.stopPropagation(); goto(current-1); });
+document.getElementById('btnNext').addEventListener('click', e=>{ e.stopPropagation(); goto(current+1); });
+
+/* 初始进度条 */
+document.querySelector('.hud .progress').style.setProperty('--pw','0%');
+
+/* URL 参数直跳 */
+window.addEventListener('load', ()=>{
+  const p = new URLSearchParams(location.search).get('slide');
+  if(p){
+    const n = parseInt(p,10);
+    if(n>=1 && n<=TOTAL){
+      // 直接切换，不走过渡
+      slides.forEach(s=>s.classList.remove('active'));
+      slides[n-1].classList.add('active');
+      current = n;
+      document.getElementById('pgIdx').textContent = String(n).padStart(2,'0');
+      document.querySelector('.hud .progress').style.setProperty('--pw', ((n-1)/(TOTAL-1)*100)+'%');
+      if(typeof window.slideInits[n] === 'function'){
+        try{ window.slideInits[n](slides[n-1]); }catch(e){ console.error('slideInit '+n, e); }
+      }
+    }
+  } else {
+    // 首页初始化
+    if(typeof window.slideInits[1] === 'function'){
+      try{ window.slideInits[1](slides[0]); }catch(e){ console.error('slideInit 1', e); }
+    }
+  }
+});
+
+/* ===== 全局时间源（供各页复用） ===== */
+let __t0 = performance.now();
+window.deckTime = ()=> (performance.now() - __t0) / 1000;
+</script>
+
+</body>
+</html>

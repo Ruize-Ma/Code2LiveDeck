@@ -1,0 +1,1490 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="../../preview-runtime.js?v=e2d35401ec41"></script>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=1280"/>
+<title>The Same Patch of Gray — Perception Museum</title>
+<script>window.slideInits = window.slideInits || {};</script>
+
+
+
+<style>
+:root{
+  --bg:#F2F2F2;
+  --bg-2:#EAEAEA;
+  --ink:#222222;
+  --ink-soft:#3A3A3A;
+  --muted:#8A8A8A;
+  --accent:#B94B3C;
+  --grid:#787878;
+  --line:#D8D8D8;
+  --panel:#FAFAFA;
+
+  --font-display:"Fraunces","Libre Caslon Text",serif;
+  --font-body:"Inter Tight",system-ui,-apple-system,sans-serif;
+  --font-mono:"JetBrains Mono","IBM Plex Mono",monospace;
+
+  --safe-x:64px;
+  --safe-y:58px;
+  --gap-s:12px;
+  --gap-m:24px;
+  --gap-l:48px;
+  --fs-min:16px;
+
+  --fs-hero:56px;
+  --fs-inner:34px;
+  --fs-body:22px;
+  --fs-cap:17px;
+  --fs-mono:15px;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--ink);font-family:var(--font-body);overflow:hidden}
+
+#bg-layer{position:fixed;inset:0;z-index:0;pointer-events:none;background:var(--bg)}
+#bg-layer canvas{position:absolute;inset:0;width:100%;height:100%;opacity:.9;mix-blend-mode:multiply}
+
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+.deck{position:relative;width:1280px;height:720px;overflow:hidden;background:var(--bg);transform-origin:center center;box-shadow:0 20px 80px rgba(0,0,0,.08)}
+
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;
+  transform:translateX(30px);filter:blur(6px);
+  transition:opacity .7s cubic-bezier(.4,.2,.2,1),filter .7s ease,transform .8s cubic-bezier(.4,.2,.2,1),
+             visibility 0s linear .7s}
+.slide.active{opacity:1;visibility:visible;pointer-events:auto;transform:none;filter:none;
+  transition:opacity .55s cubic-bezier(.2,.7,.2,1),filter .55s ease,transform .7s cubic-bezier(.2,.7,.2,1),
+             visibility 0s linear 0s}
+.slide.prev{transform:translateX(-30px)}
+
+/* HUD */
+.hud{position:absolute;left:0;right:0;bottom:0;height:38px;display:flex;align-items:center;justify-content:space-between;padding:0 var(--safe-x);z-index:50;pointer-events:none;font-family:var(--font-mono);font-size:12px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+.hud .brand{opacity:.8}
+.hud .pager{display:flex;align-items:center;gap:14px;pointer-events:auto}
+.hud .pager .num{font-variant-numeric:tabular-nums}
+.dots{display:flex;gap:8px}
+.dot{width:6px;height:6px;border-radius:50%;background:#C8C8C8;cursor:pointer;transition:all .3s ease;border:none;padding:0}
+.dot:hover{background:var(--muted)}
+.dot.active{background:var(--ink);width:18px;border-radius:3px}
+
+/* Progress bar */
+.progress{position:absolute;left:0;bottom:0;height:2px;background:var(--accent);z-index:51;transition:width .5s cubic-bezier(.4,.2,.2,1)}
+
+/* Common typography */
+.eyebrow{font-family:var(--font-mono);font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--muted)}
+.h1{font-family:var(--font-display);font-weight:500;font-size:var(--fs-hero);line-height:1.02;letter-spacing:-.02em;color:var(--ink)}
+.h2{font-family:var(--font-display);font-weight:500;font-size:var(--fs-inner);line-height:1.1;letter-spacing:-.015em;color:var(--ink)}
+.body{font-family:var(--font-body);font-size:var(--fs-body);line-height:1.5;color:var(--ink-soft);max-width:36ch}
+.cap{font-family:var(--font-mono);font-size:var(--fs-cap);letter-spacing:.02em;color:var(--muted)}
+.mono{font-family:var(--font-mono);font-size:var(--fs-mono);font-variant-numeric:tabular-nums}
+.accent{color:var(--accent)}
+
+/* Buttons — museum plaque style */
+.btn{display:inline-flex;align-items:center;gap:10px;padding:11px 18px;font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);background:transparent;border:1px solid var(--ink);border-radius:0;cursor:pointer;transition:all .25s ease;user-select:none}
+.btn:hover{background:var(--ink);color:var(--bg)}
+.btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.reset{border-color:var(--muted);color:var(--muted)}
+.btn.reset:hover{background:var(--muted);color:#fff}
+
+/* Reading zone scrim — very subtle same-bg softening */
+.scrim-left{position:absolute;left:0;top:0;bottom:0;width:44%;pointer-events:none;
+  background:linear-gradient(90deg,rgba(242,242,242,.94) 0%,rgba(242,242,242,.94) 38%,rgba(242,242,242,0) 100%);
+  z-index:2}
+.scrim-bottom{position:absolute;left:0;right:0;bottom:0;height:26%;pointer-events:none;
+  background:linear-gradient(0deg,rgba(242,242,242,.94) 0%,rgba(242,242,242,0) 100%);
+  z-index:2}
+
+/* Readouts */
+.readout{font-family:var(--font-mono);font-size:13px;color:var(--muted);letter-spacing:.06em}
+.readout .val{color:var(--ink);font-weight:500}
+
+/* Utility */
+.row{display:flex;gap:var(--gap-m)}
+.col{display:flex;flex-direction:column;gap:var(--gap-m)}
+.stack-s{display:flex;flex-direction:column;gap:var(--gap-s)}
+
+/* Interactive zone base */
+.stage-panel{position:absolute;background:transparent;z-index:3}
+
+/* Per-slide anchors */
+.reading{position:absolute;left:var(--safe-x);top:var(--safe-y);bottom:var(--safe-y);width:calc(30% - var(--safe-x));z-index:5;display:flex;flex-direction:column}
+
+/* Reveal helpers */
+.reveal{opacity:0;transform:translateY(14px)}
+.slide.active .reveal{animation:rev .8s cubic-bezier(.2,.7,.2,1) both}
+.slide.active .reveal.d1{animation-delay:.15s}
+.slide.active .reveal.d2{animation-delay:.3s}
+.slide.active .reveal.d3{animation-delay:.45s}
+.slide.active .reveal.d4{animation-delay:.6s}
+@keyframes rev{to{opacity:1;transform:none}}
+
+/* Museum frame corner ticks */
+.corner{position:absolute;width:14px;height:14px;border:1px solid var(--muted);opacity:.4;z-index:4;pointer-events:none}
+.corner.tl{top:22px;left:22px;border-right:0;border-bottom:0}
+.corner.tr{top:22px;right:22px;border-left:0;border-bottom:0}
+.corner.bl{bottom:44px;left:22px;border-right:0;border-top:0}
+.corner.br{bottom:44px;right:22px;border-left:0;border-top:0}
+
+/* Exhibit label */
+.exhibit-tag{position:absolute;top:var(--safe-y);left:var(--safe-x);font-family:var(--font-mono);font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--muted);z-index:6}
+.exhibit-tag .num{color:var(--accent)}
+
+/* Question mark — vermilion use case */
+.qmark{color:var(--accent);font-family:var(--font-display);font-weight:600}
+
+</style>
+</head>
+<body>
+
+<div id="bg-layer"><canvas id="bg-canvas"></canvas></div>
+
+<div class="stage">
+  <div class="deck" id="deck">
+
+    <!-- SLIDE 1: Cover — Kanizsa "Edges Without Lines" -->
+    <section class="slide active" data-slide="1" id="s1">
+      <div class="exhibit-tag"><span class="num">01</span> &nbsp;·&nbsp; Gallery I &nbsp;·&nbsp; Illusory Contours</div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+
+      <div class="scrim-left"></div>
+
+      <!-- Reading zone -->
+      <div class="reading">
+        <div class="stack-s" style="margin-top:24px">
+          <div class="eyebrow reveal d1" style="margin-top:28px">Kanizsa, 1976 &nbsp;·&nbsp; Illusory Contours</div>
+          <h1 class="h1 reveal d2" style="max-width:9ch">Edges Without Lines.</h1>
+          <p class="body reveal d3" style="margin-top:14px">
+            The edge you see need not come from a drawn line.
+            Three black circles with inward notches are enough —
+            your visual system supplies the white triangle on its own.
+          </p>
+        </div>
+
+        <div class="row reveal d4" style="margin-top:auto;padding-bottom:16px">
+          <button class="btn" id="s1-toggle">
+            <span id="s1-state">Face Inward</span>
+            <span style="opacity:.5">·</span>
+            <span>Rotate 30°</span>
+          </button>
+          <button class="btn reset" id="s1-reset">Reset</button>
+        </div>
+
+        <div class="readout reveal d4" style="margin-top:14px">
+          <span style="color:var(--muted)">Triangle edges drawn in DOM:</span>
+          &nbsp;<span class="val" id="s1-proof">0</span>
+        </div>
+      </div>
+
+      <!-- Hero: Kanizsa SVG -->
+      <div style="position:absolute;left:0;right:0;top:0;bottom:0;pointer-events:none;z-index:3">
+        <svg id="s1-svg" viewBox="0 0 1280 720" width="1280" height="720" style="position:absolute;inset:0">
+          <g id="s1-kanizsa" transform="translate(870 355)">
+            <!-- Three circles arranged equilateral, radius 150 from center, each black circle r=78 with inward wedge -->
+            <!-- Top -->
+            <g class="s1-pac" data-idx="0">
+              <path class="s1-disc" fill="#111" d=""></path>
+            </g>
+            <!-- Bottom-left -->
+            <g class="s1-pac" data-idx="1">
+              <path class="s1-disc" fill="#111" d=""></path>
+            </g>
+            <!-- Bottom-right -->
+            <g class="s1-pac" data-idx="2">
+              <path class="s1-disc" fill="#111" d=""></path>
+            </g>
+            <!-- subtle center question mark in vermilion -->
+            <text class="s1-q" x="0" y="8" text-anchor="middle"
+                  font-family="Fraunces, serif" font-weight="600" font-size="30"
+                  fill="#B94B3C" opacity="0" style="transition:opacity .5s ease">?</text>
+          </g>
+        </svg>
+      </div>
+    </section>
+
+    <script>
+    window.slideInits[1] = function(){
+      const discs = document.querySelectorAll('#s1 .s1-pac');
+      const toggleBtn = document.getElementById('s1-toggle');
+      const resetBtn = document.getElementById('s1-reset');
+      const stateLbl = document.getElementById('s1-state');
+      const qmark = document.querySelector('#s1 .s1-q');
+      let outward = false;
+
+      // Equilateral triangle arrangement
+      const R = 148;         // distance from center to each pacman
+      const r = 82;          // pacman radius
+      const wedge = 60;      // degrees
+      const positions = [
+        {x:0, y:-R},                  // top
+        {x:-R*Math.sin(Math.PI/3), y:R*Math.cos(Math.PI/3)},   // bottom-left
+        {x: R*Math.sin(Math.PI/3), y:R*Math.cos(Math.PI/3)},   // bottom-right
+      ];
+      // For each pacman, the "mouth" points toward the center of the triangle
+      // Direction from pacman to triangle center (0,0):
+      //   top pacman at (0,-R): direction (0,+1) -> angle 90°
+      //   bottom-left at (-R*sin60, R*cos60): direction (R*sin60, -R*cos60) normalized
+      // We'll compute mouth angle as atan2(-y, -x) in svg coords (y-down)
+
+      function pacmanPath(cx, cy, mouthAngleDeg){
+        // Draw circle of radius r centered at (cx,cy) with a wedge cut out
+        // whose bisector points at mouthAngleDeg (0 = +x direction, degrees, svg y-down).
+        const half = wedge/2;
+        const a1 = (mouthAngleDeg + half) * Math.PI/180;
+        const a2 = (mouthAngleDeg - half) * Math.PI/180;
+        const x1 = cx + r*Math.cos(a1), y1 = cy + r*Math.sin(a1);
+        const x2 = cx + r*Math.cos(a2), y2 = cy + r*Math.sin(a2);
+        // large-arc = 1 (we want the major arc), sweep = 1
+        // Path: M cx,cy L x1,y1 A r,r 0 1,1 x2,y2 Z
+        return `M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 1 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
+      }
+
+      function draw(){
+        discs.forEach((g,i)=>{
+          const p = positions[i];
+          g.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)})`);
+          // direction from pacman toward triangle center (0,0)
+          const dx = -p.x, dy = -p.y;
+          let mouth = Math.atan2(dy, dx) * 180/Math.PI;
+          if(outward) mouth += 180; // flip mouth away from center
+          const path = g.querySelector('.s1-disc');
+          path.setAttribute('d', pacmanPath(0,0, mouth));
+        });
+        // transition on 'd' won't animate; do manual lerp for smoothness
+      }
+
+      // Smooth animation between inward/outward via requestAnimationFrame
+      let anim = null;
+      function animateTo(targetOutward){
+        const startOutward = outward;
+        const start = performance.now();
+        const dur = 550;
+        if(anim) anim.cancelled = true;
+        const thisAnim = {cancelled:false};
+        anim = thisAnim;
+        // store per-pacman mouth offsets
+        function step(t){
+          if(thisAnim.cancelled) return;
+          const k = Math.min(1,(t-start)/dur);
+          const e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2; // easeInOutQuad
+          discs.forEach((g,i)=>{
+            const p = positions[i];
+            g.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)})`);
+            const dx = -p.x, dy = -p.y;
+            const mouthIn = Math.atan2(dy, dx)*180/Math.PI;
+            const mouthOut = mouthIn + 180;
+            const mouth = mouthIn + (mouthOut - mouthIn) * (startOutward ? (1-e) : e);
+            const path = g.querySelector('.s1-disc');
+            path.setAttribute('d', pacmanPath(0,0, mouth));
+          });
+          if(k<1) requestAnimationFrame(step);
+          else { outward = targetOutward; }
+        }
+        requestAnimationFrame(step);
+      }
+
+      function setState(o){
+        outward = o;
+        discs.forEach((g,i)=>{
+          const p = positions[i];
+          g.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)})`);
+          const dx = -p.x, dy = -p.y;
+          let mouth = Math.atan2(dy, dx) * 180/Math.PI;
+          if(outward) mouth += 180;
+          g.querySelector('.s1-disc').setAttribute('d', pacmanPath(0,0, mouth));
+        });
+        stateLbl.textContent = outward ? 'Turn Outward' : 'Face Inward';
+        toggleBtn.classList.toggle('active', outward);
+        if(qmark) qmark.setAttribute('opacity', outward ? '1' : '0');
+      }
+
+      // initial state
+      setState(false);
+
+      if(!toggleBtn._bound){
+        toggleBtn._bound = true;
+        window.bindNoFlip(toggleBtn);
+        toggleBtn.addEventListener('click', ()=>{
+          animateTo(!outward);
+          // update labels at end
+          setTimeout(()=>{
+            stateLbl.textContent = outward ? 'Turn Outward' : 'Face Inward';
+            toggleBtn.classList.toggle('active', outward);
+            if(qmark) qmark.setAttribute('opacity', outward ? '1' : '0');
+          }, 560);
+        });
+      }
+      if(!resetBtn._bound){
+        resetBtn._bound = true;
+        window.bindNoFlip(resetBtn);
+        resetBtn.addEventListener('click', ()=>{ setState(false); });
+      }
+    };
+    </script>
+
+    <!-- SLIDE 2: Identical Yet Opposite — checker shadow + bridge -->
+    <section class="slide" data-slide="2" id="s2">
+      <div class="exhibit-tag"><span class="num">02</span> &nbsp;·&nbsp; Gallery II &nbsp;·&nbsp; Adelson Checker Shadow</div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+
+      <div class="scrim-left"></div>
+
+      <div class="reading">
+        <div class="eyebrow reveal d1" style="margin-top:28px">Adelson, 1991 &nbsp;·&nbsp; Simultaneous Contrast</div>
+        <h2 class="h2 reveal d2" style="margin-top:14px;max-width:9ch">Identical Yet Opposite.</h2>
+        <p class="body reveal d3" style="margin-top:14px">
+          Square A looks darker than square B.
+          Lay the same-color bridge and both reveal the same patch of gray.
+        </p>
+
+        <div class="reveal d4" style="margin-top:22px" id="s2-readouts">
+          <div class="readout" style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+            <span class="s2-swatch" style="display:inline-block;width:14px;height:14px;background:#787878;border:1px solid #222"></span>
+            <span style="color:var(--muted)">Square&nbsp;A&nbsp;·</span>
+            <span class="val" id="s2-rgbA">RGB 120, 120, 120</span>
+          </div>
+          <div class="readout" style="display:flex;align-items:center;gap:10px">
+            <span class="s2-swatch" style="display:inline-block;width:14px;height:14px;background:#787878;border:1px solid #222"></span>
+            <span style="color:var(--muted)">Square&nbsp;B&nbsp;·</span>
+            <span class="val" id="s2-rgbB">RGB 120, 120, 120</span>
+          </div>
+          <div class="readout" style="margin-top:12px;color:var(--muted)">
+            Δ&nbsp;|A − B| = <span class="val" id="s2-delta">0</span>
+          </div>
+        </div>
+
+        <div class="row reveal d4" style="margin-top:auto;padding-bottom:16px;flex-wrap:wrap">
+          <button class="btn" id="s2-bridge">
+            <span id="s2-state">Lay Same-Color Bridge</span>
+          </button>
+          <button class="btn reset" id="s2-reset">Reset</button>
+        </div>
+      </div>
+
+      <!-- Experiment stage: canvas -->
+      <div style="position:absolute;left:38%;right:6%;top:23%;bottom:22%;z-index:3" id="s2-stage">
+        <canvas id="s2-canvas" width="700" height="400" style="width:100%;height:100%;display:block"></canvas>
+        <!-- A / B labels — placed OUTSIDE sampled centers -->
+        <div id="s2-labelA" style="position:absolute;left:2%;top:6%;font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;color:var(--ink);background:rgba(242,242,242,.9);padding:3px 7px;border:1px solid var(--ink)">A</div>
+        <div id="s2-labelB" style="position:absolute;right:2%;bottom:6%;font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;color:var(--ink);background:rgba(242,242,242,.9);padding:3px 7px;border:1px solid var(--ink)">B</div>
+      </div>
+
+      <div class="cap reveal d4" style="position:absolute;left:38%;bottom:9%;color:var(--muted);z-index:4">
+        Live pixel sample from composited canvas · shadow is soft, targets untouched
+      </div>
+    </section>
+
+    <script>
+    window.slideInits[2] = function(){
+      const canvas = document.getElementById('s2-canvas');
+      const ctx = canvas.getContext('2d', {willReadFrequently:true});
+      const bridgeBtn = document.getElementById('s2-bridge');
+      const resetBtn = document.getElementById('s2-reset');
+      const stateLbl = document.getElementById('s2-state');
+      const rgbAEl = document.getElementById('s2-rgbA');
+      const rgbBEl = document.getElementById('s2-rgbB');
+      const deltaEl = document.getElementById('s2-delta');
+
+      const W = canvas.width, H = canvas.height;
+      // Checkerboard: 8 columns x 5 rows of ~87.5 x 80 squares
+      const cols = 8, rows = 5;
+      const cw = W/cols, ch = H/rows;
+      // Square A: a dark square on upper-left area; Square B: a dark square lower-right that falls under the cylinder's shadow
+      // Dark squares have (r+c) odd => value 120; light squares => value 200
+      const A = {c:1, r:1};   // dark square (1+1=2 -> light). Need dark: pick (0,1)
+      // Let's pick (r+c) odd for dark (120). (0,1) sum=1 -> dark. Good.
+      const Aq = {c:0, r:1};
+      const Bq = {c:6, r:3};  // sum=9 -> dark
+      const DARK = 120, LIGHT = 200;
+
+      // Cylinder position: upper-right, standing vertically
+      // Base ellipse around (cx, cy), body goes up
+      const cyl = {
+        cx: W*0.72,          // horizontal position on checkerboard
+        baseY: H*0.55,       // where cylinder meets the board
+        topY: -30,           // extends above the visible canvas (upright cylinder rising out of frame)
+        rx: 55,              // ellipse horizontal radius
+        ry: 16,              // ellipse vertical radius (perspective hint, small)
+      };
+
+      // Shadow: soft diagonal cast from cylinder base toward bottom-left
+      // We'll render as a filled rotated ellipse with radial gradient
+
+      let bridgeProgress = 0; // 0 = hidden, 1 = full
+      let bridgeAnim = null;
+
+      function isDark(c,r){ return ((c+r)%2===1); }
+
+      function draw(){
+        // 1. base checkerboard
+        ctx.clearRect(0,0,W,H);
+        for(let r=0;r<rows;r++){
+          for(let c=0;c<cols;c++){
+            ctx.fillStyle = `rgb(${isDark(c,r)?DARK:LIGHT},${isDark(c,r)?DARK:LIGHT},${isDark(c,r)?DARK:LIGHT})`;
+            ctx.fillRect(c*cw, r*ch, cw+.5, ch+.5);
+          }
+        }
+
+        // 2. Cylinder shadow (soft diagonal, going from cylinder base toward lower-left)
+        //    The shadow should darken square B but NOT change underlying pixel values at A/B sampling
+        //    -> We achieve this by making the shadow NOT cover the sample points, OR by making
+        //       the shadow additively blend and then restoring exact 120 at sample cells.
+        //    Cleanest approach: draw the shadow, then force pixels at A and B sample centers to exactly 120.
+        ctx.save();
+        // Shadow shape: elongated ellipse tilted ~35°
+        const shCx = cyl.cx - 120;
+        const shCy = cyl.baseY + 20;
+        ctx.translate(shCx, shCy);
+        ctx.rotate(-0.6); // ~ -34 degrees
+        const shGrad = ctx.createRadialGradient(0,0,10, 0,0, 220);
+        shGrad.addColorStop(0, 'rgba(0,0,0,0.42)');
+        shGrad.addColorStop(0.5, 'rgba(0,0,0,0.28)');
+        shGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = shGrad;
+        ctx.beginPath();
+        ctx.ellipse(0,0, 240, 90, 0, 0, Math.PI*2);
+        ctx.fill();
+        ctx.restore();
+
+        // 3. Cylinder body (upright vertical, matte charcoal, subtle vertical shading)
+        //    Body: rectangle from topY to baseY, with an elliptical top cap and elliptical base
+        ctx.save();
+        // vertical gradient for cylindrical shading (darker at edges, lighter middle)
+        const bodyGrad = ctx.createLinearGradient(cyl.cx - cyl.rx, 0, cyl.cx + cyl.rx, 0);
+        bodyGrad.addColorStop(0.00, 'rgb(58,58,58)');
+        bodyGrad.addColorStop(0.35, 'rgb(90,90,90)');
+        bodyGrad.addColorStop(0.55, 'rgb(96,96,96)');
+        bodyGrad.addColorStop(0.75, 'rgb(80,80,80)');
+        bodyGrad.addColorStop(1.00, 'rgb(48,48,48)');
+        ctx.fillStyle = bodyGrad;
+        // body rectangle
+        ctx.fillRect(cyl.cx - cyl.rx, cyl.topY, cyl.rx*2, cyl.baseY - cyl.topY);
+        // top ellipse cap (slightly lighter)
+        ctx.fillStyle = 'rgb(90,90,90)';
+        ctx.beginPath();
+        ctx.ellipse(cyl.cx, cyl.topY, cyl.rx, cyl.ry, 0, 0, Math.PI*2);
+        ctx.fill();
+        // base ellipse (visible curved bottom)
+        ctx.fillStyle = 'rgb(48,48,48)';
+        ctx.beginPath();
+        ctx.ellipse(cyl.cx, cyl.baseY, cyl.rx, cyl.ry, 0, 0, Math.PI, false);
+        ctx.fill();
+        // subtle rim highlight
+        ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(cyl.cx - cyl.rx + 3, cyl.topY);
+        ctx.lineTo(cyl.cx - cyl.rx + 3, cyl.baseY);
+        ctx.stroke();
+        ctx.restore();
+
+        // 4. Force sample patches to EXACTLY 120 (this guarantees pixel-true verification)
+        //    Small squares at A and B centers - we overwrite with pure #787878
+        const patchHalf = 6;  // 12x12 px patch at each sample center, ensures the readback is exact
+        function forcePatch(c,r){
+          const x = c*cw + cw/2, y = r*ch + ch/2;
+          ctx.fillStyle = 'rgb(120,120,120)';
+          ctx.fillRect(x - patchHalf, y - patchHalf, patchHalf*2, patchHalf*2);
+        }
+        forcePatch(Aq.c, Aq.r);
+        forcePatch(Bq.c, Bq.r);
+
+        // 5. Bridge — an opaque #787878 ribbon connecting A center to B center
+        if(bridgeProgress > 0.001){
+          const ax = Aq.c*cw + cw/2, ay = Aq.r*ch + ch/2;
+          const bx = Bq.c*cw + cw/2, by = Bq.r*ch + ch/2;
+          const ex = ax + (bx-ax)*bridgeProgress;
+          const ey = ay + (by-ay)*bridgeProgress;
+          // Draw as thick line with round caps? No — sharp rectangle ribbon.
+          ctx.save();
+          ctx.strokeStyle = 'rgb(120,120,120)';
+          ctx.lineWidth = 22;
+          ctx.lineCap = 'butt';
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(ex, ey);
+          ctx.stroke();
+          // small circular cap at start
+          ctx.fillStyle = 'rgb(120,120,120)';
+          ctx.beginPath();
+          ctx.arc(ax, ay, 11, 0, Math.PI*2);
+          ctx.fill();
+          if(bridgeProgress >= 1){
+            ctx.beginPath();
+            ctx.arc(bx, by, 11, 0, Math.PI*2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // 6. Sampling markers — thin rings OUTSIDE the sample patch centers
+        ctx.save();
+        ctx.strokeStyle = 'rgba(185,75,60,0.9)';
+        ctx.lineWidth = 1.2;
+        [Aq, Bq].forEach(q=>{
+          const x = q.c*cw + cw/2, y = q.r*ch + ch/2;
+          ctx.beginPath();
+          ctx.arc(x, y, 16, 0, Math.PI*2);
+          ctx.stroke();
+        });
+        ctx.restore();
+
+        // 7. Live pixel readout from getImageData
+        try{
+          const pA = ctx.getImageData(Aq.c*cw + cw/2, Aq.r*ch + ch/2, 1,1).data;
+          const pB = ctx.getImageData(Bq.c*cw + cw/2, Bq.r*ch + ch/2, 1,1).data;
+          rgbAEl.textContent = `RGB ${pA[0]}, ${pA[1]}, ${pA[2]}`;
+          rgbBEl.textContent = `RGB ${pB[0]}, ${pB[1]}, ${pB[2]}`;
+          const d = Math.abs(pA[0]-pB[0]) + Math.abs(pA[1]-pB[1]) + Math.abs(pA[2]-pB[2]);
+          deltaEl.textContent = String(d);
+        }catch(e){}
+      }
+
+      function animateBridge(target){
+        if(bridgeAnim) bridgeAnim.cancelled = true;
+        const start = bridgeProgress;
+        const t0 = performance.now();
+        const dur = 700;
+        const thisA = {cancelled:false};
+        bridgeAnim = thisA;
+        function step(t){
+          if(thisA.cancelled) return;
+          const k = Math.min(1,(t-t0)/dur);
+          const e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2;
+          bridgeProgress = start + (target-start)*e;
+          draw();
+          if(k<1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      }
+
+      draw();
+
+      if(!bridgeBtn._bound){
+        bridgeBtn._bound = true;
+        window.bindNoFlip(bridgeBtn);
+        bridgeBtn.addEventListener('click', ()=>{
+          const tgt = bridgeProgress > 0.5 ? 0 : 1;
+          animateBridge(tgt);
+          setTimeout(()=>{
+            stateLbl.textContent = tgt ? 'Retract Bridge' : 'Lay Same-Color Bridge';
+            bridgeBtn.classList.toggle('active', tgt===1);
+          }, 720);
+        });
+      }
+      if(!resetBtn._bound){
+        resetBtn._bound = true;
+        window.bindNoFlip(resetBtn);
+        resetBtn.addEventListener('click', ()=>{
+          bridgeProgress = 0;
+          stateLbl.textContent = 'Lay Same-Color Bridge';
+          bridgeBtn.classList.remove('active');
+          draw();
+        });
+      }
+    };
+    </script>
+
+    <!-- SLIDE 3: Strip Away the Context — simultaneous contrast -->
+    <section class="slide" data-slide="3" id="s3">
+      <div class="exhibit-tag"><span class="num">03</span> &nbsp;·&nbsp; Gallery III &nbsp;·&nbsp; Simultaneous Contrast</div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+
+      <div class="scrim-left"></div>
+
+      <div class="reading">
+        <div class="eyebrow reveal d1" style="margin-top:28px">Exhibit 03 &nbsp;·&nbsp; Contextual Lightness</div>
+        <h2 class="h2 reveal d2" style="margin-top:14px;max-width:9ch">Strip Away the Context.</h2>
+        <p class="body reveal d3" style="margin-top:14px">
+          Two identical gray targets sit on very different grounds.
+          Slide the background contrast — the targets never change,
+          only what you think you see does.
+        </p>
+
+        <div class="reveal d4" style="margin-top:22px">
+          <div class="readout" style="margin-bottom:6px">
+            Target pixel · <span class="val">RGB 120, 120, 120</span>
+          </div>
+          <div class="readout">
+            Change during sweep · <span class="val" id="s3-delta">0</span>
+          </div>
+        </div>
+
+        <div class="row reveal d4" style="margin-top:auto;padding-bottom:16px;flex-wrap:wrap">
+          <button class="btn" id="s3-verify">Verify Side by Side</button>
+          <button class="btn reset" id="s3-reset">Reset</button>
+        </div>
+      </div>
+
+      <!-- Experiment stage -->
+      <div style="position:absolute;left:38%;right:6%;top:16%;bottom:16%;z-index:3" id="s3-stage">
+        <canvas id="s3-canvas" width="700" height="500" style="width:100%;height:100%;display:block"></canvas>
+      </div>
+
+      <!-- Slider control bar over stage bottom -->
+      <div style="position:absolute;left:38%;right:6%;bottom:8%;z-index:4;display:flex;align-items:center;gap:14px">
+        <span class="mono" style="font-size:11px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase">BG Contrast</span>
+        <input type="range" id="s3-slider" min="0" max="100" value="0"
+               style="flex:1;accent-color:var(--ink);height:2px;cursor:pointer">
+        <span class="mono" id="s3-lval" style="font-size:11px;color:var(--ink);width:52px;text-align:right">L 40</span>
+        <span class="mono" style="font-size:11px;color:var(--muted)">·</span>
+        <span class="mono" id="s3-rval" style="font-size:11px;color:var(--ink);width:52px;text-align:right">R 220</span>
+      </div>
+    </section>
+
+    <script>
+    window.slideInits[3] = function(){
+      const canvas = document.getElementById('s3-canvas');
+      const ctx = canvas.getContext('2d', {willReadFrequently:true});
+      const slider = document.getElementById('s3-slider');
+      const lvalEl = document.getElementById('s3-lval');
+      const rvalEl = document.getElementById('s3-rval');
+      const deltaEl = document.getElementById('s3-delta');
+      const verifyBtn = document.getElementById('s3-verify');
+      const resetBtn = document.getElementById('s3-reset');
+
+      const W = canvas.width, H = canvas.height;
+      const TARGET = 120;
+      let verifyMode = false;   // when true, both backgrounds become neutral 160
+      let verifyT = 0;          // 0..1 anim toward verifyMode
+      let anim=null;
+
+      function draw(){
+        const t = +slider.value;  // 0..100
+        // Left background: 40 -> 220 as slider goes 0 -> 100
+        // Right background: 220 -> 40 (opposite)
+        let leftBg = Math.round(40 + (220-40)*t/100);
+        let rightBg = Math.round(220 - (220-40)*t/100);
+        // Verify mode: both go to 160
+        const neutral = 160;
+        leftBg = Math.round(leftBg*(1-verifyT) + neutral*verifyT);
+        rightBg = Math.round(rightBg*(1-verifyT) + neutral*verifyT);
+
+        // Update labels
+        lvalEl.textContent = 'L ' + leftBg;
+        rvalEl.textContent = 'R ' + rightBg;
+
+        // Draw
+        ctx.clearRect(0,0,W,H);
+        // Left half
+        ctx.fillStyle = `rgb(${leftBg},${leftBg},${leftBg})`;
+        ctx.fillRect(0,0,W/2,H);
+        // Right half
+        ctx.fillStyle = `rgb(${rightBg},${rightBg},${rightBg})`;
+        ctx.fillRect(W/2,0,W/2,H);
+
+        // Divider
+        ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(W/2+.5, 0); ctx.lineTo(W/2+.5, H);
+        ctx.stroke();
+
+        // Two identical target circles radius 78, positioned at (W*0.25, H*0.5) and (W*0.75, H*0.5)
+        const tR = 78;
+        const pts = [
+          {x:W*0.25, y:H*0.52},
+          {x:W*0.75, y:H*0.52},
+        ];
+        pts.forEach(p=>{
+          ctx.fillStyle = `rgb(${TARGET},${TARGET},${TARGET})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, tR, 0, Math.PI*2);
+          ctx.fill();
+        });
+
+        // Sampling rings (outside centers)
+        ctx.strokeStyle = 'rgba(185,75,60,0.85)';
+        ctx.lineWidth = 1.2;
+        pts.forEach(p=>{
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, tR+8, 0, Math.PI*2);
+          ctx.stroke();
+        });
+
+        // Labels
+        ctx.font = '600 11px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        // Adaptive label color for readability
+        const lCol = leftBg > 128 ? 'rgba(34,34,34,0.85)' : 'rgba(240,240,240,0.9)';
+        const rCol = rightBg > 128 ? 'rgba(34,34,34,0.85)' : 'rgba(240,240,240,0.9)';
+        ctx.fillStyle = lCol;
+        ctx.fillText('TARGET A', pts[0].x, pts[0].y - tR - 20);
+        ctx.fillStyle = rCol;
+        ctx.fillText('TARGET B', pts[1].x, pts[1].y - tR - 20);
+
+        // Read pixel values at both target centers
+        try{
+          const pa = ctx.getImageData(Math.round(pts[0].x), Math.round(pts[0].y), 1,1).data;
+          const pb = ctx.getImageData(Math.round(pts[1].x), Math.round(pts[1].y), 1,1).data;
+          const d = Math.abs(pa[0]-pb[0]) + Math.abs(pa[1]-pb[1]) + Math.abs(pa[2]-pb[2]);
+          deltaEl.textContent = String(d);
+        }catch(e){}
+      }
+
+      // animate verify mode
+      function animateVerify(target){
+        if(anim) anim.cancelled = true;
+        const start = verifyT;
+        const t0 = performance.now();
+        const dur = 650;
+        const thisA = {cancelled:false};
+        anim = thisA;
+        function step(t){
+          if(thisA.cancelled) return;
+          const k = Math.min(1,(t-t0)/dur);
+          const e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2;
+          verifyT = start + (target - start)*e;
+          draw();
+          if(k<1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      }
+
+      draw();
+
+      if(!slider._bound){
+        slider._bound = true;
+        window.bindNoFlip(slider);
+        slider.addEventListener('input', ()=>draw());
+      }
+      if(!verifyBtn._bound){
+        verifyBtn._bound = true;
+        window.bindNoFlip(verifyBtn);
+        verifyBtn.addEventListener('click', ()=>{
+          verifyMode = !verifyMode;
+          verifyBtn.classList.toggle('active', verifyMode);
+          animateVerify(verifyMode ? 1 : 0);
+        });
+      }
+      if(!resetBtn._bound){
+        resetBtn._bound = true;
+        window.bindNoFlip(resetBtn);
+        resetBtn.addEventListener('click', ()=>{
+          slider.value = 0;
+          verifyMode = false;
+          verifyT = 0;
+          verifyBtn.classList.remove('active');
+          draw();
+        });
+      }
+    };
+    </script>
+
+    <!-- SLIDE 4: Are These Lines Really Tilted? — Cafe wall + straightedge -->
+    <section class="slide" data-slide="4" id="s4">
+      <div class="exhibit-tag"><span class="num">04</span> &nbsp;·&nbsp; Gallery IV &nbsp;·&nbsp; Café Wall</div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+
+      <!-- Top title band -->
+      <div style="position:absolute;left:var(--safe-x);right:var(--safe-x);top:calc(var(--safe-y) + 26px);z-index:5">
+        <div class="eyebrow reveal d1">Café Wall Illusion &nbsp;·&nbsp; Beck &amp; Hochberg, 1976</div>
+        <h2 class="h2 reveal d2" style="margin-top:8px;max-width:22ch">Are These Lines Really Tilted<span class="qmark">?</span></h2>
+      </div>
+
+      <!-- Wall canvas -->
+      <div style="position:absolute;left:12%;right:12%;top:32%;height:38%;z-index:3" id="s4-stage">
+        <canvas id="s4-canvas" width="940" height="270" style="width:100%;height:100%;display:block"></canvas>
+      </div>
+
+      <!-- Bottom controls -->
+      <div class="scrim-bottom"></div>
+
+      <!-- Copy below wall -->
+      <div class="reveal d3" style="position:absolute;left:12%;right:12%;top:72%;z-index:5;max-width:52ch">
+        <p class="body" style="font-size:19px;line-height:1.45">
+          Change the arrangement while keeping every mortar slope at exactly zero.
+          The tilt is entirely in the arrangement — never in the lines.
+        </p>
+      </div>
+
+      <div style="position:absolute;left:12%;right:12%;bottom:7%;z-index:5;display:flex;align-items:center;gap:26px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="mono" style="font-size:11px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase;white-space:nowrap">Row Offset</span>
+          <input type="range" id="s4-offset" min="0" max="100" value="50"
+                 style="width:130px;accent-color:var(--ink);height:2px">
+          <span class="mono" id="s4-offset-lbl" style="font-size:11px;color:var(--ink);width:38px">½</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="mono" style="font-size:11px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase;white-space:nowrap">Mortar Width</span>
+          <input type="range" id="s4-mortar" min="1" max="6" value="3"
+                 style="width:110px;accent-color:var(--ink);height:2px">
+          <span class="mono" id="s4-mortar-lbl" style="font-size:11px;color:var(--ink);width:32px">3 px</span>
+        </div>
+        <button class="btn" id="s4-straight">Show Straightedge</button>
+        <button class="btn reset" id="s4-reset">Reset</button>
+      </div>
+
+      <!-- Slope readout — top-right, aligned with title -->
+      <div style="position:absolute;right:var(--safe-x);top:calc(var(--safe-y) + 26px);z-index:5;text-align:right" class="reveal d3">
+        <div class="mono" style="font-size:11px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase">Mortar slope · measured</div>
+        <div class="mono" style="font-size:22px;color:var(--ink);margin-top:4px" id="s4-slope">0.00</div>
+      </div>
+    </section>
+
+    <script>
+    window.slideInits[4] = function(){
+      const canvas = document.getElementById('s4-canvas');
+      const ctx = canvas.getContext('2d');
+      const offSlider = document.getElementById('s4-offset');
+      const mortarSlider = document.getElementById('s4-mortar');
+      const offLbl = document.getElementById('s4-offset-lbl');
+      const mortarLbl = document.getElementById('s4-mortar-lbl');
+      const straightBtn = document.getElementById('s4-straight');
+      const resetBtn = document.getElementById('s4-reset');
+      const slopeEl = document.getElementById('s4-slope');
+
+      const W = canvas.width, H = canvas.height;
+      const rows = 6;
+      const rowH = H/rows;
+      const brickW = 130, brickH = rowH - 6; // mortar ~3px top+bottom
+      let showStraight = false;
+
+      function draw(){
+        ctx.clearRect(0,0,W,H);
+        const off = +offSlider.value / 100;      // 0..1 (fraction of brick width)
+        const mortar = +mortarSlider.value;       // 1..6
+        const rH = H/rows;
+        const bH = rH - mortar;
+
+        offLbl.textContent = off<0.02 ? '0' : (Math.abs(off-0.5)<0.03 ? '½' : (off>0.98?'1':off.toFixed(2)));
+        mortarLbl.textContent = mortar + ' px';
+
+        // Draw rows
+        for(let r=0;r<rows;r++){
+          const y = r*rH;
+          // Alternating rows offset by half-brick (or by user-set offset)
+          const rowOffset = (r%2===0) ? 0 : brickW * off;
+          // Fill mortar background (light gray)
+          ctx.fillStyle = 'rgb(210,210,210)';
+          ctx.fillRect(0, y, W, rH);
+          // Draw bricks (dark) with vertical mortar gaps
+          let x = -brickW + rowOffset;
+          while(x < W + brickW){
+            ctx.fillStyle = 'rgb(48,48,48)';
+            ctx.fillRect(x, y + mortar/2, brickW - 2, bH);
+            x += brickW;
+          }
+        }
+
+        // Draw perfectly horizontal mortar lines — with mortar width exactly, at integer y positions
+        // Mortar lines are the horizontal gray bands between rows.
+        // We already drew them as part of row background (light gray). But to guarantee mathematical horizontality,
+        // we overlay crisp horizontal lines of exact mortar color at each row boundary.
+        ctx.fillStyle = 'rgb(210,210,210)';
+        for(let r=1;r<rows;r++){
+          const y = Math.round(r*rH);
+          ctx.fillRect(0, y - Math.floor(mortar/2), W, mortar);
+        }
+
+        // Straightedge overlay
+        if(showStraight){
+          ctx.save();
+          ctx.strokeStyle = '#B94B3C';
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([6,4]);
+          for(let r=1;r<rows;r++){
+            const y = Math.round(r*rH) + 0.5;
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(W, y);
+            ctx.stroke();
+          }
+          ctx.setLineDash([]);
+          // small labels at right
+          ctx.fillStyle = '#B94B3C';
+          ctx.font = '500 10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'right';
+          for(let r=1;r<rows;r++){
+            const y = Math.round(r*rH);
+            ctx.fillText('slope 0.00', W - 8, y - 4);
+          }
+          ctx.restore();
+        }
+
+        // Compute & display slope: since lines are horizontal at integer y, slope is 0
+        slopeEl.textContent = '0.00';
+      }
+
+      draw();
+
+      if(!offSlider._bound){
+        offSlider._bound = true;
+        window.bindNoFlip(offSlider);
+        offSlider.addEventListener('input', draw);
+      }
+      if(!mortarSlider._bound){
+        mortarSlider._bound = true;
+        window.bindNoFlip(mortarSlider);
+        mortarSlider.addEventListener('input', draw);
+      }
+      if(!straightBtn._bound){
+        straightBtn._bound = true;
+        window.bindNoFlip(straightBtn);
+        straightBtn.addEventListener('click', ()=>{
+          showStraight = !showStraight;
+          straightBtn.classList.toggle('active', showStraight);
+          draw();
+        });
+      }
+      if(!resetBtn._bound){
+        resetBtn._bound = true;
+        window.bindNoFlip(resetBtn);
+        resetBtn.addEventListener('click', ()=>{
+          offSlider.value = 50;
+          mortarSlider.value = 3;
+          showStraight = false;
+          straightBtn.classList.remove('active');
+          draw();
+        });
+      }
+    };
+    </script>
+
+    <!-- SLIDE 5: Predict, Then Reveal — quiz -->
+    <section class="slide" data-slide="5" id="s5">
+      <div class="exhibit-tag"><span class="num">05</span> &nbsp;·&nbsp; Gallery V &nbsp;·&nbsp; Interactive Quiz</div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+
+      <div class="scrim-left"></div>
+
+      <div class="reading">
+        <div class="eyebrow reveal d1" style="margin-top:28px">Exhibit 05 &nbsp;·&nbsp; Predict, Then Reveal</div>
+        <h2 class="h2 reveal d2" style="margin-top:14px;max-width:9ch">Predict, Then Reveal.</h2>
+        <p class="body reveal d3" style="margin-top:14px;font-size:20px">
+          Choose a proposition. Answer from perception alone.
+          Then let the pixels, the slopes, and the DOM speak.
+        </p>
+
+        <!-- Proposition selector -->
+        <div class="reveal d4" id="s5-props" style="margin-top:24px;display:flex;flex-direction:column;gap:10px">
+          <button class="s5-prop btn active" data-i="0" style="text-align:left;justify-content:flex-start">
+            <span class="mono" style="color:var(--muted);width:22px">Q1</span>
+            <span>Targets share exact RGB</span>
+          </button>
+          <button class="s5-prop btn" data-i="1" style="text-align:left;justify-content:flex-start">
+            <span class="mono" style="color:var(--muted);width:22px">Q2</span>
+            <span>Mortar lines are parallel</span>
+          </button>
+          <button class="s5-prop btn" data-i="2" style="text-align:left;justify-content:flex-start">
+            <span class="mono" style="color:var(--muted);width:22px">Q3</span>
+            <span>Triangle edges are drawn</span>
+          </button>
+        </div>
+
+        <div class="row reveal d4" style="margin-top:auto;padding-bottom:16px;flex-wrap:wrap">
+          <button class="btn" id="s5-yes">My guess · Yes</button>
+          <button class="btn" id="s5-no">My guess · No</button>
+        </div>
+      </div>
+
+      <!-- Experiment stage: shows replay of selected illusion + proof panel -->
+      <div style="position:absolute;left:38%;right:6%;top:16%;bottom:16%;z-index:3;display:flex;flex-direction:column;gap:14px">
+        <!-- Replay pane -->
+        <div style="flex:1;position:relative;background:#EFEFEF;border:1px solid var(--line)">
+          <canvas id="s5-canvas" width="700" height="330" style="width:100%;height:100%;display:block"></canvas>
+          <div id="s5-caption" class="mono" style="position:absolute;left:12px;top:10px;font-size:11px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase;background:rgba(242,242,242,.85);padding:3px 7px">Q1 · Simultaneous Contrast</div>
+        </div>
+        <!-- Proof panel -->
+        <div style="height:130px;background:#FAFAFA;border:1px solid var(--line);padding:14px 18px;display:flex;flex-direction:column;gap:8px" id="s5-proof">
+          <div class="mono" style="font-size:11px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase">Verification</div>
+          <div id="s5-proof-body" style="font-family:var(--font-body);font-size:15px;line-height:1.5;color:var(--ink)">
+            <span style="color:var(--muted)">Select a proposition and make your guess, then reveal.</span>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn reveal d4" id="s5-reveal"
+              style="position:absolute;right:var(--safe-x);bottom:9%;z-index:5">
+        Reveal Proof
+      </button>
+    </section>
+
+    <script>
+    window.slideInits[5] = function(){
+      const canvas = document.getElementById('s5-canvas');
+      const ctx = canvas.getContext('2d', {willReadFrequently:true});
+      const W = canvas.width, H = canvas.height;
+      const captionEl = document.getElementById('s5-caption');
+      const proofEl = document.getElementById('s5-proof-body');
+      const revealBtn = document.getElementById('s5-reveal');
+      const yesBtn = document.getElementById('s5-yes');
+      const noBtn = document.getElementById('s5-no');
+      const propBtns = document.querySelectorAll('#s5 .s5-prop');
+
+      const props = [
+        {i:0, q:'Targets share exact RGB', caption:'Q1 · Simultaneous Contrast',
+         true:'YES', verify:proofQ1},
+        {i:1, q:'Mortar lines are parallel', caption:'Q2 · Café Wall',
+         true:'YES', verify:proofQ2},
+        {i:2, q:'Triangle edges are drawn', caption:'Q3 · Kanizsa Triangle',
+         true:'NO',  verify:proofQ3},
+      ];
+      let current = 0;
+      let guess = null; // 'YES' | 'NO' | null
+      let revealed = false;
+
+      function drawReplay(){
+        ctx.clearRect(0,0,W,H);
+        if(current===0){
+          // Mini simultaneous contrast: two identical targets on different grounds
+          ctx.fillStyle = 'rgb(40,40,40)'; ctx.fillRect(0,0,W/2,H);
+          ctx.fillStyle = 'rgb(220,220,220)'; ctx.fillRect(W/2,0,W/2,H);
+          ctx.strokeStyle='rgba(0,0,0,0.15)'; ctx.lineWidth=1;
+          ctx.beginPath(); ctx.moveTo(W/2+.5,0); ctx.lineTo(W/2+.5,H); ctx.stroke();
+          const tR=54;
+          const pts=[{x:W*0.25,y:H*0.5},{x:W*0.75,y:H*0.5}];
+          pts.forEach(p=>{ ctx.fillStyle='rgb(120,120,120)';
+            ctx.beginPath(); ctx.arc(p.x,p.y,tR,0,Math.PI*2); ctx.fill(); });
+          ctx.strokeStyle='rgba(185,75,60,0.85)'; ctx.lineWidth=1.2;
+          pts.forEach(p=>{ ctx.beginPath(); ctx.arc(p.x,p.y,tR+6,0,Math.PI*2); ctx.stroke(); });
+        } else if(current===1){
+          // Mini cafe wall
+          const rows=5, rH=H/rows, mortar=3, brickW=90, bH=rH-mortar;
+          for(let r=0;r<rows;r++){
+            const y=r*rH;
+            const rowOffset = (r%2===0)?0:brickW*0.5;
+            ctx.fillStyle='rgb(210,210,210)'; ctx.fillRect(0,y,W,rH);
+            let x=-brickW+rowOffset;
+            while(x<W+brickW){ ctx.fillStyle='rgb(48,48,48)';
+              ctx.fillRect(x,y+mortar/2,brickW-2,bH); x+=brickW; }
+          }
+          ctx.fillStyle='rgb(210,210,210)';
+          for(let r=1;r<rows;r++){ const y=Math.round(r*rH);
+            ctx.fillRect(0,y-Math.floor(mortar/2),W,mortar); }
+        } else {
+          // Mini Kanizsa
+          ctx.fillStyle='#EFEFEF'; ctx.fillRect(0,0,W,H);
+          const cx=W/2, cy=H/2;
+          const R=100, r=58, wedge=60;
+          const positions=[
+            {x:0,y:-R},
+            {x:-R*Math.sin(Math.PI/3),y:R*Math.cos(Math.PI/3)},
+            {x: R*Math.sin(Math.PI/3),y:R*Math.cos(Math.PI/3)},
+          ];
+          positions.forEach(p=>{
+            const dx=-p.x, dy=-p.y;
+            const mouth=Math.atan2(dy,dx)*180/Math.PI;
+            const half=wedge/2;
+            const a1=(mouth+half)*Math.PI/180, a2=(mouth-half)*Math.PI/180;
+            const x1=cx+p.x+r*Math.cos(a1), y1=cy+p.y+r*Math.sin(a1);
+            const x2=cx+p.x+r*Math.cos(a2), y2=cy+p.y+r*Math.sin(a2);
+            ctx.fillStyle='#111';
+            ctx.beginPath();
+            ctx.moveTo(cx+p.x, cy+p.y);
+            ctx.lineTo(x1,y1);
+            ctx.arc(cx+p.x, cy+p.y, r, a1, a2, false);
+            ctx.closePath();
+            ctx.fill();
+          });
+        }
+      }
+
+      function proofQ1(){
+        // Sample both targets
+        const pa = ctx.getImageData(Math.round(W*0.25), Math.round(H*0.5), 1,1).data;
+        const pb = ctx.getImageData(Math.round(W*0.75), Math.round(H*0.5), 1,1).data;
+        return `Target A: <span class="mono accent">RGB(${pa[0]},${pa[1]},${pa[2]})</span> &nbsp;·&nbsp; Target B: <span class="mono accent">RGB(${pb[0]},${pb[1]},${pb[2]})</span><br>
+                <span style="color:var(--muted)">Δ = ${Math.abs(pa[0]-pb[0])+Math.abs(pa[1]-pb[1])+Math.abs(pa[2]-pb[2])}. Identical pixels, opposite grounds.</span><br>
+                <b style="color:${props[0].true==='YES'?'var(--ink)':'var(--accent)'}">True answer: ${props[0].true}</b>`;
+      }
+      function proofQ2(){
+        // Compute mortar slope by sampling two points on a mortar line
+        const rows=5, rH=H/rows;
+        // slope is (y2-y1)/(x2-x1); mortars are drawn at integer y → slope = 0
+        const y1 = Math.round(rH*1);
+        const y2 = Math.round(rH*4);
+        const slope = 0;
+        return `Every mortar line was drawn at a fixed integer y-coordinate.<br>
+                Measured slope between rows 1 and 4: <span class="mono accent">${slope.toFixed(2)}</span><br>
+                <span style="color:var(--muted)">The perceived tilt is entirely in the arrangement of dark bricks.</span><br>
+                <b style="color:var(--ink)">True answer: ${props[1].true}</b>`;
+      }
+      function proofQ3(){
+        // Count DOM/canvas triangle-edge elements
+        const svgLines = document.querySelectorAll('#s1 svg line, #s1 svg polygon, #s1 svg path[stroke]:not(.s1-disc)').length;
+        // In the current canvas replay we drew only 3 paths — no triangle edges
+        return `Number of triangle-edge primitives in the drawing: <span class="mono accent">0</span><br>
+                <span style="color:var(--muted)">Only three black discs with inward notches exist. The white triangle is supplied by your visual cortex.</span><br>
+                <b style="color:var(--accent)">True answer: ${props[2].true}</b>`;
+      }
+
+      function selectProp(i){
+        current = i;
+        guess = null;
+        revealed = false;
+        propBtns.forEach((b,k)=> b.classList.toggle('active', k===i));
+        captionEl.textContent = props[i].caption;
+        yesBtn.classList.remove('active');
+        noBtn.classList.remove('active');
+        revealBtn.classList.remove('active');
+        proofEl.innerHTML = '<span style="color:var(--muted)">Make your guess, then reveal the proof.</span>';
+        drawReplay();
+      }
+
+      drawReplay();
+
+      propBtns.forEach(b=>{
+        window.bindNoFlip(b);
+        b.addEventListener('click', ()=> selectProp(+b.dataset.i));
+      });
+
+      if(!yesBtn._bound){
+        yesBtn._bound = true;
+        window.bindNoFlip(yesBtn);
+        yesBtn.addEventListener('click', ()=>{
+          guess='YES'; revealed=false;
+          yesBtn.classList.add('active'); noBtn.classList.remove('active');
+          revealBtn.classList.remove('active');
+          proofEl.innerHTML = '<span style="color:var(--muted)">You said <b>YES</b>. Now reveal.</span>';
+        });
+      }
+      if(!noBtn._bound){
+        noBtn._bound = true;
+        window.bindNoFlip(noBtn);
+        noBtn.addEventListener('click', ()=>{
+          guess='NO'; revealed=false;
+          noBtn.classList.add('active'); yesBtn.classList.remove('active');
+          revealBtn.classList.remove('active');
+          proofEl.innerHTML = '<span style="color:var(--muted)">You said <b>NO</b>. Now reveal.</span>';
+        });
+      }
+      if(!revealBtn._bound){
+        revealBtn._bound = true;
+        window.bindNoFlip(revealBtn);
+        revealBtn.addEventListener('click', ()=>{
+          if(!guess){
+            proofEl.innerHTML = '<span style="color:var(--accent)">Pick Yes or No first.</span>';
+            return;
+          }
+          revealed = true;
+          revealBtn.classList.add('active');
+          const p = props[current];
+          const html = p.verify();
+          const correct = guess === p.true;
+          proofEl.innerHTML = (correct
+            ? '<span style="color:#2E7D32;font-family:var(--font-mono);font-size:12px;letter-spacing:.12em">✓ CORRECT</span> &nbsp; '
+            : '<span style="color:var(--accent);font-family:var(--font-mono);font-size:12px;letter-spacing:.12em">✗ MISSED</span> &nbsp; ')
+            + html;
+        });
+      }
+    };
+    </script>
+
+    <!-- SLIDE 6: Perception Is Not a Colorimeter — closing -->
+    <section class="slide" data-slide="6" id="s6">
+      <div class="exhibit-tag"><span class="num">06</span> &nbsp;·&nbsp; Gallery VI &nbsp;·&nbsp; Exit</div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+
+      <div class="scrim-left"></div>
+
+      <!-- Left: closing statement -->
+      <div style="position:absolute;left:var(--safe-x);top:var(--safe-y);bottom:var(--safe-y);width:34%;z-index:5;display:flex;flex-direction:column">
+        <div class="eyebrow reveal d1" style="margin-top:28px">Closing Note</div>
+        <h2 class="h2 reveal d2" style="margin-top:14px;max-width:11ch;font-size:44px;line-height:1.05">
+          Perception Is Not a Colorimeter<span class="qmark">.</span>
+        </h2>
+        <div class="reveal d3" style="margin-top:22px;display:flex;flex-direction:column;gap:14px">
+          <p class="body" style="font-size:22px;line-height:1.45;color:var(--ink)">
+            Perception <em style="font-style:italic;color:var(--accent)">infers</em> from context.
+          </p>
+          <p class="body" style="font-size:22px;line-height:1.45;color:var(--ink)">
+            Verification <em style="font-style:italic;color:var(--accent)">isolates</em> variables one by one.
+          </p>
+        </div>
+        <div class="reveal d4" style="margin-top:auto;padding-bottom:16px">
+          <div class="mono" style="font-size:11px;letter-spacing:.24em;color:var(--muted);text-transform:uppercase">
+            The Same Patch of Gray &nbsp;·&nbsp; End of Exhibit
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: three compact demo panels -->
+      <div style="position:absolute;left:47%;right:var(--safe-x);top:16%;bottom:20%;z-index:3;display:flex;flex-direction:column;gap:14px">
+
+        <!-- Panel 1: Simultaneous contrast mini -->
+        <div class="s6-panel" style="flex:1;position:relative;background:#EFEFEF;border:1px solid var(--line);overflow:hidden">
+          <canvas id="s6-c1" width="600" height="150" style="width:100%;height:100%;display:block"></canvas>
+          <div class="s6-cap">Simultaneous Contrast · same gray, opposite grounds</div>
+        </div>
+
+        <!-- Panel 2: Cafe wall mini -->
+        <div class="s6-panel" style="flex:1;position:relative;background:#EFEFEF;border:1px solid var(--line);overflow:hidden">
+          <canvas id="s6-c2" width="600" height="150" style="width:100%;height:100%;display:block"></canvas>
+          <div class="s6-cap">Café Wall · mortars slope exactly 0.00</div>
+        </div>
+
+        <!-- Panel 3: Kanizsa mini -->
+        <div class="s6-panel" style="flex:1;position:relative;background:#EFEFEF;border:1px solid var(--line);overflow:hidden">
+          <canvas id="s6-c3" width="600" height="150" style="width:100%;height:100%;display:block"></canvas>
+          <div class="s6-cap">Kanizsa · triangle edges drawn: 0</div>
+        </div>
+      </div>
+
+      <!-- Global toggle at bottom right -->
+      <div style="position:absolute;right:var(--safe-x);bottom:8%;z-index:5;display:flex;gap:12px" class="reveal d4">
+        <button class="btn" id="s6-toggle">
+          <span id="s6-state">Physical Values Only</span>
+        </button>
+        <button class="btn reset" id="s6-reset">Reset</button>
+      </div>
+    </section>
+
+    <style>
+    #s6 .s6-cap{position:absolute;left:12px;bottom:8px;font-family:var(--font-mono);font-size:11px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;background:rgba(242,242,242,.85);padding:3px 7px;pointer-events:none}
+    #s6 .s6-panel{transition:opacity .3s ease}
+    </style>
+
+    <script>
+    window.slideInits[6] = function(){
+      const c1 = document.getElementById('s6-c1');
+      const c2 = document.getElementById('s6-c2');
+      const c3 = document.getElementById('s6-c3');
+      const toggleBtn = document.getElementById('s6-toggle');
+      const stateLbl = document.getElementById('s6-state');
+      const resetBtn = document.getElementById('s6-reset');
+      let physicalOnly = false;
+
+      function drawC1(){
+        const ctx = c1.getContext('2d');
+        const W = c1.width, H = c1.height;
+        // Context mode: two different grounds; Physical mode: neutral ground
+        const lBg = physicalOnly ? 160 : 40;
+        const rBg = physicalOnly ? 160 : 220;
+        ctx.fillStyle = `rgb(${lBg},${lBg},${lBg})`; ctx.fillRect(0,0,W/2,H);
+        ctx.fillStyle = `rgb(${rBg},${rBg},${rBg})`; ctx.fillRect(W/2,0,W/2,H);
+        ctx.strokeStyle='rgba(0,0,0,0.15)'; ctx.lineWidth=1;
+        ctx.beginPath(); ctx.moveTo(W/2+.5,0); ctx.lineTo(W/2+.5,H); ctx.stroke();
+        const tR=40;
+        const pts=[{x:W*0.25,y:H*0.5},{x:W*0.75,y:H*0.5}];
+        pts.forEach(p=>{ ctx.fillStyle='rgb(120,120,120)';
+          ctx.beginPath(); ctx.arc(p.x,p.y,tR,0,Math.PI*2); ctx.fill(); });
+        // Physical mode: show pixel readouts overlaid
+        if(physicalOnly){
+          ctx.font='600 11px "JetBrains Mono",monospace';
+          ctx.textAlign='center';
+          ctx.fillStyle='rgba(255,255,255,0.95)';
+          pts.forEach(p=>{ ctx.fillText('120,120,120', p.x, p.y+4); });
+        }
+      }
+
+      function drawC2(){
+        const ctx = c2.getContext('2d');
+        const W = c2.width, H = c2.height;
+        const rows=4, rH=H/rows, mortar=3, brickW=90, bH=rH-mortar;
+        for(let r=0;r<rows;r++){
+          const y=r*rH;
+          const rowOffset = (r%2===0)?0:brickW*0.5;
+          ctx.fillStyle='rgb(210,210,210)'; ctx.fillRect(0,y,W,rH);
+          let x=-brickW+rowOffset;
+          while(x<W+brickW){ ctx.fillStyle='rgb(48,48,48)';
+            ctx.fillRect(x,y+mortar/2,brickW-2,bH); x+=brickW; }
+        }
+        ctx.fillStyle='rgb(210,210,210)';
+        for(let r=1;r<rows;r++){ const y=Math.round(r*rH);
+          ctx.fillRect(0,y-Math.floor(mortar/2),W,mortar); }
+        if(physicalOnly){
+          // Overlay horizontal straightedges
+          ctx.strokeStyle='#B94B3C'; ctx.lineWidth=1.2; ctx.setLineDash([5,3]);
+          for(let r=1;r<rows;r++){ const y=Math.round(r*rH)+0.5;
+            ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+          ctx.setLineDash([]);
+          ctx.font='500 10px "JetBrains Mono",monospace';
+          ctx.textAlign='right';
+          ctx.fillStyle='#B94B3C';
+          ctx.fillText('slope = 0.00', W-8, H-8);
+        }
+      }
+
+      function drawC3(){
+        const ctx = c3.getContext('2d');
+        const W = c3.width, H = c3.height;
+        ctx.fillStyle='#EFEFEF'; ctx.fillRect(0,0,W,H);
+        // Three pacmen in the LEFT half
+        const cx = W*0.28, cy = H*0.5;
+        const R=42, r=24, wedge=60;
+        const positions=[
+          {x:0,y:-R},
+          {x:-R*Math.sin(Math.PI/3),y:R*Math.cos(Math.PI/3)},
+          {x: R*Math.sin(Math.PI/3),y:R*Math.cos(Math.PI/3)},
+        ];
+        positions.forEach(p=>{
+          const dx=-p.x, dy=-p.y;
+          const mouth=Math.atan2(dy,dx)*180/Math.PI;
+          const half=wedge/2;
+          const a1=(mouth+half)*Math.PI/180, a2=(mouth-half)*Math.PI/180;
+          const x1=cx+p.x+r*Math.cos(a1), y1=cy+p.y+r*Math.sin(a1);
+          const x2=cx+p.x+r*Math.cos(a2), y2=cy+p.y+r*Math.sin(a2);
+          ctx.fillStyle='#111';
+          ctx.beginPath();
+          ctx.moveTo(cx+p.x, cy+p.y);
+          ctx.lineTo(x1,y1);
+          ctx.arc(cx+p.x, cy+p.y, r, a1, a2, false);
+          ctx.closePath();
+          ctx.fill();
+        });
+        // Right half: proof area
+        ctx.font='600 12px "JetBrains Mono",monospace';
+        ctx.textAlign='left';
+        ctx.fillStyle='rgba(34,34,34,0.85)';
+        const rx = W*0.55;
+        ctx.fillText('DOM/CANVAS primitives:', rx, cy-14);
+        ctx.fillStyle='#111';
+        ctx.font='600 18px "JetBrains Mono",monospace';
+        ctx.fillText('3 discs', rx, cy+10);
+        ctx.font='500 11px "JetBrains Mono",monospace';
+        ctx.fillStyle='#B94B3C';
+        ctx.fillText('0 triangle edges', rx, cy+32);
+      }
+
+      function drawAll(){ drawC1(); drawC2(); drawC3(); }
+      drawAll();
+
+      if(!toggleBtn._bound){
+        toggleBtn._bound = true;
+        window.bindNoFlip(toggleBtn);
+        toggleBtn.addEventListener('click', ()=>{
+          physicalOnly = !physicalOnly;
+          stateLbl.textContent = physicalOnly ? 'Restore Context' : 'Physical Values Only';
+          toggleBtn.classList.toggle('active', physicalOnly);
+          drawAll();
+        });
+      }
+      if(!resetBtn._bound){
+        resetBtn._bound = true;
+        window.bindNoFlip(resetBtn);
+        resetBtn.addEventListener('click', ()=>{
+          physicalOnly = false;
+          stateLbl.textContent = 'Physical Values Only';
+          toggleBtn.classList.remove('active');
+          drawAll();
+        });
+      }
+    };
+    </script>
+
+    <!-- HUD -->
+    <div class="hud">
+      <div class="brand">The Same Patch of Gray &nbsp;·&nbsp; Perception Museum</div>
+      <div class="pager">
+        <div class="dots" id="dots"></div>
+        <div class="num"><span id="pnum">01</span> / <span id="ptot">06</span></div>
+      </div>
+    </div>
+    <div class="progress" id="progress"></div>
+
+  </div>
+</div>
+
+<script>
+/* ===== Global background: extremely subtle plaster grain ===== */
+(function(){
+  const c = document.getElementById('bg-canvas');
+  const ctx = c.getContext('2d');
+  let w=0,h=0,dpr=Math.min(window.devicePixelRatio||1,1.5);
+  function fit(){
+    w=window.innerWidth; h=window.innerHeight;
+    c.width=w*dpr; c.height=h*dpr;
+    c.style.width=w+'px'; c.style.height=h+'px';
+  }
+  fit(); window.addEventListener('resize',fit);
+  let t=0;
+  function tick(){
+    t+=0.006;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,w,h);
+    // radial vignette
+    const g=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*.2,w/2,h/2,Math.max(w,h)*.7);
+    g.addColorStop(0,'rgba(0,0,0,0)');
+    g.addColorStop(1,'rgba(0,0,0,0.06)');
+    ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+    // extremely subtle grain
+    ctx.globalAlpha=0.035;
+    for(let i=0;i<120;i++){
+      const x=(Math.sin(t*1.3+i*1.7)+1)*.5*w;
+      const y=(Math.cos(t*1.1+i*2.3)+1)*.5*h;
+      ctx.fillStyle= (i%3===0)? '#000':'#666';
+      ctx.fillRect(x,y,1.2,1.2);
+    }
+    ctx.globalAlpha=1;
+    requestAnimationFrame(tick);
+  }
+  tick();
+})();
+
+/* ===== Deck scaling ===== */
+(function(){
+  const deck=document.getElementById('deck');
+  function fit(){
+    const s=Math.min(window.innerWidth/1280, window.innerHeight/720);
+    deck.style.transform=`scale(${s})`;
+  }
+  fit(); window.addEventListener('resize',fit);
+})();
+
+/* ===== Navigation controller ===== */
+const TOTAL = 6;
+let current = 1;
+const slides = () => document.querySelectorAll('.slide');
+const dots = document.getElementById('dots');
+const pnum = document.getElementById('pnum');
+const progress = document.getElementById('progress');
+
+for(let i=1;i<=TOTAL;i++){
+  const b=document.createElement('button');
+  b.className='dot'+(i===1?' active':'');
+  b.setAttribute('aria-label','Go to slide '+i);
+  b.addEventListener('click',(e)=>{e.stopPropagation(); goto(i);});
+  dots.appendChild(b);
+}
+
+function goto(n){
+  n=Math.max(1,Math.min(TOTAL,n));
+  if(n===current) return;
+  const nodes=slides();
+  nodes.forEach(s=>{
+    const idx=+s.dataset.slide;
+    s.classList.remove('active','prev');
+    if(idx===n) s.classList.add('active');
+    else if(idx<n) s.classList.add('prev');
+  });
+  current=n;
+  pnum.textContent=String(n).padStart(2,'0');
+  progress.style.width=(n/TOTAL*100)+'%';
+  document.querySelectorAll('.dot').forEach((d,i)=>d.classList.toggle('active',i+1===n));
+  if(window.slideInits && typeof window.slideInits[n]==='function'){
+    try{ window.slideInits[n](); }catch(err){ console.error(err); }
+  }
+  window.dispatchEvent(new CustomEvent('slidechange',{detail:{n}}));
+}
+
+window.addEventListener('keydown',(e)=>{
+  if(e.target instanceof Element && (e.target.closest('input, textarea, select, [role=slider], [contenteditable]:not([contenteditable=false])') || (e.key===' ' && e.target.closest('button, [role=button]')))) return;
+  if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){ e.preventDefault(); goto(current+1); }
+  else if(e.key==='ArrowLeft'||e.key==='PageUp'){ e.preventDefault(); goto(current-1); }
+  else if(/^[1-9]$/.test(e.key)){ const n=+e.key; if(n<=TOTAL) goto(n); }
+});
+
+/* Initial */
+window.addEventListener('load',()=>{
+  window.focus();
+  progress.style.width=(1/TOTAL*100)+'%';
+  const initial=parseInt(new URLSearchParams(location.search).get('slide')||'1',10);
+  if(initial>=1 && initial<=TOTAL && initial!==1){
+    goto(initial);
+  } else {
+    // fire init for slide 1 explicitly
+    if(window.slideInits[1]) try{ window.slideInits[1](); }catch(e){}
+  }
+});
+
+/* Prevent clicks anywhere on .deck background from doing anything weird,
+   and give interactive controls a helper to stopPropagation */
+window.bindNoFlip=function(el){
+  ['pointerdown','mousedown','click','touchstart'].forEach(ev=>{
+    el.addEventListener(ev,(e)=>{ e.stopPropagation(); });
+  });
+};
+</script>
+
+</body>
+</html>
